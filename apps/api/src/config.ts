@@ -4,7 +4,9 @@ import type { Limits } from "./limits";
 
 const configSchema = z
   .object({
-    DATABASE_URL: z.string().min(1),
+    STORAGE: z.enum(["postgres", "filesystem"]).default("postgres"),
+    DATABASE_URL: z.string().min(1).optional(),
+    DATA_DIR: z.string().min(1).optional(),
     PORT: z.coerce.number().int().positive().default(3000),
     HOST: z.string().min(1).default("127.0.0.1"),
     /** Public URL of the API (OAuth issuer, MCP resource). Defaults to the local address. */
@@ -26,6 +28,18 @@ const configSchema = z
       .enum(["true", "false"])
       .default("true")
       .transform((v) => v === "true"),
+  })
+  .refine((c) => c.STORAGE !== "postgres" || c.DATABASE_URL !== undefined, {
+    path: ["DATABASE_URL"],
+    message: "required but not set (STORAGE=postgres)",
+  })
+  .refine((c) => c.STORAGE !== "filesystem" || c.DATA_DIR !== undefined, {
+    path: ["DATA_DIR"],
+    message: "required but not set (STORAGE=filesystem: the folder that holds your diagrams)",
+  })
+  .refine((c) => c.STORAGE !== "filesystem" || c.AUTH_MODE === "none", {
+    path: ["AUTH_MODE"],
+    message: "STORAGE=filesystem is single-user local mode and needs AUTH_MODE=none",
   })
   .refine((c) => c.AUTH_MODE === "none" || c.SESSION_SECRET !== undefined, {
     path: ["SESSION_SECRET"],

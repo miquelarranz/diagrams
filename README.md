@@ -14,7 +14,7 @@ The API answers `GET /health`; the web app proxies `/api/*` to it.
 
 ## Sign-in
 
-Users are created by a command, there is no signup: `pnpm --filter @diagrams/api db:migrate`, then `pnpm --filter @diagrams/api create-user <username>`. Set `SESSION_SECRET` in `.env`. For a local run without sign-in set `AUTH_MODE=none` (the API then only binds to localhost). The owner invites others from the app ("Create invite link"): links are single-use and expire after `INVITE_TTL_DAYS` (default 7); invited people get the `member` role and see only their own data. Failed logins are limited to 5 per source per 15 minutes; behind a proxy it must set `x-real-ip`.
+Users are created by a command, there is no signup: `pnpm --filter @diagrams/api db:migrate`, then `pnpm --filter @diagrams/api create-user <username>`. Set `SESSION_SECRET` in `.env`. For a local run without sign-in set `AUTH_MODE=none` (the API then only binds to localhost). The owner invites others from the app ("Create invite link"): links are single-use and expire after `INVITE_TTL_DAYS` (default 7); invited people get the `member` role and see only their own data. For a local run with no database at all, set `STORAGE=filesystem`, `DATA_DIR=/path/to/folder` and `AUTH_MODE=none`: folders and `.puml` files in that folder are your library, themes live in `DATA_DIR/.diagrams/themes/`, and history is yours to keep in git (the app also keeps the last revisions under `.diagrams/`). Share links are not available in this mode. Failed logins are limited to 5 per source per 15 minutes; behind a proxy it must set `x-real-ip`.
 
 
 ## Folders and diagrams API

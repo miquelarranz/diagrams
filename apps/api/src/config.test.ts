@@ -35,4 +35,26 @@ describe("loadConfig", () => {
       /local address/,
     );
   });
+
+  describe("STORAGE=filesystem", () => {
+    const fs = { STORAGE: "filesystem", DATA_DIR: "/tmp/d", AUTH_MODE: "none" };
+
+    it("needs no database", () => {
+      const c = loadConfig(fs);
+      expect(c.STORAGE).toBe("filesystem");
+      expect(c.DATA_DIR).toBe("/tmp/d");
+    });
+
+    it("needs DATA_DIR", () => {
+      expect(() => loadConfig({ ...fs, DATA_DIR: undefined })).toThrow(/DATA_DIR: required/);
+    });
+
+    it("needs AUTH_MODE=none", () => {
+      expect(() => loadConfig({ ...fs, AUTH_MODE: "required", ...secret })).toThrow(/AUTH_MODE/);
+    });
+
+    it("still binds to a local address only", () => {
+      expect(() => loadConfig({ ...fs, HOST: "0.0.0.0" })).toThrow(/local address/);
+    });
+  });
 });
