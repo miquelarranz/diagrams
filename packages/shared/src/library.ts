@@ -72,3 +72,27 @@ export const revisionSchema = revisionSummarySchema.extend({
   themeId: z.string().nullable(),
 });
 export type Revision = z.infer<typeof revisionSchema>;
+
+/** File extension (no dot) per format. Import reads the format from it, export writes it. */
+export const FORMAT_EXTENSIONS: Record<DiagramFormat, string> = { plantuml: "puml" };
+
+/** The format for a file name, or null when its extension is unknown (such files are ignored). */
+export function formatForFileName(fileName: string): DiagramFormat | null {
+  const dot = fileName.lastIndexOf(".");
+  if (dot <= 0) return null;
+  const ext = fileName.slice(dot + 1).toLowerCase();
+  for (const [format, e] of Object.entries(FORMAT_EXTENSIONS)) {
+    if (e === ext) return format as DiagramFormat;
+  }
+  return null;
+}
+
+export const importResultSchema = z.object({
+  foldersCreated: z.number().int().nonnegative(),
+  diagramsCreated: z.number().int().nonnegative(),
+  /** Diagrams already present (same folder and title): not imported again. */
+  diagramsSkipped: z.number().int().nonnegative(),
+  /** Files ignored because their extension is not a known format. */
+  filesIgnored: z.number().int().nonnegative(),
+});
+export type ImportResult = z.infer<typeof importResultSchema>;

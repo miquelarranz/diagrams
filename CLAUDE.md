@@ -81,3 +81,9 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `app.tsx` is the shell (header, theme toggle, two panes); `library-tree.tsx` is the folder/diagram tree (create, rename, delete, drag and drop move) on React Query; `tree.ts` holds the pure tree logic; `api.ts` the typed API calls.
 - Colours are CSS variables in `index.css` (site tokens); dark mode is a `.dark` class on `<html>` (`theme.ts`). Use the `bg`, `fg`, `muted`, `rule`, `accent` Tailwind colours, `font-heading` for headings.
 - `search-palette.tsx` is the Ctrl/Cmd+K `cmdk` search over `/search` (debounced); picking a result selects the diagram.
+
+## Zip import and export
+
+- `GET /export.zip` and `POST /import` (multipart field `file`) live in `handlers/transfer.ts`; the rules are in `services/transfer.ts` (fflate). Export writes `<folders>/<title>.puml` (extension from `FORMAT_EXTENSIONS` in shared), with `!theme <id>` after `@startuml` when the diagram has a theme; import strips it back into `themeId`.
+- Import reads the format from the extension, ignores unknown ones, skips a diagram whose folder and title already exist (so a second import adds nothing), and refuses the whole zip for traversal names (422) or over `MAX_ZIP_BYTES`, `MAX_UNPACKED_BYTES`, `MAX_ENTRIES` or `MAX_SOURCE_LENGTH` per file (413). Limits are checked on the zip directory before inflating. Per-user caps (`LimitError`) still apply: 422 `limit_exceeded`, with what was created before it kept. Bearer tokens are not allowed on these routes (not in `MCP_ROUTES`).
+- UI: `transfer-buttons.tsx` in the header.
