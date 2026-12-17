@@ -1,12 +1,30 @@
+import { authModeSchema } from "@diagrams/shared";
 import { z } from "zod";
 
-const configSchema = z.object({
-  DATABASE_URL: z.string().min(1),
-  PORT: z.coerce.number().int().positive().default(3000),
-  PLANTUML_URL: z.string().url().default("http://localhost:8080"),
-});
+const configSchema = z
+  .object({
+    DATABASE_URL: z.string().min(1),
+    PORT: z.coerce.number().int().positive().default(3000),
+    HOST: z.string().min(1).default("127.0.0.1"),
+    PLANTUML_URL: z.string().url().default("http://localhost:8080"),
+    AUTH_MODE: authModeSchema.default("required"),
+    SESSION_SECRET: z.string().min(32).optional(),
+    SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
+    COOKIE_SECURE: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((v) => v === "true"),
+  })
+  .refine((c) => c.AUTH_MODE === "none" || c.SESSION_SECRET !== undefined, {
+    path: ["SESSION_SECRET"],
+    message: "required (at least 32 characters) when AUTH_MODE is required",
+  });
 
 export type Config = z.infer<typeof configSchema>;
+
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+
+export const isLocalHost = (host: string) => LOCAL_HOSTS.has(host);
 
 /** Reads and validates the environment. Throws one readable error listing every problem. */
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -14,10 +32,17 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => {
       const key = i.path.join(".");
-      return env[key] === undefined ? `${key}: required but not set` : `${key}: ${i.message}`;
+      return env[key] === undefined && !i.message.startsWith("required")
+        ? `${key}: required but not set`
+        : `${key}: ${i.message}`;
     });
     throw new Error(
       `Invalid configuration: ${problems.join("; ")}. Copy .env.example to .env and fill it in.`,
+    );
+  }
+  if (parsed.data.AUTH_MODE === "none" && !isLocalHost(parsed.data.HOST)) {
+    throw new Error(
+      `Invalid configuration: AUTH_MODE=none only works bound to a local address (HOST is ${parsed.data.HOST}). Use HOST=127.0.0.1 or AUTH_MODE=required.`,
     );
   }
   return parsed.data;
