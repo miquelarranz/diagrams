@@ -1,10 +1,13 @@
 import type { Role } from "@diagrams/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { fetchMe, logout } from "./api";
 import { InvitePage } from "./invite-page";
 import { InvitesPanel } from "./invites-panel";
+import { LibraryTree } from "./library-tree";
 import { LoginPage } from "./login-page";
 import { SharedPage } from "./shared-page";
+import { useTheme } from "./theme";
 
 type Session =
   { status: "loading" } | { status: "out" } | { status: "in"; username: string; role: Role };
@@ -21,6 +24,10 @@ export function App() {
 
 function SignedInApp() {
   const [session, setSession] = useState<Session>({ status: "loading" });
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  );
+  useTheme();
 
   const inviteToken = /^\/invite\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
 
@@ -47,17 +54,57 @@ function SignedInApp() {
     );
   }
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-semibold">Diagrams</h1>
-      <p className="mt-2 text-neutral-600">Signed in as {session.username}.</p>
-      <button
-        type="button"
-        className="mt-4 underline"
-        onClick={() => logout().then(() => setSession({ status: "out" }))}
-      >
-        Sign out
-      </button>
-      {session.role === "owner" && <InvitesPanel />}
-    </main>
+    <QueryClientProvider client={client}>
+      <Shell
+        username={session.username}
+        role={session.role}
+        onSignOut={() => {
+          client.clear();
+          return logout().then(() => setSession({ status: "out" }));
+        }}
+      />
+    </QueryClientProvider>
+  );
+}
+
+function Shell({
+  username,
+  role,
+  onSignOut,
+}: {
+  username: string;
+  role: Role;
+  onSignOut: () => void;
+}) {
+  const { dark, toggle } = useTheme();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  return (
+    <div className="flex h-screen flex-col">
+      <header className="flex items-center justify-between border-b border-rule px-4 py-2">
+        <h1 className="font-heading text-xl">Diagrams</h1>
+        <div className="flex items-center gap-3 text-sm text-muted">
+          <span>Signed in as {username}</span>
+          <button type="button" className="hover:text-accent" aria-pressed={dark} onClick={toggle}>
+            {dark ? "Light mode" : "Dark mode"}
+          </button>
+          <button type="button" className="hover:text-accent" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <nav aria-label="Library" className="w-72 shrink-0 border-r border-rule">
+          <LibraryTree selectedId={selectedId} onSelect={setSelectedId} />
+        </nav>
+        <main className="flex-1 p-6">
+          {selectedId ? (
+            <p className="text-muted">The editor opens here.</p>
+          ) : (
+            <p className="text-muted">Select a diagram, or create one from the library.</p>
+          )}
+          {role === "owner" && <InvitesPanel />}
+        </main>
+      </div>
+    </div>
   );
 }

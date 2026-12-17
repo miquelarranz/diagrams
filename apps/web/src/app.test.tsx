@@ -13,7 +13,9 @@ describe("App", () => {
     const fetchMock = vi.fn((url: string) =>
       url.endsWith("/auth/me")
         ? json(401, { error: "unauthorized", message: "sign in required" })
-        : json(200, { id: "1", username: "ada", role: "member" }),
+        : url.endsWith("/auth/login")
+          ? json(200, { id: "1", username: "ada", role: "member" })
+          : json(200, []),
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
@@ -42,7 +44,9 @@ describe("App", () => {
   it("skips the login page when the API already has a user (AUTH_MODE=none)", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => json(200, { id: "1", username: "local", role: "member" })),
+      vi.fn((url: string) =>
+        url.endsWith("/auth/me") ? json(200, { id: "1", username: "local", role: "member" }) : json(200, []),
+      ),
     );
     render(<App />);
     await waitFor(() => expect(screen.getByText(/Signed in as local/)).toBeInTheDocument());
