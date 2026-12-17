@@ -2,6 +2,8 @@ import { renderRequestSchema } from "@diagrams/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { error } from "../handlers/errors";
+import type { AuthEnv } from "../handlers/require-auth";
+import { type RateLimiter, rateLimitByUser } from "../rate-limit";
 import type { RenderService } from "./render-service";
 import { RenderError, type RenderErrorKind } from "./renderer";
 
@@ -15,8 +17,13 @@ const STATUS: Record<RenderErrorKind, 413 | 422 | 502 | 504> = {
 };
 
 /** `POST /render`. Mount it after the session guard. */
-export function renderRoutes(service: RenderService, maxBodyBytes: number) {
-  const app = new Hono();
+export function renderRoutes(
+  service: RenderService,
+  maxBodyBytes: number,
+  rateLimiter?: RateLimiter,
+) {
+  const app = new Hono<AuthEnv>();
+  if (rateLimiter) app.use("/render", rateLimitByUser(rateLimiter, "render requests"));
   app.use(
     "/render",
     bodyLimit({

@@ -87,7 +87,11 @@ const api = createApp({
   secureCookie: config.COOKIE_SECURE,
   loginLimiter,
   // JSON escaping can inflate the source, so leave headroom over the source limit.
-  render: { service: renderService, maxBodyBytes: config.RENDER_MAX_SOURCE_BYTES * 6 + 1024 },
+  render: {
+    service: renderService,
+    maxBodyBytes: config.RENDER_MAX_SOURCE_BYTES * 6 + 1024,
+    rateLimiter: createRateLimiter(config.RENDER_RATE_PER_MINUTE, 60_000),
+  },
 });
 
 // /mcp and the OAuth endpoints sit in front of the API; everything else falls through to it.

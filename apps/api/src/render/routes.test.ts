@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
+import { createRateLimiter } from "../rate-limit";
 import { createAuthService } from "../services/auth";
 import { createInviteService } from "../services/invites";
 import { createLibraryService } from "../services/library";
@@ -131,5 +132,35 @@ describe("POST /render", () => {
     await post(app, { source: "a" });
     await post(app, { source: "a" });
     expect(calls).toBe(1);
+  });
+});
+
+describe("POST /render rate limit", () => {
+  const limited = (user: { id: string }) => {
+    const service = new RenderService(
+      { plantuml: { render: ok } },
+      { maxSourceBytes: 100, timeoutMs: 50, cacheSize: 5 },
+    );
+    const users = createMemoryUserStore();
+    return createApp({
+      auth: createAuthService({ users, sessionSecret: "s".repeat(32), sessionTtlSeconds: 3600 }),
+      library,
+      invites: invitesFor(users),
+      localUser: { id: user.id, username: user.id, role: "owner" },
+      render: { service, maxBodyBytes: 1000, rateLimiter },
+    });
+  };
+  const rateLimiter = createRateLimiter(2, 60_000);
+  const call = (app: ReturnType<typeof limited>) => post(app, { source: "a" });
+
+  it("429s with a retry hint past the limit, without affecting other users", async () => {
+    const a = limited({ id: "a" });
+    expect((await call(a)).status).toBe(200);
+    expect((await call(a)).status).toBe(200);
+    const res = await call(a);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("60");
+    expect(await res.json()).toMatchObject({ error: "rate_limited" });
+    expect((await call(limited({ id: "b" }))).status).toBe(200);
   });
 });

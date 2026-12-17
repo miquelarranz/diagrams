@@ -1,5 +1,6 @@
 import { createMiddleware } from "hono/factory";
 import { error } from "./handlers/errors";
+import type { AuthEnv } from "./handlers/require-auth";
 
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSeconds: number };
 
@@ -57,6 +58,26 @@ export const rateLimit = (limiter: RateLimiter) =>
       return c.json(error("rate_limited", "too many requests, slow down"), 429, {
         "retry-after": String(state.retryAfterSeconds),
       });
+    }
+    limiter.hit(key);
+    return next();
+  });
+
+/**
+ * Per-user rate limit for routes behind the session guard: counts every request against the
+ * signed-in user's own bucket, so one user's traffic never affects another. Answers 429 with
+ * `Retry-After` once the user is over the limit.
+ */
+export const rateLimitByUser = (limiter: RateLimiter, what = "requests") =>
+  createMiddleware<AuthEnv>(async (c, next) => {
+    const key = `user:${c.get("user").id}`;
+    const r = limiter.peek(key);
+    if (!r.ok) {
+      return c.json(
+        error("rate_limited", `too many ${what}, retry in ${r.retryAfterSeconds}s`),
+        429,
+        { "retry-after": String(r.retryAfterSeconds) },
+      );
     }
     limiter.hit(key);
     return next();
