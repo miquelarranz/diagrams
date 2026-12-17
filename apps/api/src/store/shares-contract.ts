@@ -45,6 +45,16 @@ export function shareStoreContract(
       expect(await store.find(t1)).not.toBeNull();
     });
 
+    it("counts a user's links across diagrams", async () => {
+      expect(await store.countByUser(a)).toBe(0);
+      await store.insert(a, diagram, t1);
+      await store.insert(a, diagram, t2);
+      expect(await store.countByUser(a)).toBe(2);
+      expect(await store.countByUser(b)).toBe(0);
+      await store.revoke(a, diagram, t1);
+      expect(await store.countByUser(a)).toBe(1);
+    });
+
     it("revokes a link once", async () => {
       await store.insert(a, diagram, t1);
       expect(await store.revoke(a, diagram, t1)).toBe(true);

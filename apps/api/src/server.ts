@@ -1,7 +1,7 @@
 import { THEMES } from "@diagrams/shared";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
-import { loadConfig } from "./config";
+import { limitsFromConfig, loadConfig } from "./config";
 import { createDb } from "./db/client";
 import { mcpResourceUrl } from "./handlers/oauth";
 import { withMcp } from "./mcp-endpoint";
@@ -76,13 +76,18 @@ const localUser =
     : null;
 
 const libraryStore = createPgLibraryStore(db);
+const limits = limitsFromConfig(config);
 const loginLimiter = createRateLimiter(5, 15 * 60_000);
 const api = createApp({
   auth,
   oauth,
   invites,
-  library: createLibraryService(libraryStore),
-  shares: createShareService({ shares: createPgShareStore(db), library: libraryStore }),
+  library: createLibraryService(libraryStore, limits),
+  shares: createShareService({
+    shares: createPgShareStore(db),
+    library: libraryStore,
+    limits,
+  }),
   localUser,
   secureCookie: config.COOKIE_SECURE,
   loginLimiter,

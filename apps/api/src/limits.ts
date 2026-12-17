@@ -14,7 +14,7 @@ const LABEL: Record<LimitName, string> = {
   maxActiveShareLinks: "active share links per user",
 };
 
-/** A per-user cap was hit. Handlers answer it with `limitErrorResponse` (HTTP 422). */
+/** A per-user cap was hit. Handlers answer it with `limitError` (HTTP 422). */
 export class LimitError extends Error {
   constructor(
     readonly limit: LimitName,
@@ -34,9 +34,3 @@ export function assertBelowCap(limits: Limits, limit: LimitName, current: number
 export function assertWithinSize(limits: Limits, limit: LimitName, size: number): void {
   if (size > limits[limit]) throw new LimitError(limit, limits[limit]);
 }
-
-export const limitErrorBody = (e: LimitError) => ({
-  error: e.message,
-  limit: e.limit,
-  max: e.max,
-});

@@ -10,8 +10,9 @@ import {
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
+import { LimitError } from "../limits";
 import { LibraryError, type LibraryService } from "../services/library";
-import { error } from "./errors";
+import { error, limitError } from "./errors";
 import type { AuthEnv } from "./require-auth";
 
 const STATUS = { not_found: 404, conflict: 409, cycle: 422, not_empty: 409 } as const;
@@ -37,6 +38,7 @@ export function libraryRoutes(library: LibraryService) {
       if (err instanceof LibraryError) {
         return c.json(error(CODE[err.kind], err.message), STATUS[err.kind]);
       }
+      if (err instanceof LimitError) return c.json(limitError(err), 422);
       throw err;
     }
   };

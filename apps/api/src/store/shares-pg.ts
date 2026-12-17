@@ -1,5 +1,5 @@
 import type { ShareLink } from "@diagrams/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import type { createDb } from "../db/client";
 import { shareLinks } from "../db/schema";
 import type { ShareStore } from "./shares";
@@ -38,6 +38,13 @@ export function createPgShareStore(db: Db): ShareStore {
         )
         .returning({ token: shareLinks.token });
       return rows.length > 0;
+    },
+    async countByUser(userId) {
+      const [row] = await db
+        .select({ n: count() })
+        .from(shareLinks)
+        .where(eq(shareLinks.userId, userId));
+      return row?.n ?? 0;
     },
     async find(token) {
       const [row] = await db.select().from(shareLinks).where(eq(shareLinks.token, token));
