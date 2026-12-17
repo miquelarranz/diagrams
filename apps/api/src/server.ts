@@ -2,6 +2,8 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
+import { PlantUmlRenderer } from "./render/plantuml-renderer";
+import { RenderService } from "./render/render-service";
 import { createAuthService } from "./services/auth";
 import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
@@ -31,6 +33,15 @@ const invites = createInviteService({
   ttlMs: config.INVITE_TTL_DAYS * 86400_000,
 });
 
+const renderService = new RenderService(
+  { plantuml: new PlantUmlRenderer(config.PLANTUML_URL) },
+  {
+    maxSourceBytes: config.RENDER_MAX_SOURCE_BYTES,
+    timeoutMs: config.RENDER_TIMEOUT_MS,
+    cacheSize: config.RENDER_CACHE_SIZE,
+  },
+);
+
 // AUTH_MODE=none: one local user stands in for everyone, created on first start.
 const localUser =
   config.AUTH_MODE === "none"
@@ -55,6 +66,8 @@ serve(
       library: createLibraryService(createPgLibraryStore(db)),
       localUser,
       secureCookie: config.COOKIE_SECURE,
+      // JSON escaping can inflate the source, so leave headroom over the source limit.
+      render: { service: renderService, maxBodyBytes: config.RENDER_MAX_SOURCE_BYTES * 6 + 1024 },
     }).fetch,
     port: config.PORT,
     hostname: config.HOST,
