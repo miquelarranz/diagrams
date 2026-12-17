@@ -23,6 +23,13 @@ describe("user isolation", () => {
     expect((await bob("GET", "/diagrams")).body).toEqual([]);
   });
 
+  it("never returns A's diagrams from a search by B", async () => {
+    const { ada, bob } = await seed();
+    expect((await ada("GET", "/search?q=ada")).body).toHaveLength(1);
+    expect((await bob("GET", "/search?q=ada")).body).toEqual([]);
+    expect((await bob("GET", "/search?q=x")).body).toEqual([]);
+  });
+
   it("404s every route that names A's folder", async () => {
     const { bob, folder, own } = await seed();
     const calls: [string, string, unknown?][] = [
@@ -75,6 +82,7 @@ describe("user isolation", () => {
     const { app } = await libraryTestApp();
     for (const [m, p] of [
       ["GET", "/folders"],
+      ["GET", "/search?q=x"],
       ["POST", "/diagrams"],
       ["GET", "/diagrams/x/revisions"],
     ] as const) {

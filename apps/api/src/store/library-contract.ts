@@ -78,6 +78,31 @@ export function libraryStoreContract(
       });
     });
 
+    describe("search", () => {
+      it("matches title or source, case-insensitively, scoped to the user", async () => {
+        await store.createDiagram(a, diagramInput({ title: "Checkout Flow", source: "x" }));
+        await store.createDiagram(a, diagramInput({ title: "Other", source: "Payment -> Bank" }));
+        await store.createDiagram(a, diagramInput({ title: "Nope", source: "y" }));
+        await store.createDiagram(b, diagramInput({ title: "checkout b", source: "payment" }));
+        const titles = async (q: string) =>
+          (await store.searchDiagrams(a, q, 10)).map((d) => d.title).sort();
+        expect(await titles("checkout")).toEqual(["Checkout Flow"]);
+        expect(await titles("PAYMENT")).toEqual(["Other"]);
+        expect(await titles("zzz")).toEqual([]);
+        expect((await store.searchDiagrams(b, "checkout", 10)).map((d) => d.title)).toEqual([
+          "checkout b",
+        ]);
+      });
+
+      it("treats wildcards literally and honours the limit", async () => {
+        await store.createDiagram(a, diagramInput({ title: "100% done", source: "x" }));
+        await store.createDiagram(a, diagramInput({ title: "plain", source: "x" }));
+        expect((await store.searchDiagrams(a, "%", 10)).map((d) => d.title)).toEqual(["100% done"]);
+        expect((await store.searchDiagrams(a, "_", 10)).length).toBe(0);
+        expect((await store.searchDiagrams(a, "x", 1)).length).toBe(1);
+      });
+    });
+
     describe("diagrams", () => {
       it("creates at version 1 with the default format and one revision", async () => {
         const d = await store.createDiagram(a, diagramInput());

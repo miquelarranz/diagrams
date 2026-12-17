@@ -68,3 +68,5 @@ export async function renameDiagram(id: string, title: string): Promise<Diagram>
 export const moveDiagram = (id: string, folderId: string | null) =>
   call<Diagram>("POST", `/diagrams/${id}/move`, { folderId });
 export const deleteDiagram = (id: string) => call<void>("DELETE", `/diagrams/${id}`);
+export const searchDiagrams = (q: string) =>
+  call<DiagramSummary[]>("GET", `/search?q=${encodeURIComponent(q)}`);

@@ -21,6 +21,8 @@ export class LibraryError extends Error {
   }
 }
 
+export const SEARCH_LIMIT = 20;
+
 const notFound = (what: string) => new LibraryError("not_found", `${what} not found`);
 
 /** Business rules for folders and diagrams. No HTTP, no SQL. Every call is for one user. */
@@ -78,6 +80,12 @@ export function createLibraryService(store: LibraryStore) {
         throw new LibraryError("not_empty", "folder is not empty; pass confirm=true to delete it");
       }
       await store.deleteFolder(userId, id);
+    },
+
+    /** Blank queries match nothing. */
+    async searchDiagrams(userId: string, query: string): Promise<DiagramSummary[]> {
+      const q = query.trim();
+      return q ? store.searchDiagrams(userId, q, SEARCH_LIMIT) : [];
     },
 
     async listDiagrams(
