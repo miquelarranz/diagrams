@@ -61,6 +61,7 @@ const localUser =
 serve(
   {
     fetch: createApp({
+      webDist: config.WEB_DIST,
       auth,
       invites,
       library: createLibraryService(createPgLibraryStore(db)),

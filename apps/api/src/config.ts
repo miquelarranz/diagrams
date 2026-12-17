@@ -9,6 +9,7 @@ const configSchema = z
     PLANTUML_URL: z.string().url().default("http://localhost:8080"),
     RENDER_MAX_SOURCE_BYTES: z.coerce.number().int().positive().default(65536),
     RENDER_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+    WEB_DIST: z.string().min(1).optional(),
     RENDER_CACHE_SIZE: z.coerce.number().int().positive().default(200),
     AUTH_MODE: authModeSchema.default("required"),
     SESSION_SECRET: z.string().min(32).optional(),

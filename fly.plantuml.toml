@@ -1,0 +1,26 @@
+# The PlantUML server. Deliberately has no [http_service] and no [[services]], and is
+# deployed with --no-public-ips, so it has no public address: only Fly apps in the same
+# organization reach it, over the private network at diagrams-plantuml.internal:8080.
+app = "diagrams-plantuml"
+primary_region = "ams"
+
+[build]
+  image = "plantuml/plantuml-server:jetty"
+
+[env]
+  # No file or URL access from diagram source (remote !include is an SSRF risk).
+  PLANTUML_SECURITY_PROFILE = "SANDBOX"
+
+[checks]
+  [checks.http]
+    type = "http"
+    port = 8080
+    method = "GET"
+    path = "/"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

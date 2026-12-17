@@ -62,3 +62,7 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `services/library.ts` holds the rules (cycle check, delete confirm, restore); `store/library.ts` is the `LibraryStore` interface. Postgres is `store/library-pg.ts`, tests use `library-memory.ts`. A new store must pass `libraryStoreContract` (`store/library-contract.ts`); the Postgres run needs `DATABASE_URL` and applies migrations itself.
 - Every store method takes `userId`. Add each new route to `isolation.test.ts`.
 - Routes live in `handlers/library.ts`: 404 missing or foreign, 409 stale `expectedVersion` or non-empty folder, 422 invalid body or folder cycle. History is capped by `MAX_REVISIONS`.
+
+## Deploy
+
+Fly, two apps: `fly.toml` (API + web, one `Dockerfile`, release command runs migrations) and `fly.plantuml.toml` (private, no public IPs; never give it a public service). Runbook: `docs/deploy.md`. Fly's daily backups are the only copy of the data. The web app is served by the API (`WEB_DIST`) and mounted before the auth guard.

@@ -11,8 +11,11 @@ import { renderRoutes } from "./render/routes";
 import type { AuthService } from "./services/auth";
 import type { InviteService } from "./services/invites";
 import type { LibraryService } from "./services/library";
+import { mountWeb } from "./static-web";
 
 export interface AppDeps {
+  /** Directory of the built web app; when set the API serves it too (public, ahead of the guard). */
+  webDist?: string;
   auth: AuthService;
   invites: InviteService;
   library: LibraryService;
@@ -35,6 +38,8 @@ export function createApp(deps: AppDeps) {
   );
 
   // Open routes: health, login and invite acceptance only. Everything registered after the guard needs a session.
+  // Public: the web app and its assets must load before sign-in.
+  if (deps.webDist) mountWeb(app, deps.webDist);
   app.get("/health", (c) => c.json(healthSchema.parse({ status: "ok" })));
   app.route(
     "/auth",
