@@ -45,7 +45,9 @@ describe("App", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((url: string) =>
-        url.endsWith("/auth/me") ? json(200, { id: "1", username: "local", role: "member" }) : json(200, []),
+        url.endsWith("/auth/me")
+          ? json(200, { id: "1", username: "local", role: "member" })
+          : json(200, []),
       ),
     );
     render(<App />);
@@ -85,6 +87,7 @@ describe("invite page", () => {
     const fetchMock = vi.fn((url: string) => {
       if (url.endsWith("/auth/me")) return out();
       if (url.endsWith("/auth/invites/abc")) return json(200, { valid: true });
+      if (url.endsWith("/folders") || url.endsWith("/diagrams")) return json(200, []);
       return json(201, { id: "3", username: "bob", role: "member" });
     });
     vi.stubGlobal("fetch", fetchMock);
