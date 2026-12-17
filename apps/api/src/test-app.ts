@@ -1,13 +1,23 @@
 import { createApp } from "./app";
+import { RenderService } from "./render/render-service";
+import type { Renderer } from "./render/renderer";
 import { createAuthService } from "./services/auth";
 import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
+import { createShareService } from "./services/shares";
 import { createMemoryInviteStore } from "./store/invites";
 import { createMemoryLibraryStore } from "./store/library-memory";
+import { createMemoryShareStore } from "./store/shares-memory";
 import { createMemoryUserStore } from "./store/users";
 
 /** An app on in-memory stores with a signed-in client per user name. */
-export async function libraryTestApp(usernames: string[] = ["ada", "bob"]) {
+export async function libraryTestApp(
+  usernames: string[] = ["ada", "bob"],
+  render: Renderer["render"] = async (source) => ({
+    body: new TextEncoder().encode(`<svg><!-- ${source} --></svg>`),
+    contentType: "image/svg+xml",
+  }),
+) {
   const users = createMemoryUserStore();
   const auth = createAuthService({ users, sessionSecret: "s".repeat(32), sessionTtlSeconds: 3600 });
   const invites = createInviteService({
@@ -15,10 +25,19 @@ export async function libraryTestApp(usernames: string[] = ["ada", "bob"]) {
     users,
     ttlMs: 60_000,
   });
+  const libraryStore = createMemoryLibraryStore();
   const app = createApp({
     auth,
     invites,
-    library: createLibraryService(createMemoryLibraryStore()),
+    library: createLibraryService(libraryStore),
+    shares: createShareService({ shares: createMemoryShareStore(), library: libraryStore }),
+    render: {
+      service: new RenderService(
+        { plantuml: { render } },
+        { maxSourceBytes: 10_000, timeoutMs: 1000, cacheSize: 0 },
+      ),
+      maxBodyBytes: 100_000,
+    },
   });
   const clients: Record<string, ReturnType<typeof client>> = {};
   const client = (cookie: string) => async (method: string, path: string, body?: unknown) => {

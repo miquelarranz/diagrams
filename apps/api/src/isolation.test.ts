@@ -81,4 +81,17 @@ describe("user isolation", () => {
       expect((await app.request(p, { method: m })).status, `${m} ${p}`).toBe(401);
     }
   });
+
+  it("404s share routes for A's diagram and A's links", async () => {
+    const { ada, bob, diagram } = await seed();
+    const { token } = (await ada("POST", `/diagrams/${diagram.id}/shares`)).body;
+    const calls: [string, string][] = [
+      ["POST", `/diagrams/${diagram.id}/shares`],
+      ["GET", `/diagrams/${diagram.id}/shares`],
+      ["DELETE", `/diagrams/${diagram.id}/shares/${token}`],
+    ];
+    for (const [m, p] of calls) expect((await bob(m, p)).status, `${m} ${p}`).toBe(404);
+    // B's failed revoke must leave the link working.
+    expect((await ada("GET", `/diagrams/${diagram.id}/shares`)).body).toHaveLength(1);
+  });
 });
