@@ -6,7 +6,12 @@ import { createPgUserStore, UsernameTakenError } from "./store/users";
 export async function createUser(store: UserStore, username: string, password: string) {
   if (!username.trim()) throw new Error("username is required");
   if (password.length < 8) throw new Error("password must be at least 8 characters");
-  return store.create({ username: username.trim(), passwordHash: await hashPassword(password) });
+  // The CLI makes owners; members join through invites.
+  return store.create({
+    username: username.trim(),
+    passwordHash: await hashPassword(password),
+    role: "owner",
+  });
 }
 
 /** Usage: `pnpm --filter @diagrams/api create-user <username>` with the password in CREATE_USER_PASSWORD or prompted. */

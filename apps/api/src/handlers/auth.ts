@@ -1,10 +1,11 @@
 import { loginSchema } from "@diagrams/shared";
 import { Hono } from "hono";
-import { deleteCookie, setCookie } from "hono/cookie";
+import { deleteCookie } from "hono/cookie";
 import { clientKey, type RateLimiter } from "../rate-limit";
 import type { AuthService } from "../services/auth";
 import { error } from "./errors";
 import { type AuthEnv, SESSION_COOKIE } from "./require-auth";
+import { startSession } from "./session";
 
 export const INVALID_CREDENTIALS = "invalid username or password";
 
@@ -34,13 +35,7 @@ export function authRoutes(options: {
       return c.json(error("invalid_credentials", INVALID_CREDENTIALS), 401);
     }
     options.loginLimiter.reset(key);
-    setCookie(c, SESSION_COOKIE, options.auth.createSession(user), {
-      httpOnly: true,
-      secure: options.secureCookie,
-      sameSite: "Lax",
-      path: "/",
-      maxAge: options.auth.sessionTtlSeconds,
-    });
+    startSession(c, options.auth, user, options.secureCookie);
     return c.json(user);
   });
 

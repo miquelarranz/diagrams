@@ -3,7 +3,9 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
 import { createAuthService } from "./services/auth";
+import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
+import { createPgInviteStore } from "./store/invites";
 import { createPgLibraryStore } from "./store/library-pg";
 import { createPgUserStore } from "./store/users";
 
@@ -23,13 +25,25 @@ const auth = createAuthService({
   sessionTtlSeconds: config.SESSION_TTL_DAYS * 86400,
 });
 
+const invites = createInviteService({
+  invites: createPgInviteStore(db),
+  users,
+  ttlMs: config.INVITE_TTL_DAYS * 86400_000,
+});
+
 // AUTH_MODE=none: one local user stands in for everyone, created on first start.
 const localUser =
   config.AUTH_MODE === "none"
     ? await (async () => {
         const existing = await users.findByUsername("local");
-        const row = existing ?? (await users.create({ username: "local", passwordHash: "!" }));
-        return { id: row.id, username: row.username };
+        const row =
+          existing ??
+          (await users.create({
+            username: "local",
+            passwordHash: "!",
+            role: "owner",
+          }));
+        return { id: row.id, username: row.username, role: row.role };
       })()
     : null;
 
@@ -37,6 +51,7 @@ serve(
   {
     fetch: createApp({
       auth,
+      invites,
       library: createLibraryService(createPgLibraryStore(db)),
       localUser,
       secureCookie: config.COOKIE_SECURE,

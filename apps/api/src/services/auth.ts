@@ -58,7 +58,7 @@ export function createAuthService(options: {
     async login(username, password) {
       const record = await options.users.findByUsername(username);
       const ok = await verifyPassword(password, record?.passwordHash ?? (await dummyHash));
-      return record && ok ? { id: record.id, username: record.username } : null;
+      return record && ok ? { id: record.id, username: record.username, role: record.role } : null;
     },
 
     createSession(user) {
@@ -84,7 +84,7 @@ export function createAuthService(options: {
         return null;
       }
       const record = await options.users.findById(uid);
-      return record ? { id: record.id, username: record.username } : null;
+      return record ? { id: record.id, username: record.username, role: record.role } : null;
     },
   };
 }

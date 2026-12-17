@@ -2,14 +2,17 @@ import type { User } from "@diagrams/shared";
 import { healthSchema } from "@diagrams/shared";
 import { Hono } from "hono";
 import { authRoutes } from "./handlers/auth";
+import { inviteAcceptRoutes, inviteAdminRoutes } from "./handlers/invites";
 import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { createRateLimiter } from "./rate-limit";
 import type { AuthService } from "./services/auth";
+import type { InviteService } from "./services/invites";
 import type { LibraryService } from "./services/library";
 
 export interface AppDeps {
   auth: AuthService;
+  invites: InviteService;
   library: LibraryService;
   /** Set in AUTH_MODE=none: every request acts as this user. */
   localUser?: User | null;
@@ -27,7 +30,7 @@ export function createApp(deps: AppDeps) {
     deps.loginWindowMs ?? 15 * 60_000,
   );
 
-  // Open routes: health and login only. Everything registered after the guard needs a session.
+  // Open routes: health, login and invite acceptance only. Everything registered after the guard needs a session.
   app.get("/health", (c) => c.json(healthSchema.parse({ status: "ok" })));
   app.route(
     "/auth",
@@ -38,8 +41,18 @@ export function createApp(deps: AppDeps) {
       requireAuth: guard,
     }),
   );
+  app.route(
+    "/auth",
+    inviteAcceptRoutes({
+      invites: deps.invites,
+      auth: deps.auth,
+      limiter: createRateLimiter(deps.loginFailureLimit ?? 5, deps.loginWindowMs ?? 15 * 60_000),
+      secureCookie: deps.secureCookie ?? true,
+    }),
+  );
   app.use("*", guard);
   app.route("/", libraryRoutes(deps.library));
+  app.route("/invites", inviteAdminRoutes(deps.invites));
 
   return app;
 }
