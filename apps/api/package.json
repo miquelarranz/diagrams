@@ -15,6 +15,7 @@
     "create-user": "tsx --env-file-if-exists=../../.env src/create-user.ts"
   },
   "dependencies": {
+    "@diagrams/mcp": "workspace:*",
     "@diagrams/shared": "workspace:*",
     "@hono/node-server": "^1.14.0",
     "drizzle-orm": "^0.45.4",

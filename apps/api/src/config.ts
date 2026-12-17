@@ -6,6 +6,8 @@ const configSchema = z
     DATABASE_URL: z.string().min(1),
     PORT: z.coerce.number().int().positive().default(3000),
     HOST: z.string().min(1).default("127.0.0.1"),
+    /** Public URL of the API (OAuth issuer, MCP resource). Defaults to the local address. */
+    BASE_URL: z.string().url().optional(),
     PLANTUML_URL: z.string().url().default("http://localhost:8080"),
     RENDER_MAX_SOURCE_BYTES: z.coerce.number().int().positive().default(65536),
     RENDER_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),

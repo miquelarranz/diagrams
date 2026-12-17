@@ -1,3 +1,6 @@
+import { createMiddleware } from "hono/factory";
+import { error } from "./handlers/errors";
+
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSeconds: number };
 
 export interface RateLimiter {
@@ -44,3 +47,17 @@ export function createRateLimiter(
  * read (a client can send it); without the header every caller shares one bucket.
  */
 export const clientKey = (request: Request) => request.headers.get("x-real-ip") ?? "unknown";
+
+/** Hono middleware: 429 with `Retry-After` once a client has used its window. Every request counts. */
+export const rateLimit = (limiter: RateLimiter) =>
+  createMiddleware(async (c, next) => {
+    const key = clientKey(c.req.raw);
+    const state = limiter.peek(key);
+    if (!state.ok) {
+      return c.json(error("rate_limited", "too many requests, slow down"), 429, {
+        "retry-after": String(state.retryAfterSeconds),
+      });
+    }
+    limiter.hit(key);
+    return next();
+  });

@@ -3,14 +3,24 @@ import { createApp } from "./app";
 import { createAuthService, hashPassword } from "./services/auth";
 import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
+import { createOAuthService } from "./services/oauth";
 import { createMemoryInviteStore } from "./store/invites";
 import { createMemoryLibraryStore } from "./store/library-memory";
+import { MemoryOAuthStore } from "./store/oauth-store-memory";
+import { createMemoryTokenStore } from "./store/token-store-memory";
 import { createMemoryUserStore } from "./store/users";
 
 async function setup(opts: { localUser?: boolean; limit?: number } = {}) {
   const users = createMemoryUserStore();
   await users.create({ username: "ada", passwordHash: await hashPassword("correct horse") });
-  const auth = createAuthService({ users, sessionSecret: "s".repeat(32), sessionTtlSeconds: 3600 });
+  const oauthStore = new MemoryOAuthStore();
+  const auth = createAuthService({
+    users,
+    tokens: createMemoryTokenStore(),
+    oauth: oauthStore,
+    sessionSecret: "s".repeat(32),
+    sessionTtlSeconds: 3600,
+  });
   const invites = createInviteService({
     invites: createMemoryInviteStore(),
     users,
@@ -18,6 +28,7 @@ async function setup(opts: { localUser?: boolean; limit?: number } = {}) {
   });
   const app = createApp({
     auth,
+    oauth: createOAuthService(oauthStore, auth, { resource: "http://localhost/mcp" }),
     library: createLibraryService(createMemoryLibraryStore()),
     invites,
     localUser: opts.localUser ? { id: "local", username: "local", role: "owner" } : null,

@@ -7,6 +7,13 @@ export default defineConfig({
   // The API has no /api prefix: strip it, so cookies stay same-origin in dev.
   server: {
     proxy: {
+      // The MCP endpoint and its OAuth endpoints live at the API's root, not under /api.
+      ...Object.fromEntries(
+        ["/mcp", "/authorize", "/token", "/register", "/.well-known"].map((p) => [
+          p,
+          { target: "http://localhost:3000", changeOrigin: true },
+        ]),
+      ),
       "/api": {
         target: "http://localhost:3000",
         changeOrigin: true,
