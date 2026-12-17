@@ -1,11 +1,12 @@
 import type { Role } from "@diagrams/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { fetchMe, logout } from "./api";
 import { DiagramEditor } from "./diagram-editor";
 import { InvitePage } from "./invite-page";
 import { InvitesPanel } from "./invites-panel";
 import { LibraryTree } from "./library-tree";
+import { useLiveEvents } from "./live";
 import { LoginPage } from "./login-page";
 import { SearchPalette } from "./search-palette";
 import { SharedPage } from "./shared-page";
@@ -79,6 +80,7 @@ function Shell({
   onSignOut: () => void;
 }) {
   const { dark, toggle } = useTheme();
+  useLiveEvents(useQueryClient());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {

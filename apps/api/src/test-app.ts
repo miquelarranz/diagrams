@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { createEventBus } from "./events";
 import { RenderService } from "./render/render-service";
 import type { Renderer } from "./render/renderer";
 import { createAuthService } from "./services/auth";
@@ -26,10 +27,12 @@ export async function libraryTestApp(
     ttlMs: 60_000,
   });
   const libraryStore = createMemoryLibraryStore();
+  const events = createEventBus();
   const app = createApp({
     auth,
     invites,
-    library: createLibraryService(libraryStore),
+    library: createLibraryService(libraryStore, events),
+    events,
     shares: createShareService({ shares: createMemoryShareStore(), library: libraryStore }),
     render: {
       service: new RenderService(
@@ -39,6 +42,7 @@ export async function libraryTestApp(
       maxBodyBytes: 100_000,
     },
   });
+  const cookies: Record<string, string> = {};
   const clients: Record<string, ReturnType<typeof client>> = {};
   const client = (cookie: string) => async (method: string, path: string, body?: unknown) => {
     const res = await app.request(path, {
@@ -51,9 +55,14 @@ export async function libraryTestApp(
   };
   for (const name of usernames) {
     const u = await users.create({ username: name, passwordHash: "!" });
-    clients[name] = client(
-      `diagrams_session=${auth.createSession({ id: u.id, username: name, role: "member" })}`,
-    );
+    cookies[name] =
+      `diagrams_session=${auth.createSession({ id: u.id, username: name, role: "member" })}`;
+    clients[name] = client(cookies[name] as string);
   }
-  return { app, as: (name: string) => clients[name] as ReturnType<typeof client> };
+  return {
+    app,
+    events,
+    cookie: (name: string) => cookies[name] as string,
+    as: (name: string) => clients[name] as ReturnType<typeof client>,
+  };
 }

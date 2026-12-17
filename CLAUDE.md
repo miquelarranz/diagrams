@@ -64,6 +64,11 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - Routes live in `handlers/library.ts`: 404 missing or foreign, 409 stale `expectedVersion` or non-empty folder, 422 invalid body or folder cycle. History is capped by `MAX_REVISIONS`.
 - `GET /search?q=` returns the user's diagrams whose title or source contains `q` (case-insensitive `ILIKE`, wildcards escaped, max `SEARCH_LIMIT`); blank `q` gives `[]`, `q` over 200 chars 422.
 
+## Live events
+
+- `events.ts` is an in-process, per-user `EventBus`; `createLibraryService(store, events)` publishes `{type: diagram|folder, action, id, version?}` after every successful write (agent or UI alike). `GET /events` (`handlers/events.ts`, behind the guard) streams them as SSE (`ready` on connect, `change` per event, a ping every 25 s). One process only: a multi-instance deploy needs a shared bus. Add new write paths to the service so they emit.
+- Web: `live.ts` `useLiveEvents` (mounted in the shell) refreshes the tree queries on each change and on reconnect; open editors listen with `onLiveChange`. An update to the open diagram applies at once, or raises the conflict banner when there are unsaved local edits (nothing is overwritten).
+
 ## Share links
 
 - `services/shares.ts` + `store/shares.ts` (`ShareStore`; Postgres `shares-pg.ts`, tests `shares-memory.ts`, both pass `shares-contract.ts`). `handlers/shares.ts`: owner routes sit behind the guard; `/public/shares/*` is registered before it and is the only unauthenticated read of diagram data. `resolve(token)` is the single entry: keep it returning one diagram and never the source or folder.

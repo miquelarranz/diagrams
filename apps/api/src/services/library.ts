@@ -8,6 +8,7 @@ import type {
   RevisionSummary,
   UpdateDiagramInput,
 } from "@diagrams/shared";
+import type { ChangeEvent, EventBus } from "../events";
 import type { LibraryStore } from "../store/library";
 
 export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty";
@@ -26,7 +27,8 @@ export const SEARCH_LIMIT = 20;
 const notFound = (what: string) => new LibraryError("not_found", `${what} not found`);
 
 /** Business rules for folders and diagrams. No HTTP, no SQL. Every call is for one user. */
-export function createLibraryService(store: LibraryStore) {
+export function createLibraryService(store: LibraryStore, events?: EventBus) {
+  const emit = (userId: string, event: ChangeEvent) => events?.publish(userId, event);
   async function requireFolder(userId: string, id: string | null) {
     if (id === null) return;
     if (!(await store.getFolder(userId, id))) throw notFound("folder");
@@ -43,12 +45,15 @@ export function createLibraryService(store: LibraryStore) {
 
     async createFolder(userId: string, input: CreateFolderInput): Promise<Folder> {
       await requireFolder(userId, input.parentId);
-      return store.createFolder(userId, input);
+      const folder = await store.createFolder(userId, input);
+      emit(userId, { type: "folder", action: "created", id: folder.id });
+      return folder;
     },
 
     async renameFolder(userId: string, id: string, name: string): Promise<Folder> {
       const folder = await store.renameFolder(userId, id, name);
       if (!folder) throw notFound("folder");
+      emit(userId, { type: "folder", action: "updated", id });
       return folder;
     },
 
@@ -70,6 +75,7 @@ export function createLibraryService(store: LibraryStore) {
       }
       const moved = await store.setFolderParent(userId, id, parentId);
       if (!moved) throw notFound("folder");
+      emit(userId, { type: "folder", action: "moved", id });
       return moved;
     },
 
@@ -80,6 +86,7 @@ export function createLibraryService(store: LibraryStore) {
         throw new LibraryError("not_empty", "folder is not empty; pass confirm=true to delete it");
       }
       await store.deleteFolder(userId, id);
+      emit(userId, { type: "folder", action: "deleted", id });
     },
 
     /** Blank queries match nothing. */
@@ -100,7 +107,9 @@ export function createLibraryService(store: LibraryStore) {
 
     async createDiagram(userId: string, input: CreateDiagramInput): Promise<Diagram> {
       await requireFolder(userId, input.folderId);
-      return store.createDiagram(userId, input);
+      const d = await store.createDiagram(userId, input);
+      emit(userId, { type: "diagram", action: "created", id: d.id, version: d.version });
+      return d;
     },
 
     /** A stale `expectedVersion` throws `conflict` and changes nothing. */
@@ -113,6 +122,12 @@ export function createLibraryService(store: LibraryStore) {
           `diagram is at version ${res.currentVersion}, you saved against ${input.expectedVersion}`,
         );
       }
+      emit(userId, {
+        type: "diagram",
+        action: "updated",
+        id,
+        version: res.diagram.version,
+      });
       return res.diagram;
     },
 
@@ -120,11 +135,13 @@ export function createLibraryService(store: LibraryStore) {
       await requireFolder(userId, folderId);
       const d = await store.moveDiagram(userId, id, folderId);
       if (!d) throw notFound("diagram");
+      emit(userId, { type: "diagram", action: "moved", id, version: d.version });
       return d;
     },
 
     async deleteDiagram(userId: string, id: string): Promise<void> {
       if (!(await store.deleteDiagram(userId, id))) throw notFound("diagram");
+      emit(userId, { type: "diagram", action: "deleted", id });
     },
 
     async listRevisions(userId: string, diagramId: string): Promise<RevisionSummary[]> {

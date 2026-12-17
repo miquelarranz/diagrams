@@ -1,7 +1,9 @@
 import type { User } from "@diagrams/shared";
 import { healthSchema } from "@diagrams/shared";
 import { Hono } from "hono";
+import type { EventBus } from "./events";
 import { authRoutes } from "./handlers/auth";
+import { eventsRoutes } from "./handlers/events";
 import { inviteAcceptRoutes, inviteAdminRoutes } from "./handlers/invites";
 import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
@@ -20,6 +22,8 @@ export interface AppDeps {
   library: LibraryService;
   /** Mounts share-link routes: owner routes behind the guard, `/public/shares/*` open. */
   shares?: ShareService;
+  /** Mounts GET /events (SSE) behind the guard. */
+  events?: EventBus;
   /** Set in AUTH_MODE=none: every request acts as this user. */
   localUser?: User | null;
   secureCookie?: boolean;
@@ -62,6 +66,7 @@ export function createApp(deps: AppDeps) {
   if (deps.shares) app.route("/", publicShareRoutes(deps.shares, deps.render?.service));
   app.use("*", guard);
   app.route("/", libraryRoutes(deps.library));
+  if (deps.events) app.route("/", eventsRoutes(deps.events));
   if (deps.shares) app.route("/", shareRoutes(deps.shares));
   app.route("/invites", inviteAdminRoutes(deps.invites));
 

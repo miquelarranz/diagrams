@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
+import { createEventBus } from "./events";
 import { PlantUmlRenderer } from "./render/plantuml-renderer";
 import { RenderService } from "./render/render-service";
 import { createAuthService } from "./services/auth";
@@ -61,13 +62,15 @@ const localUser =
     : null;
 
 const libraryStore = createPgLibraryStore(db);
+const events = createEventBus();
 
 serve(
   {
     fetch: createApp({
       auth,
       invites,
-      library: createLibraryService(libraryStore),
+      library: createLibraryService(libraryStore, events),
+      events,
       shares: createShareService({ shares: createPgShareStore(db), library: libraryStore }),
       localUser,
       secureCookie: config.COOKIE_SECURE,
