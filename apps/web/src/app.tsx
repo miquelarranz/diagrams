@@ -10,6 +10,7 @@ import { LoginPage } from "./login-page";
 import { SearchPalette } from "./search-palette";
 import { SharedPage } from "./shared-page";
 import { useTheme } from "./theme";
+import { ThemesPanel } from "./themes-panel";
 
 type Session =
   { status: "loading" } | { status: "out" } | { status: "in"; username: string; role: Role };
@@ -119,6 +120,7 @@ function Shell({
           ) : (
             <p className="text-muted">Select a diagram, or create one from the library.</p>
           )}
+          <ThemesPanel />
           {role === "owner" && <InvitesPanel />}
         </main>
       </div>

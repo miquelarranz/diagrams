@@ -6,6 +6,7 @@ import { inviteAcceptRoutes, inviteAdminRoutes } from "./handlers/invites";
 import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { publicShareRoutes, shareRoutes } from "./handlers/shares";
+import { themeRoutes } from "./handlers/themes";
 import { createRateLimiter } from "./rate-limit";
 import type { RenderService } from "./render/render-service";
 import { renderRoutes } from "./render/routes";
@@ -13,11 +14,14 @@ import type { AuthService } from "./services/auth";
 import type { InviteService } from "./services/invites";
 import type { LibraryService } from "./services/library";
 import type { ShareService } from "./services/shares";
+import type { ThemeService } from "./services/themes";
 
 export interface AppDeps {
   auth: AuthService;
   invites: InviteService;
   library: LibraryService;
+  /** Mounts theme CRUD and applies themes (own, else default) when rendering. */
+  themes?: ThemeService;
   /** Mounts share-link routes: owner routes behind the guard, `/public/shares/*` open. */
   shares?: ShareService;
   /** Set in AUTH_MODE=none: every request acts as this user. */
@@ -62,10 +66,12 @@ export function createApp(deps: AppDeps) {
   if (deps.shares) app.route("/", publicShareRoutes(deps.shares, deps.render?.service));
   app.use("*", guard);
   app.route("/", libraryRoutes(deps.library));
+  if (deps.themes) app.route("/", themeRoutes(deps.themes));
   if (deps.shares) app.route("/", shareRoutes(deps.shares));
   app.route("/invites", inviteAdminRoutes(deps.invites));
 
-  if (deps.render) app.route("/", renderRoutes(deps.render.service, deps.render.maxBodyBytes));
+  if (deps.render)
+    app.route("/", renderRoutes(deps.render.service, deps.render.maxBodyBytes, deps.themes));
 
   return app;
 }

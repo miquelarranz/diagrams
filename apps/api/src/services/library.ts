@@ -9,8 +9,9 @@ import type {
   UpdateDiagramInput,
 } from "@diagrams/shared";
 import type { LibraryStore } from "../store/library";
+import type { ThemeStore } from "../store/themes";
 
-export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty";
+export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty" | "invalid_theme";
 
 export class LibraryError extends Error {
   constructor(
@@ -26,7 +27,17 @@ export const SEARCH_LIMIT = 20;
 const notFound = (what: string) => new LibraryError("not_found", `${what} not found`);
 
 /** Business rules for folders and diagrams. No HTTP, no SQL. Every call is for one user. */
-export function createLibraryService(store: LibraryStore) {
+export function createLibraryService(store: LibraryStore, themes?: ThemeStore) {
+  /** A theme set on a diagram must be the user's own and of the diagram's format. */
+  async function requireTheme(userId: string, themeId: string | null | undefined, format: string) {
+    if (!themeId || !themes) return;
+    const t = await themes.get(userId, themeId);
+    if (!t) throw new LibraryError("invalid_theme", "theme not found");
+    if (t.format !== format) {
+      throw new LibraryError("invalid_theme", `theme is for ${t.format}, not ${format}`);
+    }
+  }
+
   async function requireFolder(userId: string, id: string | null) {
     if (id === null) return;
     if (!(await store.getFolder(userId, id))) throw notFound("folder");
@@ -100,11 +111,16 @@ export function createLibraryService(store: LibraryStore) {
 
     async createDiagram(userId: string, input: CreateDiagramInput): Promise<Diagram> {
       await requireFolder(userId, input.folderId);
+      await requireTheme(userId, input.themeId, input.format);
       return store.createDiagram(userId, input);
     },
 
     /** A stale `expectedVersion` throws `conflict` and changes nothing. */
     async saveDiagram(userId: string, id: string, input: UpdateDiagramInput): Promise<Diagram> {
+      if (input.themeId) {
+        const d = await store.getDiagram(userId, id);
+        if (d) await requireTheme(userId, input.themeId, d.format);
+      }
       const res = await store.updateDiagram(userId, id, input);
       if (res.status === "not_found") throw notFound("diagram");
       if (res.status === "conflict") {
@@ -147,11 +163,14 @@ export function createLibraryService(store: LibraryStore) {
       expectedVersion: number,
     ): Promise<Diagram> {
       const rev = await this.getRevision(userId, diagramId, version);
+      // A revision may name a theme that was deleted since; restore it without a theme then.
+      const themeId =
+        rev.themeId && themes && !(await themes.get(userId, rev.themeId)) ? null : rev.themeId;
       return this.saveDiagram(userId, diagramId, {
         expectedVersion,
         title: rev.title,
         source: rev.source,
-        themeId: rev.themeId,
+        themeId,
       });
     },
   };

@@ -8,9 +8,11 @@ import { createAuthService } from "./services/auth";
 import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
 import { createShareService } from "./services/shares";
+import { createThemeService } from "./services/themes";
 import { createPgInviteStore } from "./store/invites";
 import { createPgLibraryStore } from "./store/library-pg";
 import { createPgShareStore } from "./store/shares-pg";
+import { createPgThemeStore } from "./store/themes-pg";
 import { createPgUserStore } from "./store/users";
 
 let config: ReturnType<typeof loadConfig>;
@@ -61,14 +63,17 @@ const localUser =
     : null;
 
 const libraryStore = createPgLibraryStore(db);
+const themeStore = createPgThemeStore(db);
+const themes = createThemeService({ themes: themeStore, library: libraryStore });
 
 serve(
   {
     fetch: createApp({
       auth,
       invites,
-      library: createLibraryService(libraryStore),
-      shares: createShareService({ shares: createPgShareStore(db), library: libraryStore }),
+      library: createLibraryService(libraryStore, themeStore),
+      themes,
+      shares: createShareService({ shares: createPgShareStore(db), library: libraryStore, themes }),
       localUser,
       secureCookie: config.COOKIE_SECURE,
       // JSON escaping can inflate the source, so leave headroom over the source limit.

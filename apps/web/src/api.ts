@@ -1,5 +1,6 @@
 import type {
   CreatedInvite,
+  CreateThemeInput,
   Diagram,
   DiagramSummary,
   Folder,
@@ -8,6 +9,8 @@ import type {
   RevisionSummary,
   SharedDiagram,
   ShareLink,
+  Theme,
+  UpdateThemeInput,
   User,
 } from "@diagrams/shared";
 
@@ -143,8 +146,18 @@ export const moveFolder = (id: string, parentId: string | null) =>
   call<Folder>("POST", `/folders/${id}/move`, { parentId });
 export const deleteFolder = (id: string, confirm: boolean) =>
   call<void>("DELETE", `/folders/${id}${confirm ? "?confirm=true" : ""}`);
-export const createDiagram = (title: string, folderId: string | null) =>
-  call<Diagram>("POST", "/diagrams", { title, folderId });
+export const createDiagram = (title: string, folderId: string | null, source?: string) =>
+  call<Diagram>("POST", "/diagrams", {
+    title,
+    folderId,
+    ...(source === undefined ? {} : { source }),
+  });
+
+export const listThemes = () => call<Theme[]>("GET", "/themes");
+export const createTheme = (input: CreateThemeInput) => call<Theme>("POST", "/themes", input);
+export const updateTheme = (id: string, input: UpdateThemeInput) =>
+  call<Theme>("PATCH", `/themes/${id}`, input);
+export const deleteTheme = (id: string) => call<void>("DELETE", `/themes/${id}`);
 /** Renames through a save: reads the current version first, so a rename never fails on a stale one. */
 export async function renameDiagram(id: string, title: string): Promise<Diagram> {
   const current = await call<Diagram>("GET", `/diagrams/${id}`);
@@ -158,8 +171,18 @@ export const searchDiagrams = (q: string) =>
 
 export const getDiagram = (id: string) => call<Diagram>("GET", `/diagrams/${id}`);
 /** A save. A stale `expectedVersion` rejects with an `ApiError` of status 409. */
-export const saveDiagram = (id: string, expectedVersion: number, source: string) =>
-  call<Diagram>("PUT", `/diagrams/${id}`, { expectedVersion, source });
+export const saveDiagram = (
+  id: string,
+  expectedVersion: number,
+  source: string,
+  /** Only sent when given: a string sets the diagram's own theme, null clears it. */
+  themeId?: string | null,
+) =>
+  call<Diagram>("PUT", `/diagrams/${id}`, {
+    expectedVersion,
+    source,
+    ...(themeId === undefined ? {} : { themeId }),
+  });
 export const listRevisions = (id: string) =>
   call<RevisionSummary[]>("GET", `/diagrams/${id}/revisions`);
 export const getRevision = (id: string, version: number) =>
@@ -168,12 +191,22 @@ export const restoreRevision = (id: string, version: number, expectedVersion: nu
   call<Diagram>("POST", `/diagrams/${id}/revisions/${version}/restore`, { expectedVersion });
 
 /** Renders PlantUML to SVG. Rejects with an `ApiError` carrying the renderer's message on invalid source. */
-export async function renderSvg(source: string, signal?: AbortSignal): Promise<Blob> {
+export async function renderSvg(
+  source: string,
+  signal?: AbortSignal,
+  /** `themeId` is the diagram's own theme; without it the default theme applies. `preamble` tries raw text. */
+  style: { themeId?: string | null; preamble?: string } = {},
+): Promise<Blob> {
   const res = await fetch("/api/render", {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source, output: "svg" }),
+    body: JSON.stringify({
+      source,
+      output: "svg",
+      ...(style.themeId ? { themeId: style.themeId } : {}),
+      ...(style.preamble === undefined ? {} : { preamble: style.preamble }),
+    }),
     signal,
   });
   if (!res.ok) {

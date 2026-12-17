@@ -54,6 +54,8 @@ export interface LibraryStore {
   /** Changes the folder only: no version bump, no revision. */
   moveDiagram(userId: string, id: string, folderId: string | null): Promise<Diagram | null>;
   deleteDiagram(userId: string, id: string): Promise<boolean>;
+  /** How many of the user's diagrams have this theme set as their own (not via the default). */
+  countDiagramsUsingTheme(userId: string, themeId: string): Promise<number>;
 
   /** Newest first; null when the diagram does not exist. */
   listRevisions(userId: string, diagramId: string): Promise<RevisionSummary[] | null>;

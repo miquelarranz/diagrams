@@ -102,4 +102,19 @@ describe("user isolation", () => {
     // B's failed revoke must leave the link working.
     expect((await ada("GET", `/diagrams/${diagram.id}/shares`)).body).toHaveLength(1);
   });
+
+  it("hides A's themes from B on every theme route", async () => {
+    const { ada, bob } = await seed();
+    const theme = (await ada("POST", "/themes", { name: "mine", isDefault: true })).body;
+    expect((await bob("GET", "/themes")).body).toEqual([]);
+    const calls: [string, string, unknown?][] = [
+      ["GET", `/themes/${theme.id}`],
+      ["PATCH", `/themes/${theme.id}`, { name: "hijack" }],
+      ["DELETE", `/themes/${theme.id}`],
+    ];
+    for (const [method, path, body] of calls) {
+      expect((await bob(method, path, body)).status, `${method} ${path}`).toBe(404);
+    }
+    expect((await ada("GET", `/themes/${theme.id}`)).body.name).toBe("mine");
+  });
 });

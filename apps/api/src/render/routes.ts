@@ -2,6 +2,8 @@ import { renderRequestSchema } from "@diagrams/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { error } from "../handlers/errors";
+import type { AuthEnv } from "../handlers/require-auth";
+import type { ThemeService } from "../services/themes";
 import type { RenderService } from "./render-service";
 import { RenderError, type RenderErrorKind } from "./renderer";
 
@@ -15,8 +17,8 @@ const STATUS: Record<RenderErrorKind, 413 | 422 | 502 | 504> = {
 };
 
 /** `POST /render`. Mount it after the session guard. */
-export function renderRoutes(service: RenderService, maxBodyBytes: number) {
-  const app = new Hono();
+export function renderRoutes(service: RenderService, maxBodyBytes: number, themes?: ThemeService) {
+  const app = new Hono<AuthEnv>();
   app.use(
     "/render",
     bodyLimit({
@@ -34,7 +36,24 @@ export function renderRoutes(service: RenderService, maxBodyBytes: number) {
       return c.json(error("invalid_request", message), 400);
     }
     try {
-      const result = await service.render(parsed.data);
+      // A given preamble wins; else the diagram's own theme; else the user's default for the format.
+      const { themeId, preamble: raw, ...req } = parsed.data;
+      let result: Awaited<ReturnType<RenderService["render"]>>;
+      if (raw !== undefined) {
+        result = await service.render(req, { preamble: raw });
+      } else if (themes) {
+        const preamble = await themes.preambleFor(
+          c.get("user").id,
+          req.format as "plantuml",
+          themeId,
+        );
+        if (preamble === null) {
+          throw new RenderError("invalid_source", `Unknown theme "${themeId}"`);
+        }
+        result = await service.render(req, { preamble });
+      } else {
+        result = await service.render({ ...req, themeId });
+      }
       return c.body(result.body as Uint8Array<ArrayBuffer>, 200, {
         "content-type": result.contentType,
       });

@@ -87,7 +87,7 @@ describe("invite page", () => {
     const fetchMock = vi.fn((url: string) => {
       if (url.endsWith("/auth/me")) return out();
       if (url.endsWith("/auth/invites/abc")) return json(200, { valid: true });
-      if (url.endsWith("/folders") || url.endsWith("/diagrams")) return json(200, []);
+      if (/\/(folders|diagrams|themes)$/.test(url)) return json(200, []);
       return json(201, { id: "3", username: "bob", role: "member" });
     });
     vi.stubGlobal("fetch", fetchMock);
