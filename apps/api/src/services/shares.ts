@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Diagram, ShareLink } from "@diagrams/shared";
+import { assertBelowCap, type Limits } from "../limits";
 import type { LibraryStore } from "../store/library";
 import type { ShareStore } from "../store/shares";
 
@@ -12,6 +13,7 @@ export function createShareService(deps: {
   shares: ShareStore;
   library: LibraryStore;
   newToken?: () => string;
+  limits?: Limits;
 }) {
   const newToken = deps.newToken ?? newShareToken;
   const owns = async (userId: string, diagramId: string) =>
@@ -21,6 +23,9 @@ export function createShareService(deps: {
     /** Null when the diagram is missing or not the user's. */
     async create(userId: string, diagramId: string): Promise<ShareLink | null> {
       if (!(await owns(userId, diagramId))) return null;
+      if (deps.limits) {
+        assertBelowCap(deps.limits, "maxActiveShareLinks", await deps.shares.countByUser(userId));
+      }
       return deps.shares.insert(userId, diagramId, newToken());
     },
 

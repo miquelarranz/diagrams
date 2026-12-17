@@ -8,6 +8,7 @@ import type {
   RevisionSummary,
   UpdateDiagramInput,
 } from "@diagrams/shared";
+import { assertBelowCap, assertWithinSize, type Limits } from "../limits";
 import type { LibraryStore } from "../store/library";
 
 export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty";
@@ -26,7 +27,12 @@ export const SEARCH_LIMIT = 20;
 const notFound = (what: string) => new LibraryError("not_found", `${what} not found`);
 
 /** Business rules for folders and diagrams. No HTTP, no SQL. Every call is for one user. */
-export function createLibraryService(store: LibraryStore) {
+export function createLibraryService(store: LibraryStore, limits?: Limits) {
+  const checkSize = (source: string | undefined) => {
+    if (limits && source !== undefined)
+      assertWithinSize(limits, "maxSourceBytes", Buffer.byteLength(source, "utf8"));
+  };
+
   async function requireFolder(userId: string, id: string | null) {
     if (id === null) return;
     if (!(await store.getFolder(userId, id))) throw notFound("folder");
@@ -100,11 +106,21 @@ export function createLibraryService(store: LibraryStore) {
 
     async createDiagram(userId: string, input: CreateDiagramInput): Promise<Diagram> {
       await requireFolder(userId, input.folderId);
+      checkSize(input.source);
+      if (limits) {
+        assertBelowCap(limits, "maxDiagrams", (await store.listDiagrams(userId)).length);
+      }
       return store.createDiagram(userId, input);
     },
 
     /** A stale `expectedVersion` throws `conflict` and changes nothing. */
     async saveDiagram(userId: string, id: string, input: UpdateDiagramInput): Promise<Diagram> {
+      checkSize(input.source);
+      if (limits) {
+        // Every save adds a revision. A missing diagram (null) falls through to not_found.
+        const revs = await store.listRevisions(userId, id);
+        if (revs) assertBelowCap(limits, "maxRevisionsPerDiagram", revs.length);
+      }
       const res = await store.updateDiagram(userId, id, input);
       if (res.status === "not_found") throw notFound("diagram");
       if (res.status === "conflict") {

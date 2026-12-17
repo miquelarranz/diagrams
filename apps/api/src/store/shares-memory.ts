@@ -25,6 +25,9 @@ export function createMemoryShareStore(): ShareStore {
       rows.splice(i, 1);
       return true;
     },
+    async countByUser(userId) {
+      return rows.filter((r) => r.userId === userId).length;
+    },
     async find(token) {
       const r = rows.find((x) => x.token === token);
       return r ? { userId: r.userId, diagramId: r.diagramId } : null;

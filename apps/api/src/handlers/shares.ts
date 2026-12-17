@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { LimitError } from "../limits";
 import type { RenderService } from "../render/render-service";
 import { RenderError } from "../render/renderer";
 import type { ShareService } from "../services/shares";
-import { error } from "./errors";
+import { error, limitError } from "./errors";
 import type { AuthEnv } from "./require-auth";
 
 const uuid = z.uuid();
@@ -16,8 +17,13 @@ export function shareRoutes(shares: ShareService) {
   app.post("/diagrams/:id/shares", async (c) => {
     const id = c.req.param("id");
     if (!uuid.safeParse(id).success) return c.json(notFound, 404);
-    const link = await shares.create(c.get("user").id, id);
-    return link ? c.json(link, 201) : c.json(notFound, 404);
+    try {
+      const link = await shares.create(c.get("user").id, id);
+      return link ? c.json(link, 201) : c.json(notFound, 404);
+    } catch (err) {
+      if (err instanceof LimitError) return c.json(limitError(err), 422);
+      throw err;
+    }
   });
 
   app.get("/diagrams/:id/shares", async (c) => {

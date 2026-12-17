@@ -1,7 +1,7 @@
 import { THEMES } from "@diagrams/shared";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
-import { loadConfig } from "./config";
+import { limitsFromConfig, loadConfig } from "./config";
 import { createDb } from "./db/client";
 import { mcpResourceUrl } from "./handlers/oauth";
 import { withMcp } from "./mcp-endpoint";
@@ -76,18 +76,27 @@ const localUser =
     : null;
 
 const libraryStore = createPgLibraryStore(db);
+const limits = limitsFromConfig(config);
 const loginLimiter = createRateLimiter(5, 15 * 60_000);
 const api = createApp({
   auth,
   oauth,
   invites,
-  library: createLibraryService(libraryStore),
-  shares: createShareService({ shares: createPgShareStore(db), library: libraryStore }),
+  library: createLibraryService(libraryStore, limits),
+  shares: createShareService({
+    shares: createPgShareStore(db),
+    library: libraryStore,
+    limits,
+  }),
   localUser,
   secureCookie: config.COOKIE_SECURE,
   loginLimiter,
   // JSON escaping can inflate the source, so leave headroom over the source limit.
-  render: { service: renderService, maxBodyBytes: config.RENDER_MAX_SOURCE_BYTES * 6 + 1024 },
+  render: {
+    service: renderService,
+    maxBodyBytes: config.RENDER_MAX_SOURCE_BYTES * 6 + 1024,
+    rateLimiter: createRateLimiter(config.RENDER_RATE_PER_MINUTE, 60_000),
+  },
 });
 
 // /mcp and the OAuth endpoints sit in front of the API; everything else falls through to it.

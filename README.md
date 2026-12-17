@@ -36,6 +36,10 @@ Bodies that fail validation (including an unknown `format`) get 422. Another use
 
 `/render` sits behind the sign-in guard (401 without a session).
 
+### Per-user limits
+
+`/render` is rate limited per signed-in user (`RENDER_RATE_PER_MINUTE`, default 30, 0 disables; in memory, fixed one-minute window, `rateLimitByUser` in `apps/api/src/rate-limit.ts`). Past it: 429 `rate_limited` with a `Retry-After` header. One user's traffic never counts against another. Caps live in `apps/api/src/limits.ts` (`LIMIT_MAX_DIAGRAMS`, `RENDER_MAX_SOURCE_BYTES`, `LIMIT_MAX_REVISIONS_PER_DIAGRAM`, `LIMIT_MAX_ACTIVE_SHARE_LINKS`). Caps are enforced in the services (`createLibraryService(store, limits)`, `createShareService({ ..., limits })`), which throw `LimitError`; the library and share handlers answer 422 `{ error: "limit_exceeded", message, limit, max }`, where `limit` names the cap: `maxDiagrams` (on create), `maxSourceBytes` (on create and save), `maxRevisionsPerDiagram` (on save and restore) and `maxActiveShareLinks` (on share create, counted across the user's diagrams). Caps are per user, so one user hitting a cap never affects another.
+
 ## Share links
 
 Read-only links to one diagram, openable without signing in. The token is 256 random bits, URL-safe.

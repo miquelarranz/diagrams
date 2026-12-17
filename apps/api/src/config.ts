@@ -1,5 +1,6 @@
 import { authModeSchema } from "@diagrams/shared";
 import { z } from "zod";
+import type { Limits } from "./limits";
 
 const configSchema = z
   .object({
@@ -12,6 +13,11 @@ const configSchema = z
     RENDER_MAX_SOURCE_BYTES: z.coerce.number().int().positive().default(65536),
     RENDER_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
     RENDER_CACHE_SIZE: z.coerce.number().int().positive().default(200),
+    /** Renders per user per minute; 0 disables the limit. */
+    RENDER_RATE_PER_MINUTE: z.coerce.number().int().nonnegative().default(30),
+    LIMIT_MAX_DIAGRAMS: z.coerce.number().int().positive().default(500),
+    LIMIT_MAX_REVISIONS_PER_DIAGRAM: z.coerce.number().int().positive().default(200),
+    LIMIT_MAX_ACTIVE_SHARE_LINKS: z.coerce.number().int().positive().default(50),
     AUTH_MODE: authModeSchema.default("required"),
     SESSION_SECRET: z.string().min(32).optional(),
     SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
@@ -27,6 +33,16 @@ const configSchema = z
   });
 
 export type Config = z.infer<typeof configSchema>;
+
+/** The per-user caps. The source size cap is `RENDER_MAX_SOURCE_BYTES`. */
+export function limitsFromConfig(c: Config): Limits {
+  return {
+    maxDiagrams: c.LIMIT_MAX_DIAGRAMS,
+    maxSourceBytes: c.RENDER_MAX_SOURCE_BYTES,
+    maxRevisionsPerDiagram: c.LIMIT_MAX_REVISIONS_PER_DIAGRAM,
+    maxActiveShareLinks: c.LIMIT_MAX_ACTIVE_SHARE_LINKS,
+  };
+}
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 

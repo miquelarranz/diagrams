@@ -11,5 +11,7 @@ export interface ShareStore {
   list(userId: string, diagramId: string): Promise<ShareLink[]>;
   /** False when no such link exists for that user and diagram. */
   revoke(userId: string, diagramId: string, token: string): Promise<boolean>;
+  /** All of the user's links, across diagrams. */
+  countByUser(userId: string): Promise<number>;
   find(token: string): Promise<{ userId: string; diagramId: string } | null>;
 }

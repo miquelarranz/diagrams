@@ -33,7 +33,7 @@ export interface AppDeps {
   loginFailureLimit?: number;
   loginWindowMs?: number;
   /** Mounts POST /render behind the session guard. */
-  render?: { service: RenderService; maxBodyBytes: number };
+  render?: { service: RenderService; maxBodyBytes: number; rateLimiter?: RateLimiter };
 }
 
 export function createApp(deps: AppDeps) {
@@ -72,7 +72,11 @@ export function createApp(deps: AppDeps) {
   if (deps.shares) app.route("/", shareRoutes(deps.shares));
   app.route("/invites", inviteAdminRoutes(deps.invites));
 
-  if (deps.render) app.route("/", renderRoutes(deps.render.service, deps.render.maxBodyBytes));
+  if (deps.render)
+    app.route(
+      "/",
+      renderRoutes(deps.render.service, deps.render.maxBodyBytes, deps.render.rateLimiter),
+    );
 
   return app;
 }

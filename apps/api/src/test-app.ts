@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import type { Limits } from "./limits";
 import { withMcp } from "./mcp-endpoint";
 import { withOAuth } from "./oauth-endpoint";
 import { createRateLimiter } from "./rate-limit";
@@ -30,7 +31,7 @@ export async function libraryTestApp(
     contentType: "image/svg+xml",
   }),
   /** `password`: gives every user this password (otherwise they cannot sign in with one). */
-  options: { password?: string } = {},
+  options: { password?: string; limits?: Limits } = {},
 ) {
   const users = createMemoryUserStore();
   const oauthStore = new MemoryOAuthStore();
@@ -58,8 +59,12 @@ export async function libraryTestApp(
     oauth,
     invites,
     loginLimiter,
-    library: createLibraryService(libraryStore),
-    shares: createShareService({ shares: createMemoryShareStore(), library: libraryStore }),
+    library: createLibraryService(libraryStore, options.limits),
+    shares: createShareService({
+      shares: createMemoryShareStore(),
+      library: libraryStore,
+      limits: options.limits,
+    }),
     render: { service: renderService, maxBodyBytes: 100_000 },
   });
   const app = withMcp(
