@@ -1,0 +1,7 @@
+# Repo-specific gitleaks config. Extends the default gitleaks rules (age private keys,
+# cloud keys, generic tokens).
+title = "diagrams gitleaks config"
+
+[extend]
+useDefault = true
+

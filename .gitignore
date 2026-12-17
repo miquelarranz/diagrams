@@ -1,0 +1,14 @@
+node_modules
+dist
+.turbo
+test-results
+playwright-report
+dev-dist
+.env
+*.log
+.DS_Store
+
+# Private keys and dumps: never commit.
+*.key
+*.age
+*.dump
