@@ -1,0 +1,50 @@
+# Diagrams
+
+Diagram builder: React web app + Hono API + PlantUML rendering. TypeScript monorepo, same conventions as `week`. See `README.md`.
+
+## Layout
+
+- `apps/api` (Hono, Drizzle, Postgres), `apps/web` (React, Vite, Tailwind v4): the applications
+- `packages/shared` (Zod schemas, API types). `packages/mcp` comes later.
+
+## Commands (run from the repo root)
+
+```sh
+pnpm install      # install, sets up the pre-commit hook
+pnpm lint         # Biome check
+pnpm format       # Biome format --write
+pnpm typecheck    # tsc in every workspace
+pnpm test         # Vitest in every workspace
+pnpm build        # build every workspace
+pnpm dev          # Postgres + PlantUML (docker compose), then the API and the web app
+```
+
+Needs Node 22 (`.nvmrc`), pnpm 9 and Docker. Copy `.env.example` to `.env` first. Run one workspace: `pnpm --filter @diagrams/api test`.
+
+## Layering (apps/api)
+
+`handlers -> services -> store`. Handlers do HTTP only, services hold business rules with no HTTP or SQL, the store is the only code touching the database. Services depend on a store interface.
+
+## Conventions
+
+- Zod schemas live in `packages/shared`; types are inferred from them.
+- Configuration comes from environment variables, validated at startup in `apps/api/src/config.ts` (a missing one fails with a clear message). List new ones in `.env.example`.
+- TypeScript strict with `noUncheckedIndexedAccess`.
+- Biome is the only linter and formatter. File names are kebab-case.
+- Tests are required and written test-first (Vitest; integration tests on real Postgres).
+- **User scoping:** every table has a `user_id` and every query is scoped by the signed-in user. A new route needs an isolation test (user B gets 404 or an empty list for user A's data).
+- Conventional commits: `feat(MIQ-nn): lowercase description`.
+
+## Definition of done
+
+Acceptance criteria met, lint, typecheck and tests green, tests added including failure paths, docs updated (README and the relevant `CLAUDE.md`).
+
+## Secrets
+
+Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secret-scan.yml`, config `.gitleaks.toml`). If a secret leaks: rotate it first, then remove it. Never write the value anywhere.
+
+## Do not
+
+- Commit secrets. Use `.env.example` for the variable list.
+- Use vendor-specific Postgres features.
+- Skip or disable checks to get green.
