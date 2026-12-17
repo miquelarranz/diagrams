@@ -4,6 +4,7 @@ import { fetchMe, logout } from "./api";
 import { InvitePage } from "./invite-page";
 import { InvitesPanel } from "./invites-panel";
 import { LoginPage } from "./login-page";
+import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
 
 type Session =
@@ -21,6 +22,7 @@ export function App() {
 
 function SignedInApp() {
   const [session, setSession] = useState<Session>({ status: "loading" });
+  const [page, setPage] = useState<"home" | "settings">("home");
 
   const inviteToken = /^\/invite\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
 
@@ -46,10 +48,14 @@ function SignedInApp() {
       <LoginPage onSignedIn={(username, role) => setSession({ status: "in", username, role })} />
     );
   }
+  if (page === "settings") return <SettingsPage onBack={() => setPage("home")} />;
   return (
     <main className="mx-auto max-w-2xl p-8">
       <h1 className="text-2xl font-semibold">Diagrams</h1>
       <p className="mt-2 text-neutral-600">Signed in as {session.username}.</p>
+      <button type="button" className="mt-4 mr-4 underline" onClick={() => setPage("settings")}>
+        Settings
+      </button>
       <button
         type="button"
         className="mt-4 underline"

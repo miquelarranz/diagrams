@@ -5,7 +5,7 @@ Diagram builder: React web app + Hono API + PlantUML rendering. TypeScript monor
 ## Layout
 
 - `apps/api` (Hono, Drizzle, Postgres), `apps/web` (React, Vite, Tailwind v4): the applications
-- `packages/shared` (Zod schemas, API types). `packages/mcp` comes later.
+- `packages/shared` (Zod schemas, API types). `packages/mcp` (MCP tools over the REST API).
 
 ## Commands (run from the repo root)
 
@@ -67,3 +67,10 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 
 - `services/shares.ts` + `store/shares.ts` (`ShareStore`; Postgres `shares-pg.ts`, tests `shares-memory.ts`, both pass `shares-contract.ts`). `handlers/shares.ts`: owner routes sit behind the guard; `/public/shares/*` is registered before it and is the only unauthenticated read of diagram data. `resolve(token)` is the single entry: keep it returning one diagram and never the source or folder.
 - Add new owner routes to `isolation.test.ts`.
+## MCP and tokens
+
+- `packages/mcp` has `DiagramsClient` (the only HTTP code, calls the REST API as the token's user), `createServer` (tools; failures are `isError` results, never thrown) and `createHttpHandler` (stateless streamable HTTP, bearer token checked with `GET /auth/me`). `apps/api/src/mcp-endpoint.ts` mounts it at `/mcp` calling the API in-process; `oauth-endpoint.ts` mounts the OAuth endpoints (`/.well-known/*`, `/register`, `/authorize`, `/token`) in front of the API. Both wrap `createApp` in `server.ts` and `test-app.ts`.
+- Tokens are `dg_...` (OAuth ones `dg_oa_`/`dg_or_`), only SHA-256 hashes are stored. `requireAuth` gives a bearer token the `mcp` scope: only the routes in `MCP_ROUTES` (`handlers/require-auth.ts`), 403 elsewhere, 401 when invalid or revoked. A new tool route must be added there.
+- `/authorize` shows the password login itself (shares the login rate limiter with `POST /auth/login`), then consent.
+- Source checks (`render/validator.ts`) render through the `RenderService` and let source through when the renderer is down. Themes are `THEMES` in `@diagrams/shared`; `server.ts` hands them to the render service as `!theme <id>` preambles. A new diagram format needs: `diagramFormatSchema`, the validator and the tool descriptions.
+- `oauth_clients` has no `user_id` (any client may register); every other new table has one.

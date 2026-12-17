@@ -47,3 +47,13 @@ Read-only links to one diagram, openable without signing in. The token is 256 ra
 | `GET /public/shares/:token/image` | Open. The current render as an SVG with `Content-Security-Policy: sandbox` and `no-store`; the source is never returned |
 
 Unknown, revoked or malformed tokens and deleted diagrams all give 404. The web page `/s/:token` shows the image through `<img>` (never inline SVG). `ShareDialog` (`apps/web/src/share-dialog.tsx`) creates, copies and revokes links; it takes a `diagramId`, so the app shell must mount it.
+## MCP server
+
+Claude can list, read, create, update and move diagrams over MCP (streamable HTTP) at `BASE_URL/mcp` (`BASE_URL` defaults to `http://HOST:PORT`; set it behind a proxy or domain). Tools: `list_diagrams`, `get_diagram`, `create_diagram` (optional `format`, `plantuml` by default), `update_diagram` (needs `expectedVersion`; a stale one is a tool error), `move_diagram`, `list_themes`. Source is checked by rendering it (see Rendering) and invalid source comes back as a tool error with the message.
+
+Two ways to connect:
+
+- **Personal access token:** Settings in the web app creates one (shown once, `dg_...`); send it as `Authorization: Bearer dg_...`. Revoke it in Settings and it gets 401 at once.
+- **claude.ai connector:** add `BASE_URL/mcp` as a custom connector. It registers itself (OAuth 2.1, PKCE), then `/authorize` shows the password login and a consent page. Connectors are listed and disconnected in Settings.
+
+A token (personal or OAuth) can call only the routes the tools use and is refused (403) on anything else, including token management. The reverse proxy must send `/mcp`, `/authorize`, `/token`, `/register` and `/.well-known/*` to the API as well as `/api/*`.

@@ -1,59 +1,102 @@
 import { createApp } from "./app";
+import { withMcp } from "./mcp-endpoint";
+import { withOAuth } from "./oauth-endpoint";
+import { createRateLimiter } from "./rate-limit";
 import { RenderService } from "./render/render-service";
 import type { Renderer } from "./render/renderer";
-import { createAuthService } from "./services/auth";
+import { createRenderValidator } from "./render/validator";
+import { createAuthService, hashPassword } from "./services/auth";
 import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
+import { createOAuthService } from "./services/oauth";
 import { createShareService } from "./services/shares";
 import { createMemoryInviteStore } from "./store/invites";
 import { createMemoryLibraryStore } from "./store/library-memory";
+import { MemoryOAuthStore } from "./store/oauth-store-memory";
 import { createMemoryShareStore } from "./store/shares-memory";
+import { createMemoryTokenStore } from "./store/token-store-memory";
 import { createMemoryUserStore } from "./store/users";
 
-/** An app on in-memory stores with a signed-in client per user name. */
+export const TEST_BASE_URL = "http://diagrams.test";
+
+/**
+ * An app on in-memory stores with a signed-in client per user name. `app` is the full server:
+ * `/mcp` and the OAuth endpoints in front of the API. `render` stands in for the PlantUML server.
+ */
 export async function libraryTestApp(
   usernames: string[] = ["ada", "bob"],
   render: Renderer["render"] = async (source) => ({
     body: new TextEncoder().encode(`<svg><!-- ${source} --></svg>`),
     contentType: "image/svg+xml",
   }),
+  /** `password`: gives every user this password (otherwise they cannot sign in with one). */
+  options: { password?: string } = {},
 ) {
   const users = createMemoryUserStore();
-  const auth = createAuthService({ users, sessionSecret: "s".repeat(32), sessionTtlSeconds: 3600 });
+  const oauthStore = new MemoryOAuthStore();
+  const auth = createAuthService({
+    users,
+    tokens: createMemoryTokenStore(),
+    oauth: oauthStore,
+    sessionSecret: "s".repeat(32),
+    sessionTtlSeconds: 3600,
+  });
   const invites = createInviteService({
     invites: createMemoryInviteStore(),
     users,
     ttlMs: 60_000,
   });
+  const oauth = createOAuthService(oauthStore, auth, { resource: `${TEST_BASE_URL}/mcp` });
+  const loginLimiter = createRateLimiter(5, 15 * 60_000);
   const libraryStore = createMemoryLibraryStore();
-  const app = createApp({
+  const renderService = new RenderService(
+    { plantuml: { render } },
+    { maxSourceBytes: 10_000, timeoutMs: 1000, cacheSize: 0 },
+  );
+  const api = createApp({
     auth,
+    oauth,
     invites,
+    loginLimiter,
     library: createLibraryService(libraryStore),
     shares: createShareService({ shares: createMemoryShareStore(), library: libraryStore }),
-    render: {
-      service: new RenderService(
-        { plantuml: { render } },
-        { maxSourceBytes: 10_000, timeoutMs: 1000, cacheSize: 0 },
-      ),
-      maxBodyBytes: 100_000,
-    },
+    render: { service: renderService, maxBodyBytes: 100_000 },
   });
+  const app = withMcp(
+    withOAuth(api, auth, oauth, { baseUrl: TEST_BASE_URL, secureCookies: false, loginLimiter }),
+    { publicUrl: TEST_BASE_URL, validate: createRenderValidator(renderService) },
+  );
+  const client =
+    (headers: Record<string, string>) => async (method: string, path: string, body?: unknown) => {
+      const res = await app.request(path, {
+        method,
+        headers: {
+          ...headers,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await res.text();
+      return { status: res.status, body: text ? JSON.parse(text) : null };
+    };
   const clients: Record<string, ReturnType<typeof client>> = {};
-  const client = (cookie: string) => async (method: string, path: string, body?: unknown) => {
-    const res = await app.request(path, {
-      method,
-      headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const text = await res.text();
-    return { status: res.status, body: text ? JSON.parse(text) : null };
-  };
+  const ids: Record<string, string> = {};
+  const passwordHash = options.password ? await hashPassword(options.password) : "!";
   for (const name of usernames) {
-    const u = await users.create({ username: name, passwordHash: "!" });
-    clients[name] = client(
-      `diagrams_session=${auth.createSession({ id: u.id, username: name, role: "member" })}`,
-    );
+    const u = await users.create({ username: name, passwordHash });
+    ids[name] = u.id;
+    clients[name] = client({
+      cookie: `diagrams_session=${auth.createSession({ id: u.id, username: name, role: "member" })}`,
+    });
   }
-  return { app, as: (name: string) => clients[name] as ReturnType<typeof client> };
+  return {
+    app,
+    auth,
+    oauth,
+    oauthStore,
+    as: (name: string) => clients[name] as ReturnType<typeof client>,
+    /** A client that sends `Authorization: Bearer <token>` instead of a session cookie. */
+    withToken: (token: string) => client({ authorization: `Bearer ${token}` }),
+    userId: (name: string) => ids[name] as string,
+  };
 }

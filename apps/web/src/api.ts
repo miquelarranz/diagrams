@@ -1,4 +1,13 @@
-import type { CreatedInvite, Invite, SharedDiagram, ShareLink, User } from "@diagrams/shared";
+import type {
+  AccessToken,
+  CreatedAccessToken,
+  CreatedInvite,
+  Invite,
+  OAuthGrant,
+  SharedDiagram,
+  ShareLink,
+  User,
+} from "@diagrams/shared";
 
 /** The signed-in user, or null on 401. In AUTH_MODE=none the API always answers with the local user. */
 export async function fetchMe(): Promise<User | null> {
@@ -96,3 +105,33 @@ export const sharedImageUrl = (token: string) =>
   `/api/public/shares/${encodeURIComponent(token)}/image`;
 
 export const shareUrl = (token: string) => `${window.location.origin}/s/${token}`;
+async function json<T>(res: Response, what: string): Promise<T> {
+  if (!res.ok) throw new Error(`${what} failed (${res.status})`);
+  return (await res.json()) as T;
+}
+
+export const listTokens = async () =>
+  json<AccessToken[]>(await fetch("/api/tokens"), "loading tokens");
+
+export const createToken = async (name: string) =>
+  json<CreatedAccessToken>(
+    await fetch("/api/tokens", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name }),
+    }),
+    "creating the token",
+  );
+
+export async function revokeToken(id: string): Promise<void> {
+  const res = await fetch(`/api/tokens/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`revoking the token failed (${res.status})`);
+}
+
+export const listGrants = async () =>
+  json<OAuthGrant[]>(await fetch("/api/oauth/grants"), "loading connectors");
+
+export async function revokeGrant(id: string): Promise<void> {
+  const res = await fetch(`/api/oauth/grants/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`disconnecting failed (${res.status})`);
+}

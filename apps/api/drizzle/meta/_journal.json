@@ -29,6 +29,13 @@
       "when": 1797502785188,
       "tag": "0003_volatile_lorna_dane",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797504517064,
+      "tag": "0004_hard_wiccan",
+      "breakpoints": true
     }
   ]
 }
