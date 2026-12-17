@@ -2,6 +2,7 @@ import type { Role } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { fetchMe, logout } from "./api";
+import { DiagramEditor } from "./diagram-editor";
 import { InvitePage } from "./invite-page";
 import { InvitesPanel } from "./invites-panel";
 import { LibraryTree } from "./library-tree";
@@ -112,9 +113,9 @@ function Shell({
         <nav aria-label="Library" className="w-72 shrink-0 border-r border-rule">
           <LibraryTree selectedId={selectedId} onSelect={setSelectedId} />
         </nav>
-        <main className="flex-1 p-6">
+        <main className="min-w-0 flex-1 p-6">
           {selectedId ? (
-            <p className="text-muted">The editor opens here.</p>
+            <DiagramEditor key={selectedId} id={selectedId} />
           ) : (
             <p className="text-muted">Select a diagram, or create one from the library.</p>
           )}

@@ -4,6 +4,8 @@ import type {
   DiagramSummary,
   Folder,
   Invite,
+  Revision,
+  RevisionSummary,
   SharedDiagram,
   ShareLink,
   User,
@@ -153,3 +155,30 @@ export const moveDiagram = (id: string, folderId: string | null) =>
 export const deleteDiagram = (id: string) => call<void>("DELETE", `/diagrams/${id}`);
 export const searchDiagrams = (q: string) =>
   call<DiagramSummary[]>("GET", `/search?q=${encodeURIComponent(q)}`);
+
+export const getDiagram = (id: string) => call<Diagram>("GET", `/diagrams/${id}`);
+/** A save. A stale `expectedVersion` rejects with an `ApiError` of status 409. */
+export const saveDiagram = (id: string, expectedVersion: number, source: string) =>
+  call<Diagram>("PUT", `/diagrams/${id}`, { expectedVersion, source });
+export const listRevisions = (id: string) =>
+  call<RevisionSummary[]>("GET", `/diagrams/${id}/revisions`);
+export const getRevision = (id: string, version: number) =>
+  call<Revision>("GET", `/diagrams/${id}/revisions/${version}`);
+export const restoreRevision = (id: string, version: number, expectedVersion: number) =>
+  call<Diagram>("POST", `/diagrams/${id}/revisions/${version}/restore`, { expectedVersion });
+
+/** Renders PlantUML to SVG. Rejects with an `ApiError` carrying the renderer's message on invalid source. */
+export async function renderSvg(source: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await fetch("/api/render", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ source, output: "svg" }),
+    signal,
+  });
+  if (!res.ok) {
+    const b = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new ApiError(b?.message ?? b?.error ?? `render failed (${res.status})`, res.status);
+  }
+  return res.blob();
+}
