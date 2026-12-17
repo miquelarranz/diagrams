@@ -139,7 +139,6 @@ export async function revokeGrant(id: string): Promise<void> {
   if (!res.ok) throw new Error(`disconnecting failed (${res.status})`);
 }
 
-
 export class ApiError extends Error {
   constructor(
     message: string,
