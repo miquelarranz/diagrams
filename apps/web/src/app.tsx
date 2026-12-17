@@ -4,11 +4,22 @@ import { fetchMe, logout } from "./api";
 import { InvitePage } from "./invite-page";
 import { InvitesPanel } from "./invites-panel";
 import { LoginPage } from "./login-page";
+import { SharedPage } from "./shared-page";
 
 type Session =
   { status: "loading" } | { status: "out" } | { status: "in"; username: string; role: Role };
 
+/** `/s/:token` is public: it never asks for a session. */
+function sharedToken(): string | null {
+  return /^\/s\/([^/]+)\/?$/.exec(window.location.pathname)?.[1] ?? null;
+}
+
 export function App() {
+  const token = sharedToken();
+  return token ? <SharedPage token={decodeURIComponent(token)} /> : <SignedInApp />;
+}
+
+function SignedInApp() {
   const [session, setSession] = useState<Session>({ status: "loading" });
 
   const inviteToken = /^\/invite\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];

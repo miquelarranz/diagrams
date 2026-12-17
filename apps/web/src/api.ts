@@ -1,4 +1,4 @@
-import type { CreatedInvite, Invite, User } from "@diagrams/shared";
+import type { CreatedInvite, Invite, SharedDiagram, ShareLink, User } from "@diagrams/shared";
 
 /** The signed-in user, or null on 401. In AUTH_MODE=none the API always answers with the local user. */
 export async function fetchMe(): Promise<User | null> {
@@ -64,3 +64,35 @@ export async function revokeInvite(id: string): Promise<void> {
   const res = await fetch(`/api/invites/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!res.ok) throw await failure(res, "could not revoke the invite");
 }
+
+export async function listShareLinks(diagramId: string): Promise<ShareLink[]> {
+  const res = await fetch(`/api/diagrams/${diagramId}/shares`);
+  if (!res.ok) throw new Error(`could not load share links (${res.status})`);
+  return (await res.json()) as ShareLink[];
+}
+
+export async function createShareLink(diagramId: string): Promise<ShareLink> {
+  const res = await fetch(`/api/diagrams/${diagramId}/shares`, { method: "POST" });
+  if (!res.ok) throw new Error(`could not create a share link (${res.status})`);
+  return (await res.json()) as ShareLink;
+}
+
+export async function revokeShareLink(diagramId: string, token: string): Promise<void> {
+  const res = await fetch(`/api/diagrams/${diagramId}/shares/${encodeURIComponent(token)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`could not revoke the link (${res.status})`);
+}
+
+/** The public page's data, or null when the token is unknown or revoked. */
+export async function fetchSharedDiagram(token: string): Promise<SharedDiagram | null> {
+  const res = await fetch(`/api/public/shares/${encodeURIComponent(token)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`could not load the diagram (${res.status})`);
+  return (await res.json()) as SharedDiagram;
+}
+
+export const sharedImageUrl = (token: string) =>
+  `/api/public/shares/${encodeURIComponent(token)}/image`;
+
+export const shareUrl = (token: string) => `${window.location.origin}/s/${token}`;

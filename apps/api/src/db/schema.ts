@@ -93,3 +93,19 @@ export const invites = pgTable(
   },
   (t) => [index("invites_user_id_idx").on(t.userId)],
 );
+
+export const shareLinks = pgTable(
+  "share_links",
+  {
+    // The token is the primary key: unique and looked up on every public request.
+    token: text("token").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    diagramId: uuid("diagram_id")
+      .notNull()
+      .references(() => diagrams.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("share_links_diagram_idx").on(t.userId, t.diagramId)],
+);

@@ -5,17 +5,21 @@ import { authRoutes } from "./handlers/auth";
 import { inviteAcceptRoutes, inviteAdminRoutes } from "./handlers/invites";
 import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
+import { publicShareRoutes, shareRoutes } from "./handlers/shares";
 import { createRateLimiter } from "./rate-limit";
 import type { RenderService } from "./render/render-service";
 import { renderRoutes } from "./render/routes";
 import type { AuthService } from "./services/auth";
 import type { InviteService } from "./services/invites";
 import type { LibraryService } from "./services/library";
+import type { ShareService } from "./services/shares";
 
 export interface AppDeps {
   auth: AuthService;
   invites: InviteService;
   library: LibraryService;
+  /** Mounts share-link routes: owner routes behind the guard, `/public/shares/*` open. */
+  shares?: ShareService;
   /** Set in AUTH_MODE=none: every request acts as this user. */
   localUser?: User | null;
   secureCookie?: boolean;
@@ -54,8 +58,11 @@ export function createApp(deps: AppDeps) {
       secureCookie: deps.secureCookie ?? true,
     }),
   );
+  // Public share routes: a token reaches one diagram and nothing else.
+  if (deps.shares) app.route("/", publicShareRoutes(deps.shares, deps.render?.service));
   app.use("*", guard);
   app.route("/", libraryRoutes(deps.library));
+  if (deps.shares) app.route("/", shareRoutes(deps.shares));
   app.route("/invites", inviteAdminRoutes(deps.invites));
 
   if (deps.render) app.route("/", renderRoutes(deps.render.service, deps.render.maxBodyBytes));

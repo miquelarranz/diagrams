@@ -62,3 +62,8 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `services/library.ts` holds the rules (cycle check, delete confirm, restore); `store/library.ts` is the `LibraryStore` interface. Postgres is `store/library-pg.ts`, tests use `library-memory.ts`. A new store must pass `libraryStoreContract` (`store/library-contract.ts`); the Postgres run needs `DATABASE_URL` and applies migrations itself.
 - Every store method takes `userId`. Add each new route to `isolation.test.ts`.
 - Routes live in `handlers/library.ts`: 404 missing or foreign, 409 stale `expectedVersion` or non-empty folder, 422 invalid body or folder cycle. History is capped by `MAX_REVISIONS`.
+
+## Share links
+
+- `services/shares.ts` + `store/shares.ts` (`ShareStore`; Postgres `shares-pg.ts`, tests `shares-memory.ts`, both pass `shares-contract.ts`). `handlers/shares.ts`: owner routes sit behind the guard; `/public/shares/*` is registered before it and is the only unauthenticated read of diagram data. `resolve(token)` is the single entry: keep it returning one diagram and never the source or folder.
+- Add new owner routes to `isolation.test.ts`.
