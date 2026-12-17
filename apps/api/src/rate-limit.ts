@@ -13,7 +13,7 @@ export interface RateLimiter {
   reset(key: string): void;
 }
 
-/** Fixed-window counter per key, in memory. A restart only resets the counters. */
+/** Fixed-window counter per key, in memory. A restart only resets the counters. A limit of 0 or less never limits. */
 export function createRateLimiter(
   limit: number,
   windowMs: number,
@@ -22,6 +22,7 @@ export function createRateLimiter(
   const windows = new Map<string, { start: number; count: number }>();
   return {
     peek(key) {
+      if (limit <= 0) return { ok: true };
       const t = now();
       const w = windows.get(key);
       if (!w || t - w.start >= windowMs || w.count < limit) return { ok: true };
