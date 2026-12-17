@@ -48,3 +48,9 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - Commit secrets. Use `.env.example` for the variable list.
 - Use vendor-specific Postgres features.
 - Skip or disable checks to get green.
+
+## Auth
+
+- `AUTH_MODE=required` (default) needs `SESSION_SECRET`; `none` is local only and the API refuses to start unless `HOST` is local. Cookie: `diagrams_session` (HttpOnly, signed, looked up against `users` on every request).
+- `app.use("*", guard)` in `app.ts` protects everything registered after it. Only `/health` and `POST /auth/login` are open: register new routes after the guard and read `c.get("user")`.
+- No signup route. Create users with `pnpm --filter @diagrams/api create-user <username>` (password via `CREATE_USER_PASSWORD` or prompt). Apply migrations with `pnpm --filter @diagrams/api db:migrate`.

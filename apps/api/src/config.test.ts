@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "./config";
 
+const secret = { SESSION_SECRET: "s".repeat(32) };
+
 describe("loadConfig", () => {
   it("applies defaults", () => {
-    const c = loadConfig({ DATABASE_URL: "postgres://x" });
+    const c = loadConfig({ DATABASE_URL: "postgres://x", ...secret });
     expect(c.PORT).toBe(3000);
     expect(c.PLANTUML_URL).toBe("http://localhost:8080");
   });
@@ -13,6 +15,21 @@ describe("loadConfig", () => {
   });
 
   it("rejects an invalid value", () => {
-    expect(() => loadConfig({ DATABASE_URL: "x", PORT: "abc" })).toThrow(/PORT/);
+    expect(() => loadConfig({ DATABASE_URL: "x", PORT: "abc", ...secret })).toThrow(/PORT/);
+  });
+
+  it("defaults AUTH_MODE to required and demands a session secret", () => {
+    expect(loadConfig({ DATABASE_URL: "x", ...secret }).AUTH_MODE).toBe("required");
+    expect(() => loadConfig({ DATABASE_URL: "x" })).toThrow(/SESSION_SECRET/);
+  });
+
+  it("allows AUTH_MODE=none without a secret on a local address", () => {
+    expect(loadConfig({ DATABASE_URL: "x", AUTH_MODE: "none" }).AUTH_MODE).toBe("none");
+  });
+
+  it("refuses AUTH_MODE=none on a non-local address", () => {
+    expect(() => loadConfig({ DATABASE_URL: "x", AUTH_MODE: "none", HOST: "0.0.0.0" })).toThrow(
+      /local address/,
+    );
   });
 });
