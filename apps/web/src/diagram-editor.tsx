@@ -2,6 +2,7 @@ import type { Diagram } from "@diagrams/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getDiagram, renderSvg, restoreRevision, saveDiagram } from "./api";
 import { clearDraft, readDraft, writeDraft } from "./draft";
+import { ExportMenu } from "./export-menu";
 import { HistoryPanel } from "./history-panel";
 import { SourceEditor } from "./source-editor";
 
@@ -187,6 +188,7 @@ export function DiagramEditor({ id }: { id: string }) {
           <output aria-live="polite" data-status={status}>
             {LABEL[status]}
           </output>
+          <ExportMenu source={source} title={diagram.title} disabled={!preview} />
           <button
             type="button"
             className="hover:text-accent"

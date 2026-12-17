@@ -167,13 +167,17 @@ export const getRevision = (id: string, version: number) =>
 export const restoreRevision = (id: string, version: number, expectedVersion: number) =>
   call<Diagram>("POST", `/diagrams/${id}/revisions/${version}/restore`, { expectedVersion });
 
-/** Renders PlantUML to SVG. Rejects with an `ApiError` carrying the renderer's message on invalid source. */
-export async function renderSvg(source: string, signal?: AbortSignal): Promise<Blob> {
+/** Renders PlantUML to SVG or PNG. Rejects with an `ApiError` carrying the renderer's message on invalid source. */
+export async function renderImage(
+  source: string,
+  output: "svg" | "png",
+  signal?: AbortSignal,
+): Promise<Blob> {
   const res = await fetch("/api/render", {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source, output: "svg" }),
+    body: JSON.stringify({ source, output }),
     signal,
   });
   if (!res.ok) {
@@ -182,3 +186,6 @@ export async function renderSvg(source: string, signal?: AbortSignal): Promise<B
   }
   return res.blob();
 }
+
+export const renderSvg = (source: string, signal?: AbortSignal) =>
+  renderImage(source, "svg", signal);
