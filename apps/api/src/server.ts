@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { type Config, limitsFromConfig, loadConfig } from "./config";
 import { createDb } from "./db/client";
+import { createEventBus } from "./events";
 import { mcpResourceUrl } from "./handlers/oauth";
 import { withMcp } from "./mcp-endpoint";
 import { withOAuth } from "./oauth-endpoint";
@@ -127,13 +128,15 @@ const renderService = new RenderService(
 );
 
 const themes = createThemeService({ themes: themeStore, library: libraryStore });
+const events = createEventBus();
 const limits = limitsFromConfig(config);
 const loginLimiter = createRateLimiter(5, 15 * 60_000);
 const api = createApp({
   auth,
   oauth,
   invites,
-  library: createLibraryService(libraryStore, limits, themeStore),
+  library: createLibraryService(libraryStore, limits, themeStore, events),
+  events,
   themes,
   shares:
     backend.shares &&

@@ -77,6 +77,11 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `store/library-fs.ts` (`createFsLibraryStore(root, ownerId)`) and `store/themes-fs.ts` pass the same contracts. Folders are directories, a diagram is `<folder>/<title>.puml` (duplicate titles get ` (2)`); ids, versions and per-diagram theme id live in `.diagrams/index.json`, revisions in `.diagrams/history/<id>/`, themes in `.diagrams/themes/<id>.json`. Files added, removed or edited outside the app are picked up on the next call (an outside edit is a new version). Dot-entries and symlinks are ignored.
 - `store/fs-vault.ts` is the only place that builds paths: `assertSafeName` refuses separators, `..`, leading dots and control characters (`InvalidNameError`, 422 `invalid_name` via the service), `insideOf` keeps every path in the data folder. The owner id's data is the folder itself; other ids get `.diagrams/users/<id>/files`.
 
+## Live events
+
+- `events.ts` is an in-process, per-user `EventBus`; `createLibraryService(store, events)` publishes `{type: diagram|folder, action, id, version?}` after every successful write (agent or UI alike). `GET /events` (`handlers/events.ts`, behind the guard) streams them as SSE (`ready` on connect, `change` per event, a ping every 25 s). One process only: a multi-instance deploy needs a shared bus. Add new write paths to the service so they emit.
+- Web: `live.ts` `useLiveEvents` (mounted in the shell) refreshes the tree queries on each change and on reconnect; open editors listen with `onLiveChange`. An update to the open diagram applies at once, or raises the conflict banner when there are unsaved local edits (nothing is overwritten).
+
 ## Share links
 
 - `services/shares.ts` + `store/shares.ts` (`ShareStore`; Postgres `shares-pg.ts`, tests `shares-memory.ts`, both pass `shares-contract.ts`). `handlers/shares.ts`: owner routes sit behind the guard; `/public/shares/*` is registered before it and is the only unauthenticated read of diagram data. `resolve(token)` is the single entry: keep it returning one diagram and never the source or folder.

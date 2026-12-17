@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { createEventBus } from "./events";
 import type { Limits } from "./limits";
 import { withMcp } from "./mcp-endpoint";
 import { withOAuth } from "./oauth-endpoint";
@@ -56,6 +57,7 @@ export async function libraryTestApp(
     { plantuml: { render } },
     { maxSourceBytes: 10_000, timeoutMs: 1000, cacheSize: 0 },
   );
+  const events = createEventBus();
   const themeStore = createMemoryThemeStore();
   const themes = createThemeService({ themes: themeStore, library: libraryStore });
   const api = createApp({
@@ -63,7 +65,8 @@ export async function libraryTestApp(
     oauth,
     invites,
     loginLimiter,
-    library: createLibraryService(libraryStore, options.limits, themeStore),
+    library: createLibraryService(libraryStore, options.limits, themeStore, events),
+    events,
     themes,
     shares: createShareService({
       shares: createMemoryShareStore(),
@@ -103,6 +106,7 @@ export async function libraryTestApp(
   }
   return {
     app,
+    events,
     auth,
     oauth,
     oauthStore,

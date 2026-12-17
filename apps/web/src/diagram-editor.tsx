@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getDiagram, listThemes, renderSvg, restoreRevision, saveDiagram } from "./api";
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { HistoryPanel } from "./history-panel";
+import { onLiveChange } from "./live";
 import { SourceEditor } from "./source-editor";
 
 export const RENDER_DELAY_MS = 400;
@@ -35,6 +36,8 @@ export function DiagramEditor({ id }: { id: string }) {
 
   const version = useRef(0);
   const latest = useRef("");
+  /** The text the server holds, as far as we know: `latest` differing from it means unsaved edits. */
+  const base = useRef("");
   const saving = useRef(false);
   const conflict = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -75,6 +78,7 @@ export function DiagramEditor({ id }: { id: string }) {
       const sentTheme = theme.current;
       const saved = await saveDiagram(id, version.current, text, withTheme ? sentTheme : undefined);
       version.current = saved.version;
+      base.current = text;
       setDiagram(saved);
       saving.current = false;
       if (withTheme && theme.current === sentTheme) themeDirty.current = false;
@@ -99,6 +103,7 @@ export function DiagramEditor({ id }: { id: string }) {
   const apply = useCallback(
     (d: Diagram) => {
       version.current = d.version;
+      base.current = d.source;
       latest.current = d.source;
       theme.current = d.themeId;
       themeDirty.current = false;
@@ -121,6 +126,7 @@ export function DiagramEditor({ id }: { id: string }) {
         version.current = d.version;
         theme.current = d.themeId;
         setThemeId(d.themeId);
+        base.current = d.source;
         setDiagram(d);
         const draft = readDraft(id);
         const text = draft !== null && draft !== d.source ? draft : d.source;
@@ -140,6 +146,31 @@ export function DiagramEditor({ id }: { id: string }) {
       renderAbort.current?.abort();
     };
   }, [id, render, save]);
+
+  /** A change made elsewhere (the agent, another tab): apply it, or flag a conflict if I have unsaved edits. */
+  useEffect(
+    () =>
+      onLiveChange((change) => {
+        if (change !== "resync") {
+          if (change.type !== "diagram" || change.id !== id || change.action !== "updated") return;
+          if (change.version !== undefined && change.version <= version.current) return; // my own save
+        }
+        if (saving.current) return; // my save is in flight: its result decides
+        getDiagram(id)
+          .then((server) => {
+            if (server.version <= version.current) return;
+            if (latest.current === base.current) {
+              apply(server);
+            } else {
+              clearTimeout(saveTimer.current);
+              conflict.current = true;
+              setStatus("conflict");
+            }
+          })
+          .catch(() => {});
+      }),
+    [id, apply],
+  );
 
   useEffect(() => {
     let live = true;
