@@ -1,0 +1,237 @@
+import type { Diagram } from "@diagrams/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, getDiagram, renderSvg, restoreRevision, saveDiagram } from "./api";
+import { clearDraft, readDraft, writeDraft } from "./draft";
+import { HistoryPanel } from "./history-panel";
+import { SourceEditor } from "./source-editor";
+
+export const RENDER_DELAY_MS = 400;
+export const SAVE_DELAY_MS = 800;
+export const RETRY_DELAY_MS = 4000;
+
+type Status = "saved" | "saving" | "unsaved" | "error" | "conflict";
+const LABEL: Record<Status, string> = {
+  saved: "Saved",
+  saving: "Saving…",
+  unsaved: "Unsaved changes",
+  error: "Save failed, retrying…",
+  conflict: "Conflict",
+};
+
+/** The editor for one diagram. Mount it with `key={id}` so state resets on switch. */
+export function DiagramEditor({ id }: { id: string }) {
+  const [diagram, setDiagram] = useState<Diagram | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [source, setSource] = useState("");
+  const [status, setStatus] = useState<Status>("saved");
+  const [preview, setPreview] = useState<string | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const version = useRef(0);
+  const latest = useRef("");
+  const saving = useRef(false);
+  const conflict = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const renderTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const renderAbort = useRef<AbortController>(undefined);
+
+  const render = useCallback((text: string) => {
+    renderAbort.current?.abort();
+    const ctl = new AbortController();
+    renderAbort.current = ctl;
+    if (!text.trim()) {
+      setRenderError(null);
+      setPreview(null);
+      return;
+    }
+    renderSvg(text, ctl.signal)
+      .then((blob) => {
+        setRenderError(null);
+        setPreview((old) => {
+          if (old) URL.revokeObjectURL(old);
+          return URL.createObjectURL(blob);
+        });
+      })
+      .catch((err) => {
+        if (ctl.signal.aborted) return;
+        // keep the last good preview
+        setRenderError(err instanceof Error ? err.message : "could not render");
+      });
+  }, []);
+
+  const save = useCallback(async () => {
+    if (saving.current || conflict.current) return;
+    const text = latest.current;
+    saving.current = true;
+    setStatus("saving");
+    try {
+      const saved = await saveDiagram(id, version.current, text);
+      version.current = saved.version;
+      setDiagram(saved);
+      saving.current = false;
+      if (latest.current === text) {
+        clearDraft(id);
+        setStatus("saved");
+      } else {
+        void save();
+      }
+    } catch (err) {
+      saving.current = false;
+      if (err instanceof ApiError && err.status === 409) {
+        conflict.current = true;
+        setStatus("conflict");
+      } else {
+        setStatus("error");
+        saveTimer.current = setTimeout(() => void save(), RETRY_DELAY_MS);
+      }
+    }
+  }, [id]);
+
+  const apply = useCallback(
+    (d: Diagram) => {
+      version.current = d.version;
+      latest.current = d.source;
+      setDiagram(d);
+      setSource(d.source);
+      clearDraft(id);
+      conflict.current = false;
+      setStatus("saved");
+      render(d.source);
+    },
+    [id, render],
+  );
+
+  useEffect(() => {
+    let live = true;
+    getDiagram(id)
+      .then((d) => {
+        if (!live) return;
+        version.current = d.version;
+        setDiagram(d);
+        const draft = readDraft(id);
+        const text = draft !== null && draft !== d.source ? draft : d.source;
+        latest.current = text;
+        setSource(text);
+        render(text);
+        if (text !== d.source) {
+          setStatus("unsaved");
+          saveTimer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
+        }
+      })
+      .catch(() => live && setLoadError(true));
+    return () => {
+      live = false;
+      clearTimeout(saveTimer.current);
+      clearTimeout(renderTimer.current);
+      renderAbort.current?.abort();
+    };
+  }, [id, render, save]);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  const onChange = (text: string) => {
+    if (text === latest.current) return;
+    latest.current = text;
+    setSource(text);
+    writeDraft(id, text);
+    clearTimeout(renderTimer.current);
+    renderTimer.current = setTimeout(() => render(text), RENDER_DELAY_MS);
+    if (conflict.current) return;
+    setStatus("unsaved");
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
+  };
+
+  const reload = () =>
+    getDiagram(id)
+      .then(apply)
+      .catch(() => setStatus("error"));
+
+  /** Keep my text: adopt the server's version number, then save over it on purpose. */
+  const keepMine = async () => {
+    try {
+      const server = await getDiagram(id);
+      version.current = server.version;
+      conflict.current = false;
+      void save();
+    } catch {
+      setStatus("error");
+    }
+  };
+
+  const restore = async (v: number) => {
+    clearTimeout(saveTimer.current);
+    try {
+      apply(await restoreRevision(id, v, version.current));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        conflict.current = true;
+        setStatus("conflict");
+      } else setStatus("error");
+    }
+  };
+
+  if (loadError) return <p role="alert">Could not load the diagram.</p>;
+  if (!diagram) return null;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center justify-between pb-2">
+        <h2 className="font-heading text-xl">{diagram.title}</h2>
+        <div className="flex items-center gap-3 text-sm text-muted">
+          <output aria-live="polite" data-status={status}>
+            {LABEL[status]}
+          </output>
+          <button
+            type="button"
+            className="hover:text-accent"
+            aria-pressed={showHistory}
+            onClick={() => setShowHistory((s) => !s)}
+          >
+            History
+          </button>
+        </div>
+      </div>
+      {status === "conflict" && (
+        <div role="alert" className="mb-2 flex items-center gap-3 border border-rule p-2 text-sm">
+          <span>This diagram was changed elsewhere.</span>
+          <button type="button" className="underline" onClick={() => void reload()}>
+            Reload theirs
+          </button>
+          <button type="button" className="underline" onClick={() => void keepMine()}>
+            Keep mine
+          </button>
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 border border-rule">
+          <SourceEditor value={source} onChange={onChange} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col overflow-auto pl-3">
+          {renderError && (
+            <p role="alert" className="mb-2 text-sm">
+              {renderError}
+            </p>
+          )}
+          {preview ? (
+            <img src={preview} alt="Rendered diagram" className="max-w-full" />
+          ) : (
+            !renderError && <p className="text-muted">Nothing to render yet.</p>
+          )}
+        </div>
+        {showHistory && (
+          <HistoryPanel
+            diagramId={id}
+            currentVersion={diagram.version}
+            onRestore={(v) => void restore(v)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

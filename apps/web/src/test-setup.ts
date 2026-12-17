@@ -11,3 +11,5 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 Element.prototype.scrollIntoView ??= () => {};
+URL.createObjectURL ??= () => "blob:test";
+URL.revokeObjectURL ??= () => {};

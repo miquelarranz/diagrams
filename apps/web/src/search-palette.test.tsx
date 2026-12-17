@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 
+vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
+
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
 const hit = {
   id: "d1",
@@ -21,7 +23,9 @@ function mock(results: unknown[]) {
       ? json({ id: "u", username: "ada" })
       : url.includes("/search")
         ? json(results)
-        : json([]),
+        : url.endsWith("/diagrams/d1")
+          ? json({ ...hit, source: "@startuml\n@enduml" })
+          : json([]),
   );
   vi.stubGlobal("fetch", fn);
   return fn;
@@ -39,7 +43,7 @@ describe("search palette", () => {
     await userEvent.click(await screen.findByText("Login flow"));
     expect(fn).toHaveBeenCalledWith("/api/search?q=login", expect.anything());
     expect(screen.queryByPlaceholderText(/Search diagrams/)).toBeNull();
-    expect(await screen.findByText("The editor opens here.")).toBeInTheDocument();
+    expect(await screen.findByLabelText("PlantUML source")).toBeInTheDocument();
   });
 
   it("shows an empty state when nothing matches", async () => {
