@@ -8,6 +8,9 @@ describe("loadConfig", () => {
     const c = loadConfig({ DATABASE_URL: "postgres://x", ...secret });
     expect(c.PORT).toBe(3000);
     expect(c.PLANTUML_URL).toBe("http://localhost:8080");
+    expect(c.RENDER_MAX_SOURCE_BYTES).toBe(65536);
+    expect(c.RENDER_TIMEOUT_MS).toBe(10000);
+    expect(c.RENDER_CACHE_SIZE).toBe(200);
   });
 
   it("names the missing variable", () => {

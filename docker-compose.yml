@@ -15,6 +15,9 @@ services:
       retries: 10
   plantuml:
     image: plantuml/plantuml-server:jetty
+    environment:
+      # No file or URL access from diagram source (remote !include is an SSRF risk).
+      PLANTUML_SECURITY_PROFILE: SANDBOX
     ports:
       - "8080:8080"
 volumes:

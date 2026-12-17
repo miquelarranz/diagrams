@@ -6,6 +6,8 @@ import { inviteAcceptRoutes, inviteAdminRoutes } from "./handlers/invites";
 import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { createRateLimiter } from "./rate-limit";
+import type { RenderService } from "./render/render-service";
+import { renderRoutes } from "./render/routes";
 import type { AuthService } from "./services/auth";
 import type { InviteService } from "./services/invites";
 import type { LibraryService } from "./services/library";
@@ -20,6 +22,8 @@ export interface AppDeps {
   /** Failed logins allowed per source per window. */
   loginFailureLimit?: number;
   loginWindowMs?: number;
+  /** Mounts POST /render behind the session guard. */
+  render?: { service: RenderService; maxBodyBytes: number };
 }
 
 export function createApp(deps: AppDeps) {
@@ -53,6 +57,8 @@ export function createApp(deps: AppDeps) {
   app.use("*", guard);
   app.route("/", libraryRoutes(deps.library));
   app.route("/invites", inviteAdminRoutes(deps.invites));
+
+  if (deps.render) app.route("/", renderRoutes(deps.render.service, deps.render.maxBodyBytes));
 
   return app;
 }

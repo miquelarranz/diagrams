@@ -1,0 +1,94 @@
+import { createHash } from "node:crypto";
+import type { RenderRequest } from "@diagrams/shared";
+import { LruCache } from "./lru-cache";
+import { RenderError, type Renderer, type RenderResult } from "./renderer";
+
+export interface RenderOptions {
+  maxSourceBytes: number;
+  timeoutMs: number;
+  cacheSize: number;
+  /** themeId -> PlantUML preamble. Empty until themes exist. */
+  themes?: Record<string, string>;
+}
+
+// A directive line (starts with `!`) that mentions a URL scheme. Remote includes are an SSRF
+// risk; the server runs with a sandbox profile as well, this gives a clear 422 up front.
+const REMOTE_DIRECTIVE = /^\s*!.*\b[a-z][a-z0-9+.-]*:\/\//i;
+
+function findRemoteInclude(source: string): number | undefined {
+  const lines = source.split(/\r?\n/);
+  const i = lines.findIndex((l) => REMOTE_DIRECTIVE.test(l));
+  return i === -1 ? undefined : i + 1;
+}
+
+export class RenderService {
+  private readonly cache: LruCache<RenderResult>;
+
+  constructor(
+    private readonly renderers: Record<string, Renderer>,
+    private readonly opts: RenderOptions,
+  ) {
+    this.cache = new LruCache(opts.cacheSize);
+  }
+
+  async render(req: RenderRequest): Promise<RenderResult> {
+    const renderer = this.renderers[req.format];
+    if (!renderer) {
+      const known = Object.keys(this.renderers).join(", ");
+      throw new RenderError(
+        "unsupported_format",
+        `No renderer for format "${req.format}". Supported: ${known}`,
+      );
+    }
+    if (Buffer.byteLength(req.source, "utf8") > this.opts.maxSourceBytes) {
+      throw new RenderError("too_large", `Source exceeds ${this.opts.maxSourceBytes} bytes`);
+    }
+    const remoteLine = findRemoteInclude(req.source);
+    if (remoteLine !== undefined) {
+      throw new RenderError("forbidden_include", "Remote !include is not allowed", remoteLine);
+    }
+
+    let preamble = "";
+    if (req.themeId !== undefined) {
+      const theme = this.opts.themes?.[req.themeId];
+      if (theme === undefined) {
+        throw new RenderError("invalid_source", `Unknown theme "${req.themeId}"`);
+      }
+      preamble = theme;
+    }
+
+    const key = createHash("sha256")
+      .update(`${req.format}\0${req.output}\0${preamble}\0${req.source}`)
+      .digest("hex");
+    const hit = this.cache.get(key);
+    if (hit) return hit;
+
+    const result = await this.withTimeout((signal) =>
+      renderer.render(withPreamble(preamble, req.source), req.output, signal),
+    );
+    this.cache.set(key, result);
+    return result;
+  }
+
+  private async withTimeout<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const ac = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        ac.abort();
+        reject(new RenderError("timeout", `Rendering exceeded ${this.opts.timeoutMs} ms`));
+      }, this.opts.timeoutMs);
+    });
+    try {
+      return await Promise.race([fn(ac.signal), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/** Inserts the preamble right after `@startuml` so it applies to the diagram. */
+function withPreamble(preamble: string, source: string): string {
+  if (!preamble) return source;
+  return source.replace(/^(\s*@start\w+[^\n]*\n?)/i, `$1${preamble}\n`);
+}
