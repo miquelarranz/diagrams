@@ -1,5 +1,5 @@
 import type { Diagram, DiagramSummary, Folder } from "@diagrams/shared";
-import { and, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, lte, or, sql } from "drizzle-orm";
 import type { createDb } from "../db/client";
 import { diagramRevisions, diagrams, folders } from "../db/schema";
 import { type LibraryStore, MAX_REVISIONS } from "./library";
@@ -122,6 +122,22 @@ export function createPgLibraryStore(db: Db): LibraryStore {
         .from(diagrams)
         .where(and(...conditions))
         .orderBy(desc(diagrams.updatedAt));
+      return rows.map(toSummary);
+    },
+    async searchDiagrams(userId, query, limit) {
+      // Escape LIKE wildcards so the query is matched literally.
+      const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+      const rows = await db
+        .select()
+        .from(diagrams)
+        .where(
+          and(
+            eq(diagrams.userId, userId),
+            or(ilike(diagrams.title, pattern), ilike(diagrams.source, pattern)),
+          ),
+        )
+        .orderBy(desc(diagrams.updatedAt))
+        .limit(limit);
       return rows.map(toSummary);
     },
     async getDiagram(userId, id) {

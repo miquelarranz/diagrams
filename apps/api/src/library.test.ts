@@ -190,3 +190,16 @@ describe("revisions", () => {
     expect((await ada("GET", `/diagrams/${d.id}/revisions`)).body).toHaveLength(MAX_REVISIONS);
   });
 });
+
+describe("search", () => {
+  it("finds by title or source, shows no match as empty, ignores blank queries", async () => {
+    const ada = await setup();
+    await ada("POST", "/diagrams", { title: "Login flow", source: SRC });
+    expect((await ada("GET", "/search?q=login")).body).toHaveLength(1);
+    expect((await ada("GET", "/search?q=B")).body).toHaveLength(1);
+    expect((await ada("GET", "/search?q=nothing")).body).toEqual([]);
+    expect((await ada("GET", "/search?q=%20")).body).toEqual([]);
+    expect((await ada("GET", "/search")).body).toEqual([]);
+    expect((await ada("GET", `/search?q=${"a".repeat(201)}`)).status).toBe(422);
+  });
+});

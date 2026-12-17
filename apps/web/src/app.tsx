@@ -6,6 +6,7 @@ import { InvitePage } from "./invite-page";
 import { InvitesPanel } from "./invites-panel";
 import { LibraryTree } from "./library-tree";
 import { LoginPage } from "./login-page";
+import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
 import { useTheme } from "./theme";
@@ -84,11 +85,26 @@ function Shell({
 }) {
   const { dark, toggle } = useTheme();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <div className="flex h-screen flex-col">
+      <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} onSelect={setSelectedId} />
       <header className="flex items-center justify-between border-b border-rule px-4 py-2">
         <h1 className="font-heading text-xl">Diagrams</h1>
         <div className="flex items-center gap-3 text-sm text-muted">
+          <button type="button" className="hover:text-accent" onClick={() => setSearchOpen(true)}>
+            Search <kbd className="text-xs">Ctrl+K</kbd>
+          </button>
           <span>Signed in as {username}</span>
           <button type="button" className="hover:text-accent" aria-pressed={dark} onClick={toggle}>
             {dark ? "Light mode" : "Dark mode"}
