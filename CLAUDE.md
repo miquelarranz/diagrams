@@ -74,3 +74,8 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `/authorize` shows the password login itself (shares the login rate limiter with `POST /auth/login`), then consent.
 - Source checks (`render/validator.ts`) render through the `RenderService` and let source through when the renderer is down. Themes are `THEMES` in `@diagrams/shared`; `server.ts` hands them to the render service as `!theme <id>` preambles. A new diagram format needs: `diagramFormatSchema`, the validator and the tool descriptions.
 - `oauth_clients` has no `user_id` (any client may register); every other new table has one.
+
+## Web app shell (apps/web)
+
+- `app.tsx` is the shell (header, theme toggle, two panes); `library-tree.tsx` is the folder/diagram tree (create, rename, delete, drag and drop move) on React Query; `tree.ts` holds the pure tree logic; `api.ts` the typed API calls.
+- Colours are CSS variables in `index.css` (site tokens); dark mode is a `.dark` class on `<html>` (`theme.ts`). Use the `bg`, `fg`, `muted`, `rule`, `accent` Tailwind colours, `font-heading` for headings.

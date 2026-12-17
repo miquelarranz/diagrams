@@ -2,6 +2,9 @@ import type {
   AccessToken,
   CreatedAccessToken,
   CreatedInvite,
+  Diagram,
+  DiagramSummary,
+  Folder,
   Invite,
   OAuthGrant,
   SharedDiagram,
@@ -135,3 +138,50 @@ export async function revokeGrant(id: string): Promise<void> {
   const res = await fetch(`/api/oauth/grants/${id}`, { method: "DELETE" });
   if (!res.ok) throw new Error(`disconnecting failed (${res.status})`);
 }
+
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    credentials: "same-origin",
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const b = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new ApiError(b?.message ?? `request failed (${res.status})`, res.status, b?.error);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export const listFolders = () => call<Folder[]>("GET", "/folders");
+export const listDiagrams = () => call<DiagramSummary[]>("GET", "/diagrams");
+export const createFolder = (name: string, parentId: string | null) =>
+  call<Folder>("POST", "/folders", { name, parentId });
+export const renameFolder = (id: string, name: string) =>
+  call<Folder>("PATCH", `/folders/${id}`, { name });
+export const moveFolder = (id: string, parentId: string | null) =>
+  call<Folder>("POST", `/folders/${id}/move`, { parentId });
+export const deleteFolder = (id: string, confirm: boolean) =>
+  call<void>("DELETE", `/folders/${id}${confirm ? "?confirm=true" : ""}`);
+export const createDiagram = (title: string, folderId: string | null) =>
+  call<Diagram>("POST", "/diagrams", { title, folderId });
+/** Renames through a save: reads the current version first, so a rename never fails on a stale one. */
+export async function renameDiagram(id: string, title: string): Promise<Diagram> {
+  const current = await call<Diagram>("GET", `/diagrams/${id}`);
+  return call<Diagram>("PUT", `/diagrams/${id}`, { expectedVersion: current.version, title });
+}
+export const moveDiagram = (id: string, folderId: string | null) =>
+  call<Diagram>("POST", `/diagrams/${id}/move`, { folderId });
+export const deleteDiagram = (id: string) => call<void>("DELETE", `/diagrams/${id}`);
