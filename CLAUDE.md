@@ -71,6 +71,12 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - A diagram's theme must be the user's own and of the diagram's format (422 `invalid_theme`). Deleting a theme that diagrams use is refused (409 `theme_in_use`); restoring a revision whose theme was deleted drops the theme.
 - Starter templates (component, sequence, flow, in the `diagram-builder` house style) are in `packages/shared/src/templates.ts`; the library tree's template select creates a diagram from one.
 
+## Local mode (filesystem store)
+
+- `STORAGE=filesystem` + `DATA_DIR=<folder>` + `AUTH_MODE=none` runs with no database (`config.ts` enforces the combination). `server.ts` `createBackend` picks the stores; share links are not mounted in this mode.
+- `store/library-fs.ts` (`createFsLibraryStore(root, ownerId)`) and `store/themes-fs.ts` pass the same contracts. Folders are directories, a diagram is `<folder>/<title>.puml` (duplicate titles get ` (2)`); ids, versions and per-diagram theme id live in `.diagrams/index.json`, revisions in `.diagrams/history/<id>/`, themes in `.diagrams/themes/<id>.json`. Files added, removed or edited outside the app are picked up on the next call (an outside edit is a new version). Dot-entries and symlinks are ignored.
+- `store/fs-vault.ts` is the only place that builds paths: `assertSafeName` refuses separators, `..`, leading dots and control characters (`InvalidNameError`, 422 `invalid_name` via the service), `insideOf` keeps every path in the data folder. The owner id's data is the folder itself; other ids get `.diagrams/users/<id>/files`.
+
 ## Share links
 
 - `services/shares.ts` + `store/shares.ts` (`ShareStore`; Postgres `shares-pg.ts`, tests `shares-memory.ts`, both pass `shares-contract.ts`). `handlers/shares.ts`: owner routes sit behind the guard; `/public/shares/*` is registered before it and is the only unauthenticated read of diagram data. `resolve(token)` is the single entry: keep it returning one diagram and never the source or folder.

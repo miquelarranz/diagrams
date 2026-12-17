@@ -20,6 +20,7 @@ const STATUS = {
   cycle: 422,
   not_empty: 409,
   invalid_theme: 422,
+  invalid_name: 422,
 } as const;
 const CODE = {
   not_found: "not_found",
@@ -27,6 +28,7 @@ const CODE = {
   cycle: "invalid_move",
   not_empty: "folder_not_empty",
   invalid_theme: "invalid_theme",
+  invalid_name: "invalid_name",
 } as const;
 
 const uuid = z.uuid();

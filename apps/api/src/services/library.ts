@@ -8,10 +8,11 @@ import type {
   RevisionSummary,
   UpdateDiagramInput,
 } from "@diagrams/shared";
-import type { LibraryStore } from "../store/library";
+import { InvalidNameError, type LibraryStore } from "../store/library";
 import type { ThemeStore } from "../store/themes";
 
-export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty" | "invalid_theme";
+export type LibraryErrorKind =
+  "not_found" | "conflict" | "cycle" | "not_empty" | "invalid_theme" | "invalid_name";
 
 export class LibraryError extends Error {
   constructor(
@@ -24,10 +25,29 @@ export class LibraryError extends Error {
 
 export const SEARCH_LIMIT = 20;
 
+/** Turns a store's `InvalidNameError` into a `LibraryError` (422) for every store method. */
+function nameChecked(store: LibraryStore): LibraryStore {
+  return new Proxy(store, {
+    get(target, prop, receiver) {
+      const fn = Reflect.get(target, prop, receiver);
+      if (typeof fn !== "function") return fn;
+      return async (...args: unknown[]) => {
+        try {
+          return await fn.apply(target, args);
+        } catch (err) {
+          if (err instanceof InvalidNameError) throw new LibraryError("invalid_name", err.message);
+          throw err;
+        }
+      };
+    },
+  });
+}
+
 const notFound = (what: string) => new LibraryError("not_found", `${what} not found`);
 
 /** Business rules for folders and diagrams. No HTTP, no SQL. Every call is for one user. */
-export function createLibraryService(store: LibraryStore, themes?: ThemeStore) {
+export function createLibraryService(rawStore: LibraryStore, themes?: ThemeStore) {
+  const store = nameChecked(rawStore);
   /** A theme set on a diagram must be the user's own and of the diagram's format. */
   async function requireTheme(userId: string, themeId: string | null | undefined, format: string) {
     if (!themeId || !themes) return;
