@@ -29,7 +29,12 @@ async function seed(
   const sub = (await ada("POST", "/folders", { name: "Sub", parentId: work.id })).body;
   await ada("POST", "/diagrams", { title: "Top", source: SRC });
   await ada("POST", "/diagrams", { title: "In work", source: SRC, folderId: work.id });
-  await ada("POST", "/diagrams", { title: "Deep", source: SRC, folderId: sub.id, themeId: "dark" });
+  await ada("POST", "/diagrams", {
+    title: "Deep",
+    source: SRC,
+    folderId: sub.id,
+    themeId: "blueprint",
+  });
 }
 
 describe("GET /export.zip", () => {
@@ -44,7 +49,7 @@ describe("GET /export.zip", () => {
       "Work/Sub/Deep.puml",
     ]);
     expect(strFromU8(files["Work/Sub/Deep.puml"] as Uint8Array)).toBe(
-      "@startuml\n!theme dark\nA -> B\n@enduml",
+      "@startuml\n!theme blueprint\nA -> B\n@enduml",
     );
     expect(strFromU8(files["Top.puml"] as Uint8Array)).toBe(SRC);
   });
@@ -98,7 +103,7 @@ describe("POST /import", () => {
     }[];
     expect(diagrams.map((d) => d.title).sort()).toEqual(["Deep", "In work", "Top"]);
     const deep = diagrams.find((d) => d.title === "Deep");
-    expect(deep?.themeId).toBe("dark");
+    expect(deep?.themeId).toBe("blueprint");
     expect(((await bob("GET", `/diagrams/${deep?.id}`)).body as { source: string }).source).toBe(
       SRC,
     );

@@ -161,6 +161,9 @@ export function createMemoryLibraryStore(): LibraryStore {
       d.updatedAt = now();
       return strip(d);
     },
+    async countDiagramsUsingTheme(u, themeId) {
+      return [...diagrams.values()].filter((d) => d.userId === u && d.themeId === themeId).length;
+    },
     async deleteDiagram(u, id) {
       if (!ownDiagram(u, id)) return false;
       removeDiagram(id);

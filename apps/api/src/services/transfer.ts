@@ -4,6 +4,7 @@ import {
   formatForFileName,
   type ImportResult,
   MAX_SOURCE_LENGTH,
+  THEMES,
 } from "@diagrams/shared";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { LibraryService } from "./library";
@@ -28,7 +29,9 @@ const THEME_LINE = /^!theme\s+(\S+)\s*$/;
 
 /** The theme preamble: `!theme <id>` right after `@startuml`, so the file renders the same elsewhere. */
 export function withThemePreamble(source: string, themeId: string | null): string {
-  if (!themeId || /^\s*!theme\b/m.test(source)) return source;
+  // Only built-in themes are PlantUML names; a custom theme id means nothing outside this app.
+  if (!themeId || !THEMES.some((t) => t.id === themeId) || /^\s*!theme\b/m.test(source))
+    return source;
   const lines = source.split("\n");
   const start = lines.findIndex((l) => /^\s*@startuml\b/.test(l));
   if (start === -1) return source;
@@ -43,7 +46,8 @@ export function splitThemePreamble(source: string): { source: string; themeId: s
   const next = lines[start + 1];
   const m = start === -1 || next === undefined ? null : THEME_LINE.exec(next.trim());
   const themeId = m?.[1];
-  if (!themeId || themeId.length > 100) return { source, themeId: null };
+  // An unknown name stays in the source as the file's own `!theme` line.
+  if (!themeId || !THEMES.some((t) => t.id === themeId)) return { source, themeId: null };
   lines.splice(start + 1, 1);
   return { source: lines.join("\n"), themeId };
 }

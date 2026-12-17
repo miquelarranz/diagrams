@@ -58,15 +58,14 @@ export function publicShareRoutes(shares: ShareService, render?: RenderService) 
 
   if (render) {
     app.get("/public/shares/:token/image", async (c) => {
-      const diagram = await shares.resolve(c.req.param("token"));
-      if (!diagram) return c.json(notFound, 404);
+      const found = await shares.resolveForRender(c.req.param("token"));
+      if (!found) return c.json(notFound, 404);
+      const { diagram, preamble } = found;
       try {
-        const result = await render.render({
-          source: diagram.source,
-          format: diagram.format,
-          themeId: diagram.themeId ?? undefined,
-          output: "svg",
-        });
+        const result = await render.render(
+          { source: diagram.source, format: diagram.format, output: "svg" },
+          preamble === undefined ? {} : { preamble },
+        );
         // PlantUML SVG can carry links or scripts. It is served as an image only, and the headers
         // stop a script from running if someone opens the URL directly.
         return c.body(result.body as Uint8Array<ArrayBuffer>, 200, {

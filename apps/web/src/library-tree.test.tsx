@@ -36,6 +36,7 @@ function mockApi(
     if (url.endsWith("/auth/me")) return json(200, { id: "u", username: "ada" });
     if (url.endsWith("/folders")) return json(200, opts.folders ?? []);
     if (url.endsWith("/diagrams")) return json(200, opts.diagrams ?? []);
+    if (url.endsWith("/themes")) return json(200, []);
     return json(200, {});
   });
   vi.stubGlobal("fetch", fn);
@@ -104,6 +105,23 @@ describe("library tree", () => {
         body: { title: "Seq", folderId: F1 },
       }),
     );
+  });
+
+  it("creates a diagram from a starter template with its house-style source", async () => {
+    const calls = mockApi({ folders: [folder] });
+    render(<App />);
+    await userEvent.selectOptions(
+      await screen.findByLabelText("New diagram from template in Work"),
+      "sequence",
+    );
+    await userEvent.type(screen.getByLabelText("New diagram name"), "Calls{Enter}");
+    await waitFor(() => {
+      const post = calls.find((c) => c.method === "POST" && c.url === "/api/diagrams");
+      expect(post?.body).toMatchObject({ title: "Calls", folderId: F1 });
+      expect(((post?.body ?? {}) as { source: string }).source).toContain(
+        "skinparam sequenceMessageAlign center",
+      );
+    });
   });
 
   it("renames a diagram through a versioned save", async () => {

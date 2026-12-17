@@ -64,6 +64,13 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - Routes live in `handlers/library.ts`: 404 missing or foreign, 409 stale `expectedVersion` or non-empty folder, 422 invalid body or folder cycle. History is capped by `MAX_REVISIONS`.
 - `GET /search?q=` returns the user's diagrams whose title or source contains `q` (case-insensitive `ILIKE`, wildcards escaped, max `SEARCH_LIMIT`); blank `q` gives `[]`, `q` over 200 chars 422.
 
+## Themes and templates
+
+- A theme is plain text: a PlantUML preamble inserted after `@startuml` (`themes` table: name, `format`, `preamble`, `is_default`; one default per user and format, enforced by a partial unique index). `services/themes.ts` + `store/themes.ts` (`ThemeStore`; Postgres `themes-pg.ts`, tests `themes-memory.ts`, both pass `themes-contract.ts`). Routes `GET/POST /themes`, `GET/PATCH/DELETE /themes/:id` in `handlers/themes.ts` (in `isolation.test.ts`).
+- Which theme styles a diagram: its own `themeId`, else the user's default for its format, else none. `POST /render` and the public share image apply this server-side (`ThemeService.preambleFor`), so changing the default restyles every diagram without an override. `POST /render` also takes a raw `preamble` (used by the themes sample); it wins.
+- A diagram's theme must be the user's own and of the diagram's format (422 `invalid_theme`). Deleting a theme that diagrams use is refused (409 `theme_in_use`); restoring a revision whose theme was deleted drops the theme.
+- Starter templates (component, sequence, flow, in the `diagram-builder` house style) are in `packages/shared/src/templates.ts`; the library tree's template select creates a diagram from one.
+
 ## Share links
 
 - `services/shares.ts` + `store/shares.ts` (`ShareStore`; Postgres `shares-pg.ts`, tests `shares-memory.ts`, both pass `shares-contract.ts`). `handlers/shares.ts`: owner routes sit behind the guard; `/public/shares/*` is registered before it and is the only unauthenticated read of diagram data. `resolve(token)` is the single entry: keep it returning one diagram and never the source or folder.
@@ -81,7 +88,7 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `app.tsx` is the shell (header, theme toggle, two panes); `library-tree.tsx` is the folder/diagram tree (create, rename, delete, drag and drop move) on React Query; `tree.ts` holds the pure tree logic; `api.ts` the typed API calls.
 - Colours are CSS variables in `index.css` (site tokens); dark mode is a `.dark` class on `<html>` (`theme.ts`). Use the `bg`, `fg`, `muted`, `rule`, `accent` Tailwind colours, `font-heading` for headings.
 - `search-palette.tsx` is the Ctrl/Cmd+K `cmdk` search over `/search` (debounced); picking a result selects the diagram.
-- `diagram-editor.tsx` is the live editor (mount with `key={id}`): `source-editor.tsx` (CodeMirror 6) on the left, an SVG `<img>` preview from `POST /render` on the right. Typing debounces render (400 ms) and save (800 ms). `draft.ts` keeps unsaved text in localStorage (`diagrams:draft:<id>`) until a save succeeds. A render error keeps the last good preview. A failed save retries every 4 s; a 409 stops saving and shows a banner (reload theirs, or keep mine, which adopts the server version and saves over it). `history-panel.tsx` lists revisions and restores one (a normal save). Tests replace CodeMirror with `test-source-editor.tsx`.
+- `diagram-editor.tsx` is the live editor (mount with `key={id}`): `source-editor.tsx` (CodeMirror 6) on the left, an SVG `<img>` preview from `POST /render` on the right. Typing debounces render (400 ms) and save (800 ms). `draft.ts` keeps unsaved text in localStorage (`diagrams:draft:<id>`) until a save succeeds. A render error keeps the last good preview. A failed save retries every 4 s; a 409 stops saving and shows a banner (reload theirs, or keep mine, which adopts the server version and saves over it). `themes-panel.tsx` manages themes (list, edit, default, delete, live sample); the editor has a Theme select (own theme or Default). `history-panel.tsx` lists revisions and restores one (a normal save). Tests replace CodeMirror with `test-source-editor.tsx`.
 
 ## Zip import and export
 

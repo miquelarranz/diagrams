@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { error } from "../handlers/errors";
 import type { AuthEnv } from "../handlers/require-auth";
 import { type RateLimiter, rateLimitByUser } from "../rate-limit";
+import type { ThemeService } from "../services/themes";
 import type { RenderService } from "./render-service";
 import { RenderError, type RenderErrorKind } from "./renderer";
 
@@ -21,6 +22,7 @@ export function renderRoutes(
   service: RenderService,
   maxBodyBytes: number,
   rateLimiter?: RateLimiter,
+  themes?: ThemeService,
 ) {
   const app = new Hono<AuthEnv>();
   if (rateLimiter) app.use("/render", rateLimitByUser(rateLimiter, "render requests"));
@@ -41,7 +43,24 @@ export function renderRoutes(
       return c.json(error("invalid_request", message), 400);
     }
     try {
-      const result = await service.render(parsed.data);
+      // A given preamble wins; else the diagram's own theme; else the user's default for the format.
+      const { themeId, preamble: raw, ...req } = parsed.data;
+      let result: Awaited<ReturnType<RenderService["render"]>>;
+      if (raw !== undefined) {
+        result = await service.render(req, { preamble: raw });
+      } else if (themes) {
+        const preamble = await themes.preambleFor(
+          c.get("user").id,
+          req.format as "plantuml",
+          themeId,
+        );
+        if (preamble === null) {
+          throw new RenderError("invalid_source", `Unknown theme "${themeId}"`);
+        }
+        result = await service.render(req, { preamble });
+      } else {
+        result = await service.render({ ...req, themeId });
+      }
       return c.body(result.body as Uint8Array<ArrayBuffer>, 200, {
         "content-type": result.contentType,
       });

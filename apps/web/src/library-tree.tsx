@@ -1,4 +1,4 @@
-import type { DiagramSummary, Folder } from "@diagrams/shared";
+import { type DiagramSummary, type Folder, STARTER_TEMPLATES } from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import * as api from "./api";
@@ -7,7 +7,7 @@ import { buildTree, isInside, type TreeNode } from "./tree";
 type Item = { kind: "folder" | "diagram"; id: string };
 type Editing =
   | { kind: "folder" | "diagram"; id: string }
-  | { kind: "new"; of: Item["kind"]; parentId: string | null };
+  | { kind: "new"; of: Item["kind"]; parentId: string | null; templateId?: string };
 
 const btn =
   "rounded px-1.5 text-muted hover:text-accent focus-visible:outline-2 focus-visible:outline-accent";
@@ -77,7 +77,8 @@ export function LibraryTree({
     if (current.kind === "new") {
       run(async () => {
         if (current.of === "folder") return api.createFolder(name, current.parentId);
-        const d = await api.createDiagram(name, current.parentId);
+        const template = STARTER_TEMPLATES.find((t) => t.id === current.templateId);
+        const d = await api.createDiagram(name, current.parentId, template?.source);
         onSelect(d.id);
       });
     } else if (current.kind === "folder") {
@@ -158,6 +159,22 @@ export function LibraryTree({
       >
         +f
       </button>
+      <select
+        className={`${btn} w-6 bg-transparent`}
+        aria-label={`New diagram from template in ${where}`}
+        value=""
+        onChange={(e) =>
+          e.target.value &&
+          setEditing({ kind: "new", of: "diagram", parentId, templateId: e.target.value })
+        }
+      >
+        <option value="">+t</option>
+        {STARTER_TEMPLATES.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
     </>
   );
 

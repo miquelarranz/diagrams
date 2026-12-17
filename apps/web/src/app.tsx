@@ -11,6 +11,7 @@ import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
 import { useTheme } from "./theme";
+import { ThemesPanel } from "./themes-panel";
 import { TransferButtons } from "./transfer-buttons";
 
 type Session =
@@ -130,6 +131,7 @@ function Shell({
           ) : (
             <p className="text-muted">Select a diagram, or create one from the library.</p>
           )}
+          <ThemesPanel />
           {role === "owner" && <InvitesPanel />}
         </main>
       </div>

@@ -30,6 +30,15 @@ export function libraryStoreContract(
       ...over,
     });
 
+    it("counts the user's diagrams that use a theme", async () => {
+      await store.createDiagram(a, diagramInput({ themeId: "t1" }));
+      await store.createDiagram(a, diagramInput({ themeId: "t1" }));
+      await store.createDiagram(a, diagramInput({ themeId: "t2" }));
+      await store.createDiagram(b, diagramInput({ themeId: "t1" }));
+      expect(await store.countDiagramsUsingTheme(a, "t1")).toBe(2);
+      expect(await store.countDiagramsUsingTheme(a, "none")).toBe(0);
+    });
+
     describe("folders", () => {
       it("creates, reads, lists and renames", async () => {
         const root = await store.createFolder(a, { name: "Root", parentId: null });

@@ -6,6 +6,7 @@ import { inviteAcceptRoutes, inviteAdminRoutes } from "./handlers/invites";
 import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { publicShareRoutes, shareRoutes } from "./handlers/shares";
+import { themeRoutes } from "./handlers/themes";
 import { tokenRoutes } from "./handlers/tokens";
 import { transferRoutes } from "./handlers/transfer";
 import { createRateLimiter, type RateLimiter } from "./rate-limit";
@@ -16,12 +17,15 @@ import type { InviteService } from "./services/invites";
 import type { LibraryService } from "./services/library";
 import type { OAuthService } from "./services/oauth";
 import type { ShareService } from "./services/shares";
+import type { ThemeService } from "./services/themes";
 import { createTransferService } from "./services/transfer";
 
 export interface AppDeps {
   auth: AuthService;
   invites: InviteService;
   library: LibraryService;
+  /** Mounts theme CRUD and applies themes (own, else default) when rendering. */
+  themes?: ThemeService;
   /** Mounts share-link routes: owner routes behind the guard, `/public/shares/*` open. */
   shares?: ShareService;
   /** Mounts `/oauth/grants`; token routes are always mounted. */
@@ -68,17 +72,24 @@ export function createApp(deps: AppDeps) {
   // Public share routes: a token reaches one diagram and nothing else.
   if (deps.shares) app.route("/", publicShareRoutes(deps.shares, deps.render?.service));
   app.use("*", guard);
-  app.get("/themes", (c) => c.json(THEMES));
+  // Without a theme service only the built-in themes exist.
+  if (!deps.themes) app.get("/themes", (c) => c.json(THEMES));
   app.route("/", tokenRoutes(deps.auth, deps.oauth));
   app.route("/", libraryRoutes(deps.library));
   app.route("/", transferRoutes(createTransferService(deps.library)));
+  if (deps.themes) app.route("/", themeRoutes(deps.themes));
   if (deps.shares) app.route("/", shareRoutes(deps.shares));
   app.route("/invites", inviteAdminRoutes(deps.invites));
 
   if (deps.render)
     app.route(
       "/",
-      renderRoutes(deps.render.service, deps.render.maxBodyBytes, deps.render.rateLimiter),
+      renderRoutes(
+        deps.render.service,
+        deps.render.maxBodyBytes,
+        deps.render.rateLimiter,
+        deps.themes,
+      ),
     );
 
   return app;

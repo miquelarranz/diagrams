@@ -15,12 +15,19 @@ import { LibraryError, type LibraryService } from "../services/library";
 import { error, limitError } from "./errors";
 import type { AuthEnv } from "./require-auth";
 
-const STATUS = { not_found: 404, conflict: 409, cycle: 422, not_empty: 409 } as const;
+const STATUS = {
+  not_found: 404,
+  conflict: 409,
+  cycle: 422,
+  not_empty: 409,
+  invalid_theme: 422,
+} as const;
 const CODE = {
   not_found: "not_found",
   conflict: "version_conflict",
   cycle: "invalid_move",
   not_empty: "folder_not_empty",
+  invalid_theme: "invalid_theme",
 } as const;
 
 const uuid = z.uuid();

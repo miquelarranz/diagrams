@@ -1,12 +1,15 @@
 // Every table gets a user_id (see CLAUDE.md).
+import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  boolean,
   index,
   integer,
   pgTable,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -37,6 +40,26 @@ export const folders = pgTable(
     ...timestamps,
   },
   (t) => [index("folders_user_idx").on(t.userId)],
+);
+
+/** A reusable style preamble (plain text). One default per user and format. */
+export const themes = pgTable(
+  "themes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    format: text("format").notNull().default("plantuml"),
+    preamble: text("preamble").notNull().default(""),
+    isDefault: boolean("is_default").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    index("themes_user_idx").on(t.userId),
+    uniqueIndex("themes_one_default_idx").on(t.userId, t.format).where(sql`${t.isDefault}`),
+  ],
 );
 
 export const diagrams = pgTable(

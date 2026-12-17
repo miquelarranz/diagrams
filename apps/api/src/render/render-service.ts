@@ -31,7 +31,11 @@ export class RenderService {
     this.cache = new LruCache(opts.cacheSize);
   }
 
-  async render(req: RenderRequest): Promise<RenderResult> {
+  /**
+   * `opts.preamble` is the already-resolved theme text (per user, so the service cannot look it up
+   * itself). Without it, `req.themeId` is looked up in the static `themes` option.
+   */
+  async render(req: RenderRequest, opts: { preamble?: string } = {}): Promise<RenderResult> {
     const renderer = this.renderers[req.format];
     if (!renderer) {
       const known = Object.keys(this.renderers).join(", ");
@@ -48,8 +52,13 @@ export class RenderService {
       throw new RenderError("forbidden_include", "Remote !include is not allowed", remoteLine);
     }
 
-    let preamble = "";
-    if (req.themeId !== undefined) {
+    let preamble = opts.preamble ?? "";
+    if (opts.preamble !== undefined) {
+      const line = findRemoteInclude(opts.preamble);
+      if (line !== undefined) {
+        throw new RenderError("forbidden_include", "Remote !include is not allowed in a theme");
+      }
+    } else if (req.themeId !== undefined) {
       const theme = this.opts.themes?.[req.themeId];
       if (theme === undefined) {
         throw new RenderError("invalid_source", `Unknown theme "${req.themeId}"`);

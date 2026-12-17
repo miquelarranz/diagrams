@@ -8,10 +8,12 @@ import type {
   RevisionSummary,
   UpdateDiagramInput,
 } from "@diagrams/shared";
+import { THEMES } from "@diagrams/shared";
 import { assertBelowCap, assertWithinSize, type Limits } from "../limits";
 import type { LibraryStore } from "../store/library";
+import type { ThemeStore } from "../store/themes";
 
-export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty";
+export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty" | "invalid_theme";
 
 export class LibraryError extends Error {
   constructor(
@@ -27,11 +29,20 @@ export const SEARCH_LIMIT = 20;
 const notFound = (what: string) => new LibraryError("not_found", `${what} not found`);
 
 /** Business rules for folders and diagrams. No HTTP, no SQL. Every call is for one user. */
-export function createLibraryService(store: LibraryStore, limits?: Limits) {
+export function createLibraryService(store: LibraryStore, limits?: Limits, themes?: ThemeStore) {
   const checkSize = (source: string | undefined) => {
     if (limits && source !== undefined)
       assertWithinSize(limits, "maxSourceBytes", Buffer.byteLength(source, "utf8"));
   };
+  /** A theme set on a diagram is a built-in, or the user's own and of the diagram's format. */
+  async function requireTheme(userId: string, themeId: string | null | undefined, format: string) {
+    if (!themeId || !themes || THEMES.some((t) => t.id === themeId)) return;
+    const t = await themes.get(userId, themeId);
+    if (!t) throw new LibraryError("invalid_theme", "theme not found");
+    if (t.format !== format) {
+      throw new LibraryError("invalid_theme", `theme is for ${t.format}, not ${format}`);
+    }
+  }
 
   async function requireFolder(userId: string, id: string | null) {
     if (id === null) return;
@@ -110,12 +121,17 @@ export function createLibraryService(store: LibraryStore, limits?: Limits) {
       if (limits) {
         assertBelowCap(limits, "maxDiagrams", (await store.listDiagrams(userId)).length);
       }
+      await requireTheme(userId, input.themeId, input.format);
       return store.createDiagram(userId, input);
     },
 
     /** A stale `expectedVersion` throws `conflict` and changes nothing. */
     async saveDiagram(userId: string, id: string, input: UpdateDiagramInput): Promise<Diagram> {
       checkSize(input.source);
+      if (input.themeId) {
+        const d = await store.getDiagram(userId, id);
+        if (d) await requireTheme(userId, input.themeId, d.format);
+      }
       if (limits) {
         // Every save adds a revision. A missing diagram (null) falls through to not_found.
         const revs = await store.listRevisions(userId, id);
@@ -163,11 +179,19 @@ export function createLibraryService(store: LibraryStore, limits?: Limits) {
       expectedVersion: number,
     ): Promise<Diagram> {
       const rev = await this.getRevision(userId, diagramId, version);
+      // A revision may name a theme that was deleted since; restore it without a theme then.
+      const themeId =
+        rev.themeId &&
+        themes &&
+        !THEMES.some((t) => t.id === rev.themeId) &&
+        !(await themes.get(userId, rev.themeId))
+          ? null
+          : rev.themeId;
       return this.saveDiagram(userId, diagramId, {
         expectedVersion,
         title: rev.title,
         source: rev.source,
-        themeId: rev.themeId,
+        themeId,
       });
     },
   };

@@ -1,6 +1,6 @@
-import type { Diagram } from "@diagrams/shared";
+import type { Diagram, Theme } from "@diagrams/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, getDiagram, renderSvg, restoreRevision, saveDiagram } from "./api";
+import { ApiError, getDiagram, listThemes, renderSvg, restoreRevision, saveDiagram } from "./api";
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { HistoryPanel } from "./history-panel";
 import { SourceEditor } from "./source-editor";
@@ -27,6 +27,11 @@ export function DiagramEditor({ id }: { id: string }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [themes, setThemes] = useState<Theme[]>([]);
+  // The diagram's own theme as the editor sees it; `themeDirty` marks a change not saved yet.
+  const [themeId, setThemeId] = useState<string | null>(null);
+  const theme = useRef<string | null>(null);
+  const themeDirty = useRef(false);
 
   const version = useRef(0);
   const latest = useRef("");
@@ -45,7 +50,7 @@ export function DiagramEditor({ id }: { id: string }) {
       setPreview(null);
       return;
     }
-    renderSvg(text, ctl.signal)
+    renderSvg(text, ctl.signal, { themeId: theme.current })
       .then((blob) => {
         setRenderError(null);
         setPreview((old) => {
@@ -66,11 +71,14 @@ export function DiagramEditor({ id }: { id: string }) {
     saving.current = true;
     setStatus("saving");
     try {
-      const saved = await saveDiagram(id, version.current, text);
+      const withTheme = themeDirty.current;
+      const sentTheme = theme.current;
+      const saved = await saveDiagram(id, version.current, text, withTheme ? sentTheme : undefined);
       version.current = saved.version;
       setDiagram(saved);
       saving.current = false;
-      if (latest.current === text) {
+      if (withTheme && theme.current === sentTheme) themeDirty.current = false;
+      if (latest.current === text && !themeDirty.current) {
         clearDraft(id);
         setStatus("saved");
       } else {
@@ -92,6 +100,9 @@ export function DiagramEditor({ id }: { id: string }) {
     (d: Diagram) => {
       version.current = d.version;
       latest.current = d.source;
+      theme.current = d.themeId;
+      themeDirty.current = false;
+      setThemeId(d.themeId);
       setDiagram(d);
       setSource(d.source);
       clearDraft(id);
@@ -108,6 +119,8 @@ export function DiagramEditor({ id }: { id: string }) {
       .then((d) => {
         if (!live) return;
         version.current = d.version;
+        theme.current = d.themeId;
+        setThemeId(d.themeId);
         setDiagram(d);
         const draft = readDraft(id);
         const text = draft !== null && draft !== d.source ? draft : d.source;
@@ -129,6 +142,16 @@ export function DiagramEditor({ id }: { id: string }) {
   }, [id, render, save]);
 
   useEffect(() => {
+    let live = true;
+    listThemes()
+      .then((t) => live && setThemes(t))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (preview) URL.revokeObjectURL(preview);
     };
@@ -141,6 +164,20 @@ export function DiagramEditor({ id }: { id: string }) {
     writeDraft(id, text);
     clearTimeout(renderTimer.current);
     renderTimer.current = setTimeout(() => render(text), RENDER_DELAY_MS);
+    if (conflict.current) return;
+    setStatus("unsaved");
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
+  };
+
+  /** Sets the diagram's own theme ("" = none, so the default applies); saved with the next save. */
+  const onThemeChange = (value: string) => {
+    const next = value === "" ? null : value;
+    theme.current = next;
+    themeDirty.current = true;
+    setThemeId(next);
+    clearTimeout(renderTimer.current);
+    render(latest.current);
     if (conflict.current) return;
     setStatus("unsaved");
     clearTimeout(saveTimer.current);
@@ -187,6 +224,23 @@ export function DiagramEditor({ id }: { id: string }) {
           <output aria-live="polite" data-status={status}>
             {LABEL[status]}
           </output>
+          <label className="flex items-center gap-1">
+            Theme
+            <select
+              className="rounded border border-rule bg-bg px-1"
+              value={themeId ?? ""}
+              onChange={(e) => onThemeChange(e.target.value)}
+            >
+              <option value="">Default</option>
+              {themes
+                .filter((t) => t.format === diagram.format)
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+            </select>
+          </label>
           <button
             type="button"
             className="hover:text-accent"

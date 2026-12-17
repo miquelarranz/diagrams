@@ -11,10 +11,12 @@ import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
 import { createOAuthService } from "./services/oauth";
 import { createShareService } from "./services/shares";
+import { createThemeService } from "./services/themes";
 import { createMemoryInviteStore } from "./store/invites";
 import { createMemoryLibraryStore } from "./store/library-memory";
 import { MemoryOAuthStore } from "./store/oauth-store-memory";
 import { createMemoryShareStore } from "./store/shares-memory";
+import { createMemoryThemeStore } from "./store/themes-memory";
 import { createMemoryTokenStore } from "./store/token-store-memory";
 import { createMemoryUserStore } from "./store/users";
 
@@ -54,16 +56,20 @@ export async function libraryTestApp(
     { plantuml: { render } },
     { maxSourceBytes: 10_000, timeoutMs: 1000, cacheSize: 0 },
   );
+  const themeStore = createMemoryThemeStore();
+  const themes = createThemeService({ themes: themeStore, library: libraryStore });
   const api = createApp({
     auth,
     oauth,
     invites,
     loginLimiter,
-    library: createLibraryService(libraryStore, options.limits),
+    library: createLibraryService(libraryStore, options.limits, themeStore),
+    themes,
     shares: createShareService({
       shares: createMemoryShareStore(),
       library: libraryStore,
       limits: options.limits,
+      themes,
     }),
     render: { service: renderService, maxBodyBytes: 100_000 },
   });
