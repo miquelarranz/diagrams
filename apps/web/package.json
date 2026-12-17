@@ -11,6 +11,9 @@
   },
   "dependencies": {
     "@diagrams/shared": "workspace:*",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@tanstack/react-query": "^5.108.7",
+    "cmdk": "^1.1.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

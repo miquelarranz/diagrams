@@ -35,6 +35,8 @@ export interface LibraryStore {
 
   /** `folderId` undefined lists everything; null lists the root. */
   listDiagrams(userId: string, filter?: { folderId?: string | null }): Promise<DiagramSummary[]>;
+  /** Diagrams whose title or source contains `query` (case-insensitive, literal), newest first. */
+  searchDiagrams(userId: string, query: string, limit: number): Promise<DiagramSummary[]>;
   getDiagram(userId: string, id: string): Promise<Diagram | null>;
   /** Creates version 1 and its first revision. */
   createDiagram(

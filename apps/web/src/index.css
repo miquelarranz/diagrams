@@ -1,1 +1,37 @@
 @import "tailwindcss";
+@import "@fontsource-variable/newsreader";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens from miquelarranz.com (site/src/styles/global.css). */
+:root {
+  --bg: #f4f6f8;
+  --fg: #1a202c;
+  --muted: #64748b;
+  --rule: #e2e8f0;
+  --accent: #3b6ef7;
+}
+html.dark {
+  --bg: #0f1117;
+  --fg: #edf2f7;
+  --muted: #94a3b8;
+  --rule: #1e2533;
+  --accent: #6b8fff;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --font-heading: "Newsreader Variable", ui-serif, Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+}

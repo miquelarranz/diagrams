@@ -113,6 +113,15 @@ export function createMemoryLibraryStore(): LibraryStore {
         .filter((d) => filter?.folderId === undefined || d.folderId === filter.folderId)
         .map((d) => summary(strip(d)));
     },
+    async searchDiagrams(u, query, limit) {
+      const q = query.toLowerCase();
+      return [...diagrams.values()]
+        .filter((d) => d.userId === u)
+        .filter((d) => d.title.toLowerCase().includes(q) || d.source.toLowerCase().includes(q))
+        .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))
+        .slice(0, limit)
+        .map((d) => summary(strip(d)));
+    },
     async getDiagram(u, id) {
       const d = ownDiagram(u, id);
       return d ? strip(d) : null;

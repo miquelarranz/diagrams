@@ -117,6 +117,12 @@ export function libraryRoutes(library: LibraryService) {
     return run(c, async () => c.json(await library.listDiagrams(c.get("user").id, filter)));
   });
 
+  app.get("/search", async (c) => {
+    const q = c.req.query("q") ?? "";
+    if (q.length > 200) return c.json(error("invalid_request", "q: too long"), 422);
+    return c.json(await library.searchDiagrams(c.get("user").id, q));
+  });
+
   app.post("/diagrams", async (c) => {
     const b = await parse(c, createDiagramSchema);
     if (!b.data) return b.response;
