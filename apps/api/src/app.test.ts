@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { createAuthService, hashPassword } from "./services/auth";
+import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
+import { createMemoryInviteStore } from "./store/invites";
 import { createMemoryLibraryStore } from "./store/library-memory";
 import { createMemoryUserStore } from "./store/users";
 
@@ -9,10 +11,16 @@ async function setup(opts: { localUser?: boolean; limit?: number } = {}) {
   const users = createMemoryUserStore();
   await users.create({ username: "ada", passwordHash: await hashPassword("correct horse") });
   const auth = createAuthService({ users, sessionSecret: "s".repeat(32), sessionTtlSeconds: 3600 });
+  const invites = createInviteService({
+    invites: createMemoryInviteStore(),
+    users,
+    ttlMs: 60_000,
+  });
   const app = createApp({
     auth,
     library: createLibraryService(createMemoryLibraryStore()),
-    localUser: opts.localUser ? { id: "local", username: "local" } : null,
+    invites,
+    localUser: opts.localUser ? { id: "local", username: "local", role: "owner" } : null,
     loginFailureLimit: opts.limit,
   });
   const login = (username: string, password: string, ip = "1.1.1.1") =>
@@ -102,7 +110,7 @@ describe("session guard", () => {
       sessionTtlSeconds: 10,
       now: () => t,
     });
-    const session = auth.createSession({ id: u.id, username: "a" });
+    const session = auth.createSession({ id: u.id, username: "a", role: "member" });
     expect(await auth.verifySession(session)).not.toBeNull();
     t = 11_000;
     expect(await auth.verifySession(session)).toBeNull();
@@ -122,6 +130,6 @@ describe("AUTH_MODE=none", () => {
     const { app } = await setup({ localUser: true });
     const res = await app.request("/auth/me");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: "local", username: "local" });
+    expect(await res.json()).toEqual({ id: "local", username: "local", role: "owner" });
   });
 });

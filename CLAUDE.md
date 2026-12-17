@@ -53,7 +53,9 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 
 - `AUTH_MODE=required` (default) needs `SESSION_SECRET`; `none` is local only and the API refuses to start unless `HOST` is local. Cookie: `diagrams_session` (HttpOnly, signed, looked up against `users` on every request).
 - `app.use("*", guard)` in `app.ts` protects everything registered after it. Only `/health` and `POST /auth/login` are open: register new routes after the guard and read `c.get("user")`.
-- No signup route. Create users with `pnpm --filter @diagrams/api create-user <username>` (password via `CREATE_USER_PASSWORD` or prompt). Apply migrations with `pnpm --filter @diagrams/api db:migrate`.
+- Roles: `owner` (CLI-created, and the local user) or `member`. Signup is by invite only: the owner creates single-use links (`POST /invites`, list `GET /invites`, revoke `DELETE /invites/:id`, all owner-only via `requireOwner`, scoped by the creating owner). Only a hash of the token is stored; it is shown once. Open routes: `GET /auth/invites/:token` and `POST /auth/invites/:token/accept`. `INVITE_TTL_DAYS` sets expiry (default 7). The migration makes the earliest existing user the owner.
+- No public signup. Create owners with `pnpm --filter @diagrams/api create-user <username>` (password via `CREATE_USER_PASSWORD` or prompt). Apply migrations with `pnpm --filter @diagrams/api db:migrate`.
+
 
 ## Library (folders, diagrams, revisions)
 
