@@ -3,6 +3,8 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
 import { createAuthService } from "./services/auth";
+import { createLibraryService } from "./services/library";
+import { createPgLibraryStore } from "./store/library-pg";
 import { createPgUserStore } from "./store/users";
 
 let config: ReturnType<typeof loadConfig>;
@@ -33,7 +35,12 @@ const localUser =
 
 serve(
   {
-    fetch: createApp({ auth, localUser, secureCookie: config.COOKIE_SECURE }).fetch,
+    fetch: createApp({
+      auth,
+      library: createLibraryService(createPgLibraryStore(db)),
+      localUser,
+      secureCookie: config.COOKIE_SECURE,
+    }).fetch,
     port: config.PORT,
     hostname: config.HOST,
   },

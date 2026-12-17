@@ -54,3 +54,9 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `AUTH_MODE=required` (default) needs `SESSION_SECRET`; `none` is local only and the API refuses to start unless `HOST` is local. Cookie: `diagrams_session` (HttpOnly, signed, looked up against `users` on every request).
 - `app.use("*", guard)` in `app.ts` protects everything registered after it. Only `/health` and `POST /auth/login` are open: register new routes after the guard and read `c.get("user")`.
 - No signup route. Create users with `pnpm --filter @diagrams/api create-user <username>` (password via `CREATE_USER_PASSWORD` or prompt). Apply migrations with `pnpm --filter @diagrams/api db:migrate`.
+
+## Library (folders, diagrams, revisions)
+
+- `services/library.ts` holds the rules (cycle check, delete confirm, restore); `store/library.ts` is the `LibraryStore` interface. Postgres is `store/library-pg.ts`, tests use `library-memory.ts`. A new store must pass `libraryStoreContract` (`store/library-contract.ts`); the Postgres run needs `DATABASE_URL` and applies migrations itself.
+- Every store method takes `userId`. Add each new route to `isolation.test.ts`.
+- Routes live in `handlers/library.ts`: 404 missing or foreign, 409 stale `expectedVersion` or non-empty folder, 422 invalid body or folder cycle. History is capped by `MAX_REVISIONS`.
