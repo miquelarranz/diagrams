@@ -1,0 +1,152 @@
+import type {
+  CreateDiagramInput,
+  CreateFolderInput,
+  Diagram,
+  DiagramSummary,
+  Folder,
+  Revision,
+  RevisionSummary,
+  UpdateDiagramInput,
+} from "@diagrams/shared";
+import type { LibraryStore } from "../store/library";
+
+export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty";
+
+export class LibraryError extends Error {
+  constructor(
+    readonly kind: LibraryErrorKind,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const notFound = (what: string) => new LibraryError("not_found", `${what} not found`);
+
+/** Business rules for folders and diagrams. No HTTP, no SQL. Every call is for one user. */
+export function createLibraryService(store: LibraryStore) {
+  async function requireFolder(userId: string, id: string | null) {
+    if (id === null) return;
+    if (!(await store.getFolder(userId, id))) throw notFound("folder");
+  }
+
+  async function requireDiagram(userId: string, id: string): Promise<Diagram> {
+    const d = await store.getDiagram(userId, id);
+    if (!d) throw notFound("diagram");
+    return d;
+  }
+
+  return {
+    listFolders: (userId: string): Promise<Folder[]> => store.listFolders(userId),
+
+    async createFolder(userId: string, input: CreateFolderInput): Promise<Folder> {
+      await requireFolder(userId, input.parentId);
+      return store.createFolder(userId, input);
+    },
+
+    async renameFolder(userId: string, id: string, name: string): Promise<Folder> {
+      const folder = await store.renameFolder(userId, id, name);
+      if (!folder) throw notFound("folder");
+      return folder;
+    },
+
+    /** Refuses a move into the folder itself or any of its descendants. */
+    async moveFolder(userId: string, id: string, parentId: string | null): Promise<Folder> {
+      const all = await store.listFolders(userId);
+      const byId = new Map(all.map((f) => [f.id, f]));
+      if (!byId.has(id)) throw notFound("folder");
+      if (parentId !== null && !byId.has(parentId)) throw notFound("folder");
+      // Walk up from the new parent: meeting `id` on the way means it is inside the moved folder.
+      const seen = new Set<string>();
+      for (
+        let cur = parentId;
+        cur !== null && !seen.has(cur);
+        cur = byId.get(cur)?.parentId ?? null
+      ) {
+        if (cur === id) throw new LibraryError("cycle", "a folder cannot be moved into itself");
+        seen.add(cur);
+      }
+      const moved = await store.setFolderParent(userId, id, parentId);
+      if (!moved) throw notFound("folder");
+      return moved;
+    },
+
+    /** A folder with content is only deleted when `confirm` is true (then everything inside goes). */
+    async deleteFolder(userId: string, id: string, confirm: boolean): Promise<void> {
+      if (!(await store.getFolder(userId, id))) throw notFound("folder");
+      if (!confirm && (await store.folderHasContent(userId, id))) {
+        throw new LibraryError("not_empty", "folder is not empty; pass confirm=true to delete it");
+      }
+      await store.deleteFolder(userId, id);
+    },
+
+    async listDiagrams(
+      userId: string,
+      filter?: { folderId?: string | null },
+    ): Promise<DiagramSummary[]> {
+      if (filter?.folderId) await requireFolder(userId, filter.folderId);
+      return store.listDiagrams(userId, filter);
+    },
+
+    getDiagram: requireDiagram,
+
+    async createDiagram(userId: string, input: CreateDiagramInput): Promise<Diagram> {
+      await requireFolder(userId, input.folderId);
+      return store.createDiagram(userId, input);
+    },
+
+    /** A stale `expectedVersion` throws `conflict` and changes nothing. */
+    async saveDiagram(userId: string, id: string, input: UpdateDiagramInput): Promise<Diagram> {
+      const res = await store.updateDiagram(userId, id, input);
+      if (res.status === "not_found") throw notFound("diagram");
+      if (res.status === "conflict") {
+        throw new LibraryError(
+          "conflict",
+          `diagram is at version ${res.currentVersion}, you saved against ${input.expectedVersion}`,
+        );
+      }
+      return res.diagram;
+    },
+
+    async moveDiagram(userId: string, id: string, folderId: string | null): Promise<Diagram> {
+      await requireFolder(userId, folderId);
+      const d = await store.moveDiagram(userId, id, folderId);
+      if (!d) throw notFound("diagram");
+      return d;
+    },
+
+    async deleteDiagram(userId: string, id: string): Promise<void> {
+      if (!(await store.deleteDiagram(userId, id))) throw notFound("diagram");
+    },
+
+    async listRevisions(userId: string, diagramId: string): Promise<RevisionSummary[]> {
+      const revs = await store.listRevisions(userId, diagramId);
+      if (!revs) throw notFound("diagram");
+      return revs;
+    },
+
+    async getRevision(userId: string, diagramId: string, version: number): Promise<Revision> {
+      const rev = await store.getRevision(userId, diagramId, version);
+      if (!rev) throw notFound("revision");
+      return rev;
+    },
+
+    /** Restoring is a normal save of the old content, so history only grows forward. */
+    async restoreRevision(
+      userId: string,
+      diagramId: string,
+      version: number,
+      expectedVersion: number,
+    ): Promise<Diagram> {
+      const rev = await this.getRevision(userId, diagramId, version);
+      return this.saveDiagram(userId, diagramId, {
+        expectedVersion,
+        title: rev.title,
+        source: rev.source,
+        themeId: rev.themeId,
+      });
+    },
+  };
+}
+
+export type LibraryService = ReturnType<typeof createLibraryService>;

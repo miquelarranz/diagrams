@@ -2,12 +2,15 @@ import type { User } from "@diagrams/shared";
 import { healthSchema } from "@diagrams/shared";
 import { Hono } from "hono";
 import { authRoutes } from "./handlers/auth";
+import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { createRateLimiter } from "./rate-limit";
 import type { AuthService } from "./services/auth";
+import type { LibraryService } from "./services/library";
 
 export interface AppDeps {
   auth: AuthService;
+  library: LibraryService;
   /** Set in AUTH_MODE=none: every request acts as this user. */
   localUser?: User | null;
   secureCookie?: boolean;
@@ -36,6 +39,7 @@ export function createApp(deps: AppDeps) {
     }),
   );
   app.use("*", guard);
+  app.route("/", libraryRoutes(deps.library));
 
   return app;
 }

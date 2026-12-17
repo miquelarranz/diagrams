@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { createAuthService, hashPassword } from "./services/auth";
+import { createLibraryService } from "./services/library";
+import { createMemoryLibraryStore } from "./store/library-memory";
 import { createMemoryUserStore } from "./store/users";
 
 async function setup(opts: { localUser?: boolean; limit?: number } = {}) {
@@ -9,6 +11,7 @@ async function setup(opts: { localUser?: boolean; limit?: number } = {}) {
   const auth = createAuthService({ users, sessionSecret: "s".repeat(32), sessionTtlSeconds: 3600 });
   const app = createApp({
     auth,
+    library: createLibraryService(createMemoryLibraryStore()),
     localUser: opts.localUser ? { id: "local", username: "local" } : null,
     loginFailureLimit: opts.limit,
   });
