@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiagramEditor, RENDER_DELAY_MS, RETRY_DELAY_MS, SAVE_DELAY_MS } from "./diagram-editor";
+import { emit } from "./live";
 
 vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
 
@@ -232,5 +233,89 @@ describe("DiagramEditor", () => {
     await flush(SAVE_DELAY_MS);
     const puts = fn.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === "PUT");
     expect(JSON.parse(((puts[1]?.[1] ?? {}) as RequestInit).body as string).themeId).toBeNull();
+  });
+
+  describe("live updates", () => {
+    const agent = (version: number, source: string) => {
+      let current = diagram(1, "a");
+      const fn = mockFetch((m, url, body) => {
+        if (url.endsWith("/render")) return svg();
+        if (url.endsWith("/diagrams/d1") && m === "GET") return json(200, current);
+        if (m === "PUT") return json(200, diagram(current.version + 1, body.source));
+        return null;
+      });
+      return {
+        fn,
+        push: () => {
+          current = diagram(version, source);
+        },
+      };
+    };
+    const puts = (fn: ReturnType<typeof vi.fn>) =>
+      fn.mock.calls.filter(([, i]) => i?.method === "PUT").length;
+
+    it("shows an agent update in the editor and preview without reloading", async () => {
+      const { fn, push } = agent(2, "from agent");
+      mount();
+      await flush(0);
+      push();
+      await act(async () => emit({ type: "diagram", action: "updated", id: "d1", version: 2 }));
+      await flush(0);
+      expect(screen.getByLabelText("PlantUML source")).toHaveValue("from agent");
+      const renders = fn.mock.calls.filter(([u]) => String(u).endsWith("/render"));
+      expect(JSON.parse(renders.at(-1)?.[1]?.body as string)).toMatchObject({
+        source: "from agent",
+      });
+      expect(screen.getByText("Saved")).toBeInTheDocument();
+    });
+
+    it("shows the conflict banner and overwrites nothing when there are unsaved edits", async () => {
+      const { fn, push } = agent(2, "from agent");
+      mount();
+      await flush(0);
+      type("mine");
+      push();
+      await act(async () => emit({ type: "diagram", action: "updated", id: "d1", version: 2 }));
+      await flush(0);
+      expect(screen.getByRole("alert")).toHaveTextContent("changed elsewhere");
+      expect(screen.getByLabelText("PlantUML source")).toHaveValue("mine");
+      await flush(SAVE_DELAY_MS * 3);
+      expect(puts(fn)).toBe(0);
+    });
+
+    it("ignores other diagrams, my own saves and the same version", async () => {
+      const { fn } = agent(2, "x");
+      mount();
+      await flush(0);
+      const gets = () => fn.mock.calls.filter(([, i]) => !i?.method).length;
+      const before = gets();
+      await act(async () => emit({ type: "diagram", action: "updated", id: "other", version: 9 }));
+      await act(async () => emit({ type: "diagram", action: "updated", id: "d1", version: 1 }));
+      await act(async () => emit({ type: "folder", action: "created", id: "f" }));
+      await flush(0);
+      expect(gets()).toBe(before);
+    });
+
+    it("says the diagram was deleted on disk, keeps the text and stops saving", async () => {
+      const { fn } = agent(2, "x");
+      mount();
+      await flush(0);
+      type("mine");
+      await act(async () => emit({ type: "diagram", action: "deleted", id: "d1" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("deleted");
+      expect(screen.getByLabelText("PlantUML source")).toHaveValue("mine");
+      await flush(SAVE_DELAY_MS * 3);
+      expect(puts(fn)).toBe(0);
+    });
+
+    it("catches up after a reconnect", async () => {
+      const { push } = agent(3, "caught up");
+      mount();
+      await flush(0);
+      push();
+      await act(async () => emit("resync"));
+      await flush(0);
+      expect(screen.getByLabelText("PlantUML source")).toHaveValue("caught up");
+    });
   });
 });

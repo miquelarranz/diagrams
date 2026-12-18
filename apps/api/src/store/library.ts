@@ -7,6 +7,9 @@ import type {
   UpdateDiagramInput,
 } from "@diagrams/shared";
 
+/** A folder or diagram name the store cannot use (the filesystem store: path separators, `..`). */
+export class InvalidNameError extends Error {}
+
 /** Revisions kept per diagram; saving past this drops the oldest. */
 export const MAX_REVISIONS = 50;
 

@@ -9,11 +9,13 @@ import type {
   UpdateDiagramInput,
 } from "@diagrams/shared";
 import { THEMES } from "@diagrams/shared";
+import type { ChangeEvent, EventBus } from "../events";
 import { assertBelowCap, assertWithinSize, type Limits } from "../limits";
-import type { LibraryStore } from "../store/library";
+import { InvalidNameError, type LibraryStore } from "../store/library";
 import type { ThemeStore } from "../store/themes";
 
-export type LibraryErrorKind = "not_found" | "conflict" | "cycle" | "not_empty" | "invalid_theme";
+export type LibraryErrorKind =
+  "not_found" | "conflict" | "cycle" | "not_empty" | "invalid_theme" | "invalid_name";
 
 export class LibraryError extends Error {
   constructor(
@@ -26,10 +28,35 @@ export class LibraryError extends Error {
 
 export const SEARCH_LIMIT = 20;
 
+/** Turns a store's `InvalidNameError` into a `LibraryError` (422) for every store method. */
+function nameChecked(store: LibraryStore): LibraryStore {
+  return new Proxy(store, {
+    get(target, prop, receiver) {
+      const fn = Reflect.get(target, prop, receiver);
+      if (typeof fn !== "function") return fn;
+      return async (...args: unknown[]) => {
+        try {
+          return await fn.apply(target, args);
+        } catch (err) {
+          if (err instanceof InvalidNameError) throw new LibraryError("invalid_name", err.message);
+          throw err;
+        }
+      };
+    },
+  });
+}
+
 const notFound = (what: string) => new LibraryError("not_found", `${what} not found`);
 
 /** Business rules for folders and diagrams. No HTTP, no SQL. Every call is for one user. */
-export function createLibraryService(store: LibraryStore, limits?: Limits, themes?: ThemeStore) {
+export function createLibraryService(
+  rawStore: LibraryStore,
+  limits?: Limits,
+  themes?: ThemeStore,
+  events?: EventBus,
+) {
+  const emit = (userId: string, event: ChangeEvent) => events?.publish(userId, event);
+  const store = nameChecked(rawStore);
   const checkSize = (source: string | undefined) => {
     if (limits && source !== undefined)
       assertWithinSize(limits, "maxSourceBytes", Buffer.byteLength(source, "utf8"));
@@ -60,12 +87,15 @@ export function createLibraryService(store: LibraryStore, limits?: Limits, theme
 
     async createFolder(userId: string, input: CreateFolderInput): Promise<Folder> {
       await requireFolder(userId, input.parentId);
-      return store.createFolder(userId, input);
+      const folder = await store.createFolder(userId, input);
+      emit(userId, { type: "folder", action: "created", id: folder.id });
+      return folder;
     },
 
     async renameFolder(userId: string, id: string, name: string): Promise<Folder> {
       const folder = await store.renameFolder(userId, id, name);
       if (!folder) throw notFound("folder");
+      emit(userId, { type: "folder", action: "updated", id });
       return folder;
     },
 
@@ -87,6 +117,7 @@ export function createLibraryService(store: LibraryStore, limits?: Limits, theme
       }
       const moved = await store.setFolderParent(userId, id, parentId);
       if (!moved) throw notFound("folder");
+      emit(userId, { type: "folder", action: "moved", id });
       return moved;
     },
 
@@ -97,6 +128,7 @@ export function createLibraryService(store: LibraryStore, limits?: Limits, theme
         throw new LibraryError("not_empty", "folder is not empty; pass confirm=true to delete it");
       }
       await store.deleteFolder(userId, id);
+      emit(userId, { type: "folder", action: "deleted", id });
     },
 
     /** Blank queries match nothing. */
@@ -122,7 +154,9 @@ export function createLibraryService(store: LibraryStore, limits?: Limits, theme
         assertBelowCap(limits, "maxDiagrams", (await store.listDiagrams(userId)).length);
       }
       await requireTheme(userId, input.themeId, input.format);
-      return store.createDiagram(userId, input);
+      const d = await store.createDiagram(userId, input);
+      emit(userId, { type: "diagram", action: "created", id: d.id, version: d.version });
+      return d;
     },
 
     /** A stale `expectedVersion` throws `conflict` and changes nothing. */
@@ -145,6 +179,12 @@ export function createLibraryService(store: LibraryStore, limits?: Limits, theme
           `diagram is at version ${res.currentVersion}, you saved against ${input.expectedVersion}`,
         );
       }
+      emit(userId, {
+        type: "diagram",
+        action: "updated",
+        id,
+        version: res.diagram.version,
+      });
       return res.diagram;
     },
 
@@ -152,11 +192,13 @@ export function createLibraryService(store: LibraryStore, limits?: Limits, theme
       await requireFolder(userId, folderId);
       const d = await store.moveDiagram(userId, id, folderId);
       if (!d) throw notFound("diagram");
+      emit(userId, { type: "diagram", action: "moved", id, version: d.version });
       return d;
     },
 
     async deleteDiagram(userId: string, id: string): Promise<void> {
       if (!(await store.deleteDiagram(userId, id))) throw notFound("diagram");
+      emit(userId, { type: "diagram", action: "deleted", id });
     },
 
     async listRevisions(userId: string, diagramId: string): Promise<RevisionSummary[]> {

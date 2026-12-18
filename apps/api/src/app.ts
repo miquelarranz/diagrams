@@ -1,7 +1,9 @@
 import type { User } from "@diagrams/shared";
 import { healthSchema, THEMES } from "@diagrams/shared";
 import { Hono } from "hono";
+import type { EventBus } from "./events";
 import { authRoutes } from "./handlers/auth";
+import { eventsRoutes } from "./handlers/events";
 import { inviteAcceptRoutes, inviteAdminRoutes } from "./handlers/invites";
 import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
@@ -30,6 +32,8 @@ export interface AppDeps {
   shares?: ShareService;
   /** Mounts `/oauth/grants`; token routes are always mounted. */
   oauth?: OAuthService;
+  /** Mounts GET /events (SSE) behind the guard. */
+  events?: EventBus;
   /** Set in AUTH_MODE=none: every request acts as this user. */
   localUser?: User | null;
   secureCookie?: boolean;
@@ -78,6 +82,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", libraryRoutes(deps.library));
   app.route("/", transferRoutes(createTransferService(deps.library)));
   if (deps.themes) app.route("/", themeRoutes(deps.themes));
+  if (deps.events) app.route("/", eventsRoutes(deps.events));
   if (deps.shares) app.route("/", shareRoutes(deps.shares));
   app.route("/invites", inviteAdminRoutes(deps.invites));
 
