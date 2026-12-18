@@ -10,10 +10,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@diagrams/shared": "workspace:*",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@tanstack/react-query": "^5.108.7",
     "cmdk": "^1.1.1",
+    "codemirror": "^6.0.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
