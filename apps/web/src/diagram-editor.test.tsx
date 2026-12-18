@@ -296,6 +296,18 @@ describe("DiagramEditor", () => {
       expect(gets()).toBe(before);
     });
 
+    it("says the diagram was deleted on disk, keeps the text and stops saving", async () => {
+      const { fn } = agent(2, "x");
+      mount();
+      await flush(0);
+      type("mine");
+      await act(async () => emit({ type: "diagram", action: "deleted", id: "d1" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("deleted");
+      expect(screen.getByLabelText("PlantUML source")).toHaveValue("mine");
+      await flush(SAVE_DELAY_MS * 3);
+      expect(puts(fn)).toBe(0);
+    });
+
     it("catches up after a reconnect", async () => {
       const { push } = agent(3, "caught up");
       mount();

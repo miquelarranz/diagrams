@@ -23,6 +23,7 @@ const LABEL: Record<Status, string> = {
 export function DiagramEditor({ id }: { id: string }) {
   const [diagram, setDiagram] = useState<Diagram | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [removed, setRemoved] = useState(false);
   const [source, setSource] = useState("");
   const [status, setStatus] = useState<Status>("saved");
   const [preview, setPreview] = useState<string | null>(null);
@@ -152,6 +153,13 @@ export function DiagramEditor({ id }: { id: string }) {
     () =>
       onLiveChange((change) => {
         if (change !== "resync") {
+          if (change.type === "diagram" && change.id === id && change.action === "deleted") {
+            // Removed outside the app: keep what is on screen, but saving would only fail.
+            clearTimeout(saveTimer.current);
+            conflict.current = true;
+            setRemoved(true);
+            return;
+          }
           if (change.type !== "diagram" || change.id !== id || change.action !== "updated") return;
           if (change.version !== undefined && change.version <= version.current) return; // my own save
         }
@@ -282,7 +290,12 @@ export function DiagramEditor({ id }: { id: string }) {
           </button>
         </div>
       </div>
-      {status === "conflict" && (
+      {removed && (
+        <div role="alert" className="mb-2 border border-rule p-2 text-sm">
+          This diagram was deleted outside the app. Your text is still here; copy it before leaving.
+        </div>
+      )}
+      {status === "conflict" && !removed && (
         <div role="alert" className="mb-2 flex items-center gap-3 border border-rule p-2 text-sm">
           <span>This diagram was changed elsewhere.</span>
           <button type="button" className="underline" onClick={() => void reload()}>

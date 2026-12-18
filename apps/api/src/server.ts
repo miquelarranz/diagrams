@@ -34,6 +34,7 @@ import type { TokenStore } from "./store/token-store";
 import { createMemoryTokenStore } from "./store/token-store-memory";
 import { createPgTokenStore } from "./store/token-store-pg";
 import { createMemoryUserStore, createPgUserStore, type UserStore } from "./store/users";
+import { watchDataDir } from "./watcher";
 
 /** The one user of local mode; its data is the data folder itself. */
 const LOCAL_USER_ID = "local";
@@ -129,6 +130,15 @@ const renderService = new RenderService(
 
 const themes = createThemeService({ themes: themeStore, library: libraryStore });
 const events = createEventBus();
+// Local mode: files changed outside the app (an editor, git, an agent) reach open browsers.
+if (config.STORAGE === "filesystem" && backend.localUser) {
+  await watchDataDir({
+    root: config.DATA_DIR ?? "",
+    store: libraryStore,
+    userId: backend.localUser.id,
+    bus: events,
+  });
+}
 const limits = limitsFromConfig(config);
 const loginLimiter = createRateLimiter(5, 15 * 60_000);
 const api = createApp({

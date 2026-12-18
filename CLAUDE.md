@@ -81,6 +81,7 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 
 - `events.ts` is an in-process, per-user `EventBus`; `createLibraryService(store, events)` publishes `{type: diagram|folder, action, id, version?}` after every successful write (agent or UI alike). `GET /events` (`handlers/events.ts`, behind the guard) streams them as SSE (`ready` on connect, `change` per event, a ping every 25 s). One process only: a multi-instance deploy needs a shared bus. Add new write paths to the service so they emit.
 - Web: `live.ts` `useLiveEvents` (mounted in the shell) refreshes the tree queries on each change and on reconnect; open editors listen with `onLiveChange`. An update to the open diagram applies at once, or raises the conflict banner when there are unsaved local edits (nothing is overwritten).
+- `watcher.ts` (`watchDataDir`, started by `server.ts` in local mode only) watches `DATA_DIR` recursively (`fs.watch`, dot entries ignored), debounces 150 ms, re-lists the library (which is what syncs the index) and publishes the difference (`watcher-diff.ts`, pure) on the event bus, so outside edits, new and deleted files reach the browser like agent writes. The web editor applies an outside edit, shows the conflict banner when there are unsaved edits (nothing is overwritten), and shows a notice when its diagram was deleted.
 
 ## Share links
 
