@@ -37,6 +37,17 @@ The MCP endpoint is `http://localhost:8080/mcp` (streamable HTTP). Local mode ne
 
 Tools: `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `move_diagram`, `list_themes`. A diagram created through MCP shows up as a `.puml` file in the folder and in the open browser. claude.ai connectors need a public HTTPS URL, so they are for a hosted install, not this one.
 
+### Local vs hosted
+
+The hosted install (Postgres, `AUTH_MODE=required`) has what the local one does not:
+
+| | Local (Docker, folder) | Hosted |
+| --- | --- | --- |
+| Storage | `.puml` files in a folder | Postgres |
+| Accounts, sign-in, invites | none (single user, localhost only) | yes, owner plus invited members |
+| Share links | no | yes, read-only public links |
+| MCP auth | none | personal access tokens, claude.ai OAuth connector |
+
 ## Local development
 
 ```sh
