@@ -36,6 +36,8 @@ export interface AppDeps {
   events?: EventBus;
   /** Set in AUTH_MODE=none: every request acts as this user. */
   localUser?: User | null;
+  /** Local mode (filesystem store): health reports it so the web app hides accounts and sharing. */
+  local?: boolean;
   secureCookie?: boolean;
   /** Failed logins allowed per source per window. */
   /** Shared with the OAuth sign-in page so both count failed passwords together. */
@@ -54,7 +56,9 @@ export function createApp(deps: AppDeps) {
     createRateLimiter(deps.loginFailureLimit ?? 5, deps.loginWindowMs ?? 15 * 60_000);
 
   // Open routes: health, login and invite acceptance only. Everything registered after the guard needs a session.
-  app.get("/health", (c) => c.json(healthSchema.parse({ status: "ok" })));
+  app.get("/health", (c) =>
+    c.json(healthSchema.parse(deps.local ? { status: "ok", mode: "local" } : { status: "ok" })),
+  );
   app.route(
     "/auth",
     authRoutes({

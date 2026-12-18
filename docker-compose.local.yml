@@ -1,0 +1,10 @@
+# Local single-user setup: `docker compose -f docker-compose.local.yml up`.
+# Your diagrams are the .puml files in ./diagrams. Only your own machine can reach it.
+services:
+  diagrams:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./diagrams:/data
+    user: "${UID:-1000}:${GID:-1000}"

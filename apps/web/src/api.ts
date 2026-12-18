@@ -26,6 +26,17 @@ export async function fetchMe(): Promise<User | null> {
   return (await res.json()) as User;
 }
 
+/** True when the server runs in local mode (one user, no accounts or share links). */
+export async function fetchIsLocal(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/health");
+    if (!res.ok) return false;
+    return ((await res.json()) as { mode?: string }).mode === "local";
+  } catch {
+    return false;
+  }
+}
+
 export async function login(username: string, password: string): Promise<User> {
   const res = await fetch("/api/auth/login", {
     method: "POST",

@@ -1,7 +1,7 @@
 import type { Role } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { fetchMe, logout } from "./api";
+import { fetchIsLocal, fetchMe, logout } from "./api";
 import { DiagramEditor } from "./diagram-editor";
 import { InvitePage } from "./invite-page";
 import { InvitesPanel } from "./invites-panel";
@@ -30,6 +30,7 @@ export function App() {
 
 function SignedInApp() {
   const [session, setSession] = useState<Session>({ status: "loading" });
+  const [local, setLocal] = useState(false);
   const [page, setPage] = useState<"home" | "settings">("home");
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -39,6 +40,7 @@ function SignedInApp() {
   const inviteToken = /^\/invite\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
 
   useEffect(() => {
+    void fetchIsLocal().then(setLocal);
     fetchMe()
       .then((u) =>
         setSession(u ? { status: "in", username: u.username, role: u.role } : { status: "out" }),
@@ -66,6 +68,7 @@ function SignedInApp() {
       <Shell
         username={session.username}
         role={session.role}
+        local={local}
         onSettings={() => setPage("settings")}
         onSignOut={() => {
           client.clear();
@@ -79,11 +82,14 @@ function SignedInApp() {
 function Shell({
   username,
   role,
+  local,
   onSettings,
   onSignOut,
 }: {
   username: string;
   role: Role;
+  /** Local mode: no accounts, tokens or sign-out. */
+  local: boolean;
   onSettings: () => void;
   onSignOut: () => void;
 }) {
@@ -111,16 +117,20 @@ function Shell({
             Search <kbd className="text-xs">Ctrl+K</kbd>
           </button>
           <TransferButtons />
-          <span>Signed in as {username}</span>
+          {!local && <span>Signed in as {username}</span>}
           <button type="button" className="hover:text-accent" aria-pressed={dark} onClick={toggle}>
             {dark ? "Light mode" : "Dark mode"}
           </button>
-          <button type="button" className="hover:text-accent" onClick={onSettings}>
-            Settings
-          </button>
-          <button type="button" className="hover:text-accent" onClick={onSignOut}>
-            Sign out
-          </button>
+          {!local && (
+            <>
+              <button type="button" className="hover:text-accent" onClick={onSettings}>
+                Settings
+              </button>
+              <button type="button" className="hover:text-accent" onClick={onSignOut}>
+                Sign out
+              </button>
+            </>
+          )}
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
@@ -134,7 +144,7 @@ function Shell({
             <p className="text-muted">Select a diagram, or create one from the library.</p>
           )}
           <ThemesPanel />
-          {role === "owner" && <InvitesPanel />}
+          {role === "owner" && !local && <InvitesPanel />}
         </main>
       </div>
     </div>

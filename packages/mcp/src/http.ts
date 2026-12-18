@@ -13,6 +13,11 @@ export interface HttpHandlerOptions {
    * clients at it, which is how claude.ai finds the sign-in.
    */
   resourceMetadataUrl?: string;
+  /**
+   * Local mode: serve requests with no token. The REST API then acts as its one local user and
+   * ignores the placeholder token, so only enable it where the API does the same.
+   */
+  anonymous?: boolean;
 }
 
 const TOKEN_PREFIX = "dg_";
@@ -46,7 +51,7 @@ export function createHttpHandler(options: HttpHandlerOptions) {
     ].join(", "),
   });
   return async (request: Request): Promise<Response> => {
-    const token = bearerToken(request);
+    const token = bearerToken(request) ?? (options.anonymous ? `${TOKEN_PREFIX}local` : undefined);
     if (!token) {
       return jsonError(
         401,

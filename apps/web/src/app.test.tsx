@@ -66,6 +66,25 @@ describe("App", () => {
     expect(await screen.findByRole("button", { name: "Create invite link" })).toBeInTheDocument();
   });
 
+  it("hides accounts, settings, sign out and invites in local mode", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url.endsWith("/health")
+          ? json(200, { status: "ok", mode: "local" })
+          : url.endsWith("/auth/me")
+            ? json(200, { id: "local", username: "local", role: "owner" })
+            : json(200, []),
+      ),
+    );
+    render(<App />);
+    await screen.findByText("Diagrams");
+    await waitFor(() => expect(screen.queryByText(/Signed in as/)).toBeNull());
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create invite link" })).toBeNull();
+  });
+
   it("hides the invite tools from a member", async () => {
     vi.stubGlobal(
       "fetch",
