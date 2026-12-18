@@ -5,6 +5,7 @@ import type {
   Diagram,
   DiagramSummary,
   Folder,
+  ImportResult,
   Invite,
   OAuthGrant,
   SharedDiagram,
@@ -186,3 +187,19 @@ export const moveDiagram = (id: string, folderId: string | null) =>
 export const deleteDiagram = (id: string) => call<void>("DELETE", `/diagrams/${id}`);
 export const searchDiagrams = (q: string) =>
   call<DiagramSummary[]>("GET", `/search?q=${encodeURIComponent(q)}`);
+
+/** Uploads a zip of diagram files; the API creates the folders and diagrams in it. */
+export async function importZip(file: File): Promise<ImportResult> {
+  const form = new FormData();
+  form.set("file", file);
+  const res = await fetch("/api/import", {
+    method: "POST",
+    credentials: "same-origin",
+    body: form,
+  });
+  if (!res.ok) {
+    const b = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new ApiError(b?.message ?? `import failed (${res.status})`, res.status, b?.error);
+  }
+  return (await res.json()) as ImportResult;
+}

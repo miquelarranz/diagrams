@@ -86,13 +86,14 @@ export async function libraryTestApp(
     };
   const clients: Record<string, ReturnType<typeof client>> = {};
   const ids: Record<string, string> = {};
+  const cookies: Record<string, string> = {};
   const passwordHash = options.password ? await hashPassword(options.password) : "!";
   for (const name of usernames) {
     const u = await users.create({ username: name, passwordHash });
     ids[name] = u.id;
-    clients[name] = client({
-      cookie: `diagrams_session=${auth.createSession({ id: u.id, username: name, role: "member" })}`,
-    });
+    cookies[name] =
+      `diagrams_session=${auth.createSession({ id: u.id, username: name, role: "member" })}`;
+    clients[name] = client({ cookie: cookies[name] });
   }
   return {
     app,
@@ -102,6 +103,7 @@ export async function libraryTestApp(
     as: (name: string) => clients[name] as ReturnType<typeof client>,
     /** A client that sends `Authorization: Bearer <token>` instead of a session cookie. */
     withToken: (token: string) => client({ authorization: `Bearer ${token}` }),
+    cookie: (name: string) => cookies[name] as string,
     userId: (name: string) => ids[name] as string,
   };
 }

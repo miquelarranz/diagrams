@@ -10,6 +10,7 @@ import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
 import { useTheme } from "./theme";
+import { TransferButtons } from "./transfer-buttons";
 
 type Session =
   { status: "loading" } | { status: "out" } | { status: "in"; username: string; role: Role };
@@ -105,6 +106,7 @@ function Shell({
           <button type="button" className="hover:text-accent" onClick={() => setSearchOpen(true)}>
             Search <kbd className="text-xs">Ctrl+K</kbd>
           </button>
+          <TransferButtons />
           <span>Signed in as {username}</span>
           <button type="button" className="hover:text-accent" aria-pressed={dark} onClick={toggle}>
             {dark ? "Light mode" : "Dark mode"}

@@ -7,6 +7,7 @@ import { libraryRoutes } from "./handlers/library";
 import { type AuthEnv, requireAuth } from "./handlers/require-auth";
 import { publicShareRoutes, shareRoutes } from "./handlers/shares";
 import { tokenRoutes } from "./handlers/tokens";
+import { transferRoutes } from "./handlers/transfer";
 import { createRateLimiter, type RateLimiter } from "./rate-limit";
 import type { RenderService } from "./render/render-service";
 import { renderRoutes } from "./render/routes";
@@ -15,6 +16,7 @@ import type { InviteService } from "./services/invites";
 import type { LibraryService } from "./services/library";
 import type { OAuthService } from "./services/oauth";
 import type { ShareService } from "./services/shares";
+import { createTransferService } from "./services/transfer";
 
 export interface AppDeps {
   auth: AuthService;
@@ -69,6 +71,7 @@ export function createApp(deps: AppDeps) {
   app.get("/themes", (c) => c.json(THEMES));
   app.route("/", tokenRoutes(deps.auth, deps.oauth));
   app.route("/", libraryRoutes(deps.library));
+  app.route("/", transferRoutes(createTransferService(deps.library)));
   if (deps.shares) app.route("/", shareRoutes(deps.shares));
   app.route("/invites", inviteAdminRoutes(deps.invites));
 
