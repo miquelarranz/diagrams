@@ -20,6 +20,16 @@ const configSchema = z
     LIMIT_MAX_DIAGRAMS: z.coerce.number().int().positive().default(500),
     LIMIT_MAX_REVISIONS_PER_DIAGRAM: z.coerce.number().int().positive().default(200),
     LIMIT_MAX_ACTIVE_SHARE_LINKS: z.coerce.number().int().positive().default(50),
+    /** Folder with the built web app; when set the API serves it (the single-image setup). */
+    WEB_DIR: z.string().min(1).optional(),
+    /**
+     * Set by the Docker image: inside a container the app must bind 0.0.0.0 for the published port
+     * to reach it, and `docker run -p 127.0.0.1:...` keeps it on the host's localhost.
+     */
+    IN_CONTAINER: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     AUTH_MODE: authModeSchema.default("required"),
     SESSION_SECRET: z.string().min(32).optional(),
     SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
@@ -76,7 +86,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       `Invalid configuration: ${problems.join("; ")}. Copy .env.example to .env and fill it in.`,
     );
   }
-  if (parsed.data.AUTH_MODE === "none" && !isLocalHost(parsed.data.HOST)) {
+  const containerLocal = parsed.data.IN_CONTAINER && parsed.data.STORAGE === "filesystem";
+  if (parsed.data.AUTH_MODE === "none" && !isLocalHost(parsed.data.HOST) && !containerLocal) {
     throw new Error(
       `Invalid configuration: AUTH_MODE=none only works bound to a local address (HOST is ${parsed.data.HOST}). Use HOST=127.0.0.1 or AUTH_MODE=required.`,
     );

@@ -25,6 +25,8 @@ export interface McpEndpointOptions {
   publicUrl?: string;
   /** Checks diagram source before `create_diagram`/`update_diagram`; returns the error or null. */
   validate?: ValidateSource;
+  /** Local mode (no accounts): accept requests with no token. */
+  anonymous?: boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export function withMcp(api: ApiApp, options: McpEndpointOptions = {}): Hono {
       ? { resourceMetadataUrl: `${options.publicUrl}/.well-known/oauth-protected-resource` }
       : {}),
     ...(options.validate ? { validate: options.validate } : {}),
+    ...(options.anonymous ? { anonymous: true } : {}),
     baseUrl: "http://api.internal",
     fetch: ((input: string | URL | Request, init?: RequestInit) =>
       Promise.resolve(api.fetch(new Request(input, init)))) as typeof fetch,

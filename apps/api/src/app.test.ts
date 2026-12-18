@@ -10,7 +10,7 @@ import { MemoryOAuthStore } from "./store/oauth-store-memory";
 import { createMemoryTokenStore } from "./store/token-store-memory";
 import { createMemoryUserStore } from "./store/users";
 
-async function setup(opts: { localUser?: boolean; limit?: number } = {}) {
+async function setup(opts: { localUser?: boolean; limit?: number; local?: boolean } = {}) {
   const users = createMemoryUserStore();
   await users.create({ username: "ada", passwordHash: await hashPassword("correct horse") });
   const oauthStore = new MemoryOAuthStore();
@@ -33,6 +33,7 @@ async function setup(opts: { localUser?: boolean; limit?: number } = {}) {
     invites,
     localUser: opts.localUser ? { id: "local", username: "local", role: "owner" } : null,
     loginFailureLimit: opts.limit,
+    local: opts.local,
   });
   const login = (username: string, password: string, ip = "1.1.1.1") =>
     app.request("/auth/login", {
@@ -51,6 +52,14 @@ describe("GET /health", () => {
     const res = await app.request("/health");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "ok" });
+  });
+});
+
+describe("GET /health in local mode", () => {
+  it("reports mode local", async () => {
+    const { app } = await setup({ local: true });
+    const res = await app.request("/health");
+    expect(await res.json()).toEqual({ status: "ok", mode: "local" });
   });
 });
 

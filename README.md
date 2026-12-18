@@ -1,6 +1,41 @@
 # Diagrams
 
-Diagram builder. See `CLAUDE.md` for conventions.
+Diagram builder. See `CLAUDE.md` for conventions. Licence: MIT (`LICENSE`).
+
+## Run it locally with Docker
+
+One image holds the web app, the API in local mode and a PlantUML renderer. No database, no account, no login: your diagrams are plain `.puml` files in a folder you choose.
+
+```sh
+mkdir -p ~/diagrams
+docker build -t diagrams-local .
+docker run --rm -v ~/diagrams:/data -p 127.0.0.1:8080:8080 --user "$(id -u):$(id -g)" diagrams-local
+```
+
+Open <http://localhost:8080>. Or with compose: `docker compose -f docker-compose.local.yml up --build` (the folder is `./diagrams`).
+
+**Localhost only.** Local mode has no sign-in, so anyone who can reach the port can read and change your diagrams. Keep the `127.0.0.1:` in `-p 127.0.0.1:8080:8080` (without it Docker publishes on every network interface). The image sets `IN_CONTAINER=true` so the app binds `0.0.0.0` inside the container; outside Docker the app still refuses `AUTH_MODE=none` on a non-local `HOST`. The UI hides accounts, sign-out, settings and invites, and share links are not available in this mode.
+
+### The folder
+
+```text
+~/diagrams/
+  architecture/           a folder in the app is a directory
+    overview.puml         a diagram is <folder>/<title>.puml
+  login-flow.puml
+  .diagrams/              the app's own data: index, revisions, themes
+```
+
+Edit the files with any editor, git or an agent: the app notices changes while it runs and updates the open browser. History is yours to keep in git (the app also keeps the last revisions under `.diagrams/`; ignore or commit that folder as you like).
+
+### Connect Claude over MCP
+
+The MCP endpoint is `http://localhost:8080/mcp` (streamable HTTP). Local mode needs no token.
+
+- Claude Code: `claude mcp add --transport http diagrams http://localhost:8080/mcp`
+- Other clients: add a remote MCP server with that URL.
+
+Tools: `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `move_diagram`, `list_themes`. A diagram created through MCP shows up as a `.puml` file in the folder and in the open browser. claude.ai connectors need a public HTTPS URL, so they are for a hosted install, not this one.
 
 ## Local development
 

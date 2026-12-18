@@ -35,6 +35,7 @@ import { createMemoryTokenStore } from "./store/token-store-memory";
 import { createPgTokenStore } from "./store/token-store-pg";
 import { createMemoryUserStore, createPgUserStore, type UserStore } from "./store/users";
 import { watchDataDir } from "./watcher";
+import { withWeb } from "./web-endpoint";
 
 /** The one user of local mode; its data is the data folder itself. */
 const LOCAL_USER_ID = "local";
@@ -152,6 +153,7 @@ const api = createApp({
     backend.shares &&
     createShareService({ shares: backend.shares, library: libraryStore, limits, themes }),
   localUser: backend.localUser,
+  local: config.STORAGE === "filesystem",
   secureCookie: config.COOKIE_SECURE,
   loginLimiter,
   // JSON escaping can inflate the source, so leave headroom over the source limit.
@@ -169,10 +171,16 @@ const withEndpoint = withMcp(
     secureCookies: config.COOKIE_SECURE,
     loginLimiter,
   }),
-  { publicUrl: baseUrl, validate: createRenderValidator(renderService) },
+  {
+    publicUrl: baseUrl,
+    validate: createRenderValidator(renderService),
+    anonymous: config.STORAGE === "filesystem",
+  },
 );
 
-serve({ fetch: withEndpoint.fetch, port: config.PORT, hostname: config.HOST }, (info) => {
+const root = config.WEB_DIR ? withWeb(withEndpoint, config.WEB_DIR) : withEndpoint;
+
+serve({ fetch: root.fetch, port: config.PORT, hostname: config.HOST }, (info) => {
   console.log(
     `API listening on http://${config.HOST}:${info.port} (auth ${config.AUTH_MODE}, storage ${config.STORAGE})`,
   );

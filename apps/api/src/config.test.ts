@@ -53,6 +53,13 @@ describe("loadConfig", () => {
       expect(() => loadConfig({ ...fs, AUTH_MODE: "required", ...secret })).toThrow(/AUTH_MODE/);
     });
 
+    it("allows a non-local HOST only inside the container", () => {
+      expect(loadConfig({ ...fs, HOST: "0.0.0.0", IN_CONTAINER: "true" }).HOST).toBe("0.0.0.0");
+      expect(() =>
+        loadConfig({ DATABASE_URL: "x", AUTH_MODE: "none", HOST: "0.0.0.0", IN_CONTAINER: "true" }),
+      ).toThrow(/local address/);
+    });
+
     it("still binds to a local address only", () => {
       expect(() => loadConfig({ ...fs, HOST: "0.0.0.0" })).toThrow(/local address/);
     });
