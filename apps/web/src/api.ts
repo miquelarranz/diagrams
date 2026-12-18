@@ -204,6 +204,8 @@ export async function importZip(file: File): Promise<ImportResult> {
     throw new ApiError(b?.message ?? `import failed (${res.status})`, res.status, b?.error);
   }
   return (await res.json()) as ImportResult;
+}
+
 export const getDiagram = (id: string) => call<Diagram>("GET", `/diagrams/${id}`);
 /** A save. A stale `expectedVersion` rejects with an `ApiError` of status 409. */
 export const saveDiagram = (id: string, expectedVersion: number, source: string) =>
