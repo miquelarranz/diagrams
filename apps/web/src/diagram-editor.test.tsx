@@ -20,10 +20,12 @@ const json = (status: number, body: unknown) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 type Handler = (method: string, url: string, body: { source: string }) => Promise<Response> | null;
+let themes: unknown[] = [];
 function mockFetch(handler: Handler) {
   const fn = vi.fn((url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
     return (
+      (url.endsWith("/themes") ? json(200, themes) : null) ??
       handler(init?.method ?? "GET", url, body) ??
       (url.includes("/revisions") ? json(200, []) : json(404, { error: "not_found" }))
     );
@@ -46,6 +48,7 @@ const type = (text: string) =>
   fireEvent.change(screen.getByLabelText("PlantUML source"), { target: { value: text } });
 
 beforeEach(() => {
+  themes = [];
   vi.useFakeTimers();
   localStorage.clear();
 });
@@ -201,5 +204,33 @@ describe("DiagramEditor", () => {
     expect(screen.getByLabelText("PlantUML source")).toHaveValue("old");
     const call = fn.mock.calls.find(([u]) => String(u).endsWith("/restore"));
     expect(JSON.parse(call?.[1]?.body as string)).toEqual({ expectedVersion: 3 });
+  });
+
+  it("sets the diagram's own theme: renders and saves with it, then clears it", async () => {
+    themes = [{ id: "t1", name: "Night", format: "plantuml", preamble: "x", isDefault: false }];
+    const fn = mockFetch((m, url, body) => {
+      if (url.endsWith("/render")) return svg();
+      if (url.endsWith("/diagrams/d1") && m === "GET") return json(200, diagram(1, "a"));
+      if (m === "PUT")
+        return json(200, { ...diagram(2, "a"), themeId: (body as { themeId?: string }).themeId });
+      return null;
+    });
+    mount();
+    await flush(0);
+    fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "t1" } });
+    await flush(SAVE_DELAY_MS);
+    const calls = fn.mock.calls.map(([u, i]) => [u, (i as RequestInit | undefined)?.body]);
+    const put = calls.find(([, b]) => typeof b === "string" && b.includes("expectedVersion"));
+    expect(JSON.parse(put?.[1] as string)).toMatchObject({ themeId: "t1", source: "a" });
+    expect(
+      calls.some(
+        ([, b]) => typeof b === "string" && b.includes('"themeId":"t1"') && b.includes('"output"'),
+      ),
+    ).toBe(true);
+
+    fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "" } });
+    await flush(SAVE_DELAY_MS);
+    const puts = fn.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === "PUT");
+    expect(JSON.parse(((puts[1]?.[1] ?? {}) as RequestInit).body as string).themeId).toBeNull();
   });
 });

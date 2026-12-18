@@ -190,6 +190,13 @@ export function createPgLibraryStore(db: Db): LibraryStore {
         .returning();
       return row ? toDiagram(row) : null;
     },
+    async countDiagramsUsingTheme(userId, themeId) {
+      const [row] = await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(diagrams)
+        .where(and(eq(diagrams.userId, userId), eq(diagrams.themeId, themeId)));
+      return row?.n ?? 0;
+    },
     async deleteDiagram(userId, id) {
       const rows = await db
         .delete(diagrams)

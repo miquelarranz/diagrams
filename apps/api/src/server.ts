@@ -15,10 +15,12 @@ import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
 import { createOAuthService } from "./services/oauth";
 import { createShareService } from "./services/shares";
+import { createThemeService } from "./services/themes";
 import { createPgInviteStore } from "./store/invites";
 import { createPgLibraryStore } from "./store/library-pg";
 import { PgOAuthStore } from "./store/oauth-store-pg";
 import { createPgShareStore } from "./store/shares-pg";
+import { createPgThemeStore } from "./store/themes-pg";
 import { createPgTokenStore } from "./store/token-store-pg";
 import { createPgUserStore } from "./store/users";
 
@@ -76,17 +78,21 @@ const localUser =
     : null;
 
 const libraryStore = createPgLibraryStore(db);
+const themeStore = createPgThemeStore(db);
+const themes = createThemeService({ themes: themeStore, library: libraryStore });
 const limits = limitsFromConfig(config);
 const loginLimiter = createRateLimiter(5, 15 * 60_000);
 const api = createApp({
   auth,
   oauth,
   invites,
-  library: createLibraryService(libraryStore, limits),
+  library: createLibraryService(libraryStore, limits, themeStore),
+  themes,
   shares: createShareService({
     shares: createPgShareStore(db),
     library: libraryStore,
     limits,
+    themes,
   }),
   localUser,
   secureCookie: config.COOKIE_SECURE,
