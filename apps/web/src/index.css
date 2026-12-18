@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tokens from miquelarranz.com (site/src/styles/global.css). */
+/* Site colour tokens. */
 :root {
   --bg: #f4f6f8;
   --fg: #1a202c;
