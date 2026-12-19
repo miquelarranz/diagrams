@@ -8,3 +8,5 @@ The repo is a pnpm monorepo.
 - `packages/mcp`: MCP tools over the REST API, mounted by the API at `/mcp`.
 
 Also: `docs/` (these pages), `Dockerfile` and `docker-compose*.yml` (the local image and dev services), `.github/workflows/` (CI).
+
+Project type: `monorepo` (with the `mcp` module), not deployed by the template (`hosting: none`).

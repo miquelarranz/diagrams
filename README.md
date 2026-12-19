@@ -1,6 +1,6 @@
 # Diagrams
 
-Diagram builder: React web app, Hono API and PlantUML rendering. Your diagrams are plain `.puml` files in a folder you choose, edited with a live preview, or hosted with accounts and share links.
+Diagram builder: React web app, Hono API and PlantUML rendering. Licence: MIT (`LICENSE`). Your diagrams are plain `.puml` files in a folder you choose, edited with a live preview, or hosted with accounts and share links.
 
 ![The editor with a diagram open and the preview rendered](docs/screenshots/editor.png)
 
