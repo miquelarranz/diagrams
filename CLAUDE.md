@@ -111,3 +111,7 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - UI: `transfer-buttons.tsx` in the header.
 
 - `landing-page.tsx` is the public page at `/` for a logged-out visitor (Sign in shows the login; Request access is a mailto to the address set in that file). Images are demo-only SVGs in `public/landing`.
+
+## Deploy
+
+- Fly, two apps: `fly.toml` (`diagrams-api`: API + web, the one `Dockerfile` switched to hosted mode by env, release command runs migrations) and `fly.plantuml.toml` (`diagrams-plantuml`: private, deployed with `--no-public-ips`; never give it a public service). `docker-entrypoint.sh` skips the bundled PlantUML when `START_PLANTUML=false`. Runbook: `docs/deploy.md`; first deploy is `scripts/deploy-wizard.sh` (human-driven; never run it from an agent). Fly's daily backups are the only copy of the data.

@@ -7,6 +7,6 @@ The repo is a pnpm monorepo.
 - `packages/shared`: Zod schemas and API types shared by the API, the web app and MCP.
 - `packages/mcp`: MCP tools over the REST API, mounted by the API at `/mcp`.
 
-Also: `docs/` (these pages), `Dockerfile` and `docker-compose*.yml` (the local image and dev services), `.github/workflows/` (CI).
+Also: `docs/` (these pages), `Dockerfile` and `docker-compose*.yml` (the one image for local and hosted, and the dev services), `fly.toml` and `fly.plantuml.toml` (Fly), `scripts/deploy-wizard.sh`, `.github/workflows/` (CI).
 
-Project type: `monorepo` (with the `mcp` module), not deployed by the template (`hosting: none`).
+Project type: `monorepo` (with the `mcp` module), hosted on Fly ([Deploy](deploy.md)).
