@@ -23,7 +23,13 @@ describe("withWeb", () => {
   it("serves index.html at the root", async () => {
     const res = await app.request("/");
     expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
     expect(await res.text()).toBe("<html>app</html>");
+  });
+
+  it("serves a client route as html and a missing asset as 404", async () => {
+    expect((await app.request("/settings")).headers.get("content-type")).toContain("text/html");
+    expect((await app.request("/assets/missing.js")).status).toBe(404);
   });
 
   it("serves assets with their content type", async () => {
