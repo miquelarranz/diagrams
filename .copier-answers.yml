@@ -1,0 +1,8 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 72c6262
+_src_path: gh:miquelarranz/project-template
+description: 'Diagram builder: React web app, Hono API and PlantUML rendering'
+hosting: none
+mcp: true
+name: diagrams
+type: monorepo

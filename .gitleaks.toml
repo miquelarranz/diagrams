@@ -1,7 +1,14 @@
-# Repo-specific gitleaks config. Extends the default gitleaks rules (age private keys,
-# cloud keys, generic tokens).
+# Repo-specific gitleaks config. Extends the default rules (age private keys,
+# cloud keys, generic tokens) and adds the Netlify token format.
 title = "diagrams gitleaks config"
 
 [extend]
 useDefault = true
 
+
+
+[[rules]]
+id = "netlify-access-token"
+description = "Netlify personal access token"
+regex = '''\bnfp_[A-Za-z0-9]{36,}\b'''
+keywords = ["nfp_"]
