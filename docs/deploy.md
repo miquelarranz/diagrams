@@ -8,7 +8,7 @@ Hosted on Fly.io at `https://diagrams.miquelarranz.com`, region `ams`. The local
 | PlantUML server | `diagrams-plantuml` | `fly.plantuml.toml` | **no**: private network only |
 | Postgres | database and role on the existing Managed Postgres cluster | | no |
 
-The API reaches PlantUML at `http://diagrams-plantuml.internal:8080` (`PLANTUML_URL` in `fly.toml`).
+The API reaches PlantUML at `http://diagrams-plantuml.internal:8080` (`PLANTUML_URL` in `fly.toml`). `fly.plantuml.toml` has no health check: Fly's HTTP check could not reach the server (connection refused) and failed the deploy, so the API's `/health` and its use of PlantUML cover it.
 
 ## First deploy
 
