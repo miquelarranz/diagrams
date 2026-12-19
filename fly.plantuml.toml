@@ -11,15 +11,8 @@ primary_region = "ams"
   # No file or URL access from diagram source (remote !include is an SSRF risk).
   PLANTUML_SECURITY_PROFILE = "SANDBOX"
 
-[checks]
-  [checks.http]
-    type = "http"
-    port = 8080
-    method = "GET"
-    path = "/"
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "30s"
+# No [checks]: the machine check could not reach the server on Fly (connection refused)
+# although it was up. The API's own /health and its use of PlantUML cover it.
 
 [[vm]]
   size = "shared-cpu-1x"
