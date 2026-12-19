@@ -1,8 +1,17 @@
 # Local development
 
-Needs Node 26 (`.nvmrc`).
+Needs Node 26 (`.nvmrc`), pnpm 9 and Docker (Postgres and PlantUML run through docker compose).
 
-`pnpm install`, copy `.env.example` to `.env`, then `pnpm dev` (Postgres and PlantUML through docker compose, the API, the web app and MCP). See the [README](../README.md) for the Docker run.
+```sh
+nvm use
+cp .env.example .env
+pnpm install
+pnpm dev   # Postgres :5432, PlantUML :8080, API :3000, web :5173
+```
+
+The API answers `GET /health`; the web app proxies `/api/*` to it. Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+
+See the [README](../README.md) for the Docker run.
 
 Run the checks before every push: lint, typecheck, test and build. Biome (`biome.json`) is the only linter and formatter.
 
