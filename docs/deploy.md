@@ -5,7 +5,7 @@ Diagrams is not deployed by the template: there is no deploy job, no `fly.toml` 
 
 ## How it is run
 
-The supported way to run it is the local Docker image (README, Quick start): `docker build -t diagrams-local .` then `docker run` with a data folder, published on `127.0.0.1` only. A hosted run needs Postgres, PlantUML and the variables in `.env.example`.
+The supported way to run it is the local Docker image ([Local mode](local-mode.md)): `docker build -t diagrams-local .` then `docker run` with a data folder, published on `127.0.0.1` only. A hosted run needs Postgres, PlantUML and the variables in `.env.example`.
 
 ## Setup
 
