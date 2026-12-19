@@ -5,6 +5,7 @@ import { fetchIsLocal, fetchMe, logout } from "./api";
 import { DiagramEditor } from "./diagram-editor";
 import { InvitePage } from "./invite-page";
 import { InvitesPanel } from "./invites-panel";
+import { LandingPage } from "./landing-page";
 import { LibraryTree } from "./library-tree";
 import { useLiveEvents } from "./live";
 import { LoginPage } from "./login-page";
@@ -31,6 +32,7 @@ export function App() {
 function SignedInApp() {
   const [session, setSession] = useState<Session>({ status: "loading" });
   const [local, setLocal] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const [page, setPage] = useState<"home" | "settings">("home");
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -56,6 +58,9 @@ function SignedInApp() {
         onSignedIn={(username) => setSession({ status: "in", username, role: "member" })}
       />
     );
+  }
+  if (session.status === "out" && !showLogin && window.location.pathname === "/") {
+    return <LandingPage onSignIn={() => setShowLogin(true)} />;
   }
   if (session.status === "out") {
     return (

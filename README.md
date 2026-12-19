@@ -52,6 +52,8 @@ The hosted install (Postgres, `AUTH_MODE=required`) has what the local one does 
 | Share links | no | yes, read-only public links |
 | MCP auth | none | personal access tokens, claude.ai OAuth connector |
 
+Hosted installs show a landing page to logged-out visitors at `/` (screenshots in `apps/web/public/landing`, demo data only). "Request access" is a `mailto:` link (address set in `apps/web/src/landing-page.tsx`). Local mode skips the page.
+
 ### Local development
 
 Needs Node 26 (`.nvmrc`), pnpm 9 and Docker (Postgres and PlantUML run through docker compose).

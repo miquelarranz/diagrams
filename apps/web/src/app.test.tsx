@@ -9,6 +9,20 @@ const json = (status: number, body: unknown) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe("App", () => {
+  it("shows the landing page to a logged-out visitor", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => json(401, { error: "unauthorized", message: "sign in required" })),
+    );
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Diagrams" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Request access" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^mailto:/),
+    );
+    expect(screen.getAllByRole("img").length).toBeGreaterThanOrEqual(3);
+  });
+
   it("shows the login page without a session and signs in", async () => {
     const fetchMock = vi.fn((url: string) =>
       url.endsWith("/auth/me")
@@ -19,6 +33,7 @@ describe("App", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
     await userEvent.type(await screen.findByLabelText("Username"), "ada");
     await userEvent.type(screen.getByLabelText("Password"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -35,6 +50,7 @@ describe("App", () => {
       ),
     );
     render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
     await userEvent.type(await screen.findByLabelText("Username"), "ada");
     await userEvent.type(screen.getByLabelText("Password"), "bad");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
