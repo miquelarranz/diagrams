@@ -1,8 +1,12 @@
 # Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
-_commit: 72c6262
+_commit: baab738
 _src_path: gh:miquelarranz/project-template
+adr_start: 1
 description: 'Diagram builder: React web app, Hono API and PlantUML rendering'
+example_app: false
 hosting: none
-mcp: true
 name: diagrams
+postgres_version: '16'
+tailwind: true
+template_adrs: true
 type: monorepo

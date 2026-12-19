@@ -6,7 +6,7 @@ Project type: `monorepo` (with the `mcp` module), not deployed by the template (
 
 ## Quick start
 
-Needs Docker. To run it from source instead, see [Local development](#local-development) (Node 26, `.nvmrc`).
+Needs Docker. To run it from source instead, see [Local development](#local-development).
 
 One image holds the web app, the API in local mode and a PlantUML renderer. No database, no account, no login: your diagrams are plain `.puml` files in a folder you choose.
 
@@ -52,20 +52,22 @@ The hosted install (Postgres, `AUTH_MODE=required`) has what the local one does 
 | Share links | no | yes, read-only public links |
 | MCP auth | none | personal access tokens, claude.ai OAuth connector |
 
-## Local development
+### Local development
+
+Needs Node 26 (`.nvmrc`), pnpm 9 and Docker (Postgres and PlantUML run through docker compose).
 
 ```sh
+nvm use
 cp .env.example .env
 pnpm install
 pnpm dev   # Postgres :5432, PlantUML :8080, API :3000, web :5173
 ```
 
-The API answers `GET /health`; the web app proxies `/api/*` to it.
+The API answers `GET /health`; the web app proxies `/api/*` to it. Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 
 ## Sign-in
 
 Users are created by a command, there is no signup: `pnpm --filter @diagrams/api db:migrate`, then `pnpm --filter @diagrams/api create-user <username>`. Set `SESSION_SECRET` in `.env`. For a local run without sign-in set `AUTH_MODE=none` (the API then only binds to localhost). The owner invites others from the app ("Create invite link"): links are single-use and expire after `INVITE_TTL_DAYS` (default 7); invited people get the `member` role and see only their own data. For a local run with no database at all, set `STORAGE=filesystem`, `DATA_DIR=/path/to/folder` and `AUTH_MODE=none`: folders and `.puml` files in that folder are your library, themes live in `DATA_DIR/.diagrams/themes/`, and history is yours to keep in git (the app also keeps the last revisions under `.diagrams/`). Share links are not available in this mode. Failed logins are limited to 5 per source per 15 minutes; behind a proxy it must set `x-real-ip`.
-
 
 ## Folders and diagrams API
 
@@ -117,6 +119,7 @@ Read-only links to one diagram, openable without signing in. The token is 256 ra
 | `GET /public/shares/:token/image` | Open. The current render as an SVG with `Content-Security-Policy: sandbox` and `no-store`; the source is never returned |
 
 Unknown, revoked or malformed tokens and deleted diagrams all give 404. The web page `/s/:token` shows the image through `<img>` (never inline SVG). `ShareDialog` (`apps/web/src/share-dialog.tsx`) creates, copies and revokes links; it takes a `diagramId`, so the app shell must mount it.
+
 ## MCP server
 
 Claude can list, read, create, update and move diagrams over MCP (streamable HTTP) at `BASE_URL/mcp` (`BASE_URL` defaults to `http://HOST:PORT`; set it behind a proxy or domain). Tools: `list_diagrams`, `get_diagram`, `create_diagram` (optional `format`, `plantuml` by default), `update_diagram` (needs `expectedVersion`; a stale one is a tool error), `move_diagram`, `list_themes`. Source is checked by rendering it (see Rendering) and invalid source comes back as a tool error with the message.
