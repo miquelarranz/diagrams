@@ -1,5 +1,5 @@
-# Local single-user image: the web app, the API in local mode (a folder, no database, no login)
-# and a bundled PlantUML renderer. See README "Run it locally with Docker".
+# One image for both modes. Defaults are local mode (a folder, no database, no login, bundled
+# PlantUML); fly.toml overrides them for the hosted deploy. See docs/local-mode.md and docs/deploy.md.
 FROM node:26-bookworm-slim AS build
 RUN npm install -g pnpm@9.15.9
 WORKDIR /app
@@ -16,7 +16,8 @@ RUN apt-get update \
 RUN npm install -g pnpm@9.15.9
 WORKDIR /app
 COPY --from=build /app /app
-RUN pnpm install --frozen-lockfile --prod --filter @diagrams/api... \
+# Dev dependencies stay: the API runs TypeScript with tsx and the release command runs drizzle-kit.
+RUN pnpm install --frozen-lockfile --filter @diagrams/api... \
   && mkdir /data && chown node:node /data
 USER node
 ENV STORAGE=filesystem \
