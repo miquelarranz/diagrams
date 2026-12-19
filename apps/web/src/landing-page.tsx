@@ -1,4 +1,4 @@
-const ACCESS_EMAIL = import.meta.env.VITE_REQUEST_ACCESS_EMAIL ?? "hello@example.com";
+const ACCESS_EMAIL = "hello@miquelarranz.com";
 
 export const REQUEST_ACCESS_HREF = `mailto:${ACCESS_EMAIL}?subject=${encodeURIComponent("Request access to Diagrams")}`;
 

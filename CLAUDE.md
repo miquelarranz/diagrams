@@ -110,4 +110,4 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - Import reads the format from the extension, ignores unknown ones, skips a diagram whose folder and title already exist (so a second import adds nothing), and refuses the whole zip for traversal names (422) or over `MAX_ZIP_BYTES`, `MAX_UNPACKED_BYTES`, `MAX_ENTRIES` or `MAX_SOURCE_LENGTH` per file (413). Limits are checked on the zip directory before inflating. Per-user caps (`LimitError`) still apply: 422 `limit_exceeded`, with what was created before it kept. Bearer tokens are not allowed on these routes (not in `MCP_ROUTES`).
 - UI: `transfer-buttons.tsx` in the header.
 
-- `landing-page.tsx` is the public page at `/` for a logged-out visitor (Sign in shows the login; Request access is a mailto from `VITE_REQUEST_ACCESS_EMAIL`). Images are demo-only SVGs in `public/landing`.
+- `landing-page.tsx` is the public page at `/` for a logged-out visitor (Sign in shows the login; Request access is a mailto to the address set in that file). Images are demo-only SVGs in `public/landing`.
