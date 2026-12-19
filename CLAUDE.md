@@ -19,7 +19,7 @@ pnpm build        # build every workspace
 pnpm dev          # Postgres + PlantUML (docker compose), then the API and the web app
 ```
 
-Needs Node 22 (`.nvmrc`), pnpm 9 and Docker. Copy `.env.example` to `.env` first. Run one workspace: `pnpm --filter @diagrams/api test`.
+Needs Node 26 (`.nvmrc`), pnpm 9 and Docker. Copy `.env.example` to `.env` first. Run one workspace: `pnpm --filter @diagrams/api test`.
 
 ## Layering (apps/api)
 

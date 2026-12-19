@@ -1,8 +1,12 @@
 # Diagrams
 
-Diagram builder. See `CLAUDE.md` for conventions. Licence: MIT (`LICENSE`).
+Diagram builder: React web app, Hono API and PlantUML rendering. See `CLAUDE.md` for conventions. Licence: MIT (`LICENSE`).
 
-## Run it locally with Docker
+Project type: `monorepo` (with the `mcp` module), not deployed by the template (`hosting: none`).
+
+## Quick start
+
+Needs Docker. To run it from source instead, see [Local development](#local-development) (Node 26, `.nvmrc`).
 
 One image holds the web app, the API in local mode and a PlantUML renderer. No database, no account, no login: your diagrams are plain `.puml` files in a folder you choose.
 
@@ -123,3 +127,11 @@ Two ways to connect:
 - **claude.ai connector:** add `BASE_URL/mcp` as a custom connector. It registers itself (OAuth 2.1, PKCE), then `/authorize` shows the password login and a consent page. Connectors are listed and disconnected in Settings.
 
 A token (personal or OAuth) can call only the routes the tools use and is refused (403) on anything else, including token management. The reverse proxy must send `/mcp`, `/authorize`, `/token`, `/register` and `/.well-known/*` to the API as well as `/api/*`.
+
+## Documentation
+
+See the [docs index](docs/README.md): architecture, local development, deploy and decisions.
+
+## Template
+
+Generated and kept up to date with [project-template](https://github.com/miquelarranz/project-template). Update tooling files with `copier update`; `README.md`, `CLAUDE.md` and `docs/` are yours and never overwritten.
