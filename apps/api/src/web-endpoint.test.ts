@@ -25,6 +25,7 @@ describe("withWeb", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
     expect(await res.text()).toBe("<html>app</html>");
+    expect(res.headers.get("content-type")).toContain("text/html");
   });
 
   it("serves a client route as html and a missing asset as 404", async () => {
