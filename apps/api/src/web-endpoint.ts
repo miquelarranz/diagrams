@@ -66,9 +66,10 @@ export function withWeb(api: InnerApp, dir: string): Hono {
     if (API_SEGMENTS.has(first) || (c.req.method !== "GET" && c.req.method !== "HEAD")) {
       return api.fetch(c.req.raw);
     }
-    const file = await readInside(root, url.pathname === "/" ? "/index.html" : url.pathname);
+    const filePath = url.pathname === "/" ? "/index.html" : url.pathname;
+    const file = await readInside(root, filePath);
     if (file) {
-      const type = TYPES[extname(url.pathname)] ?? "application/octet-stream";
+      const type = TYPES[extname(filePath)] ?? "application/octet-stream";
       return c.body(new Uint8Array(file), 200, { "content-type": type });
     }
     // A missing asset is a 404; a path without an extension is a client route.

@@ -24,6 +24,7 @@ describe("withWeb", () => {
     const res = await app.request("/");
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("<html>app</html>");
+    expect(res.headers.get("content-type")).toContain("text/html");
   });
 
   it("serves assets with their content type", async () => {
