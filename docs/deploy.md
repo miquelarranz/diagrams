@@ -21,7 +21,7 @@ Run `scripts/deploy-wizard.sh`: it walks through every step below, asks before e
 5. `fly deploy`. The release command (`drizzle-kit migrate`) runs in a temporary Machine first; the new Machine must then pass `GET /health`.
 6. Domain: `fly certs add diagrams.miquelarranz.com -a diagrams-api`, add the DNS records it prints (only those), then `fly certs check` until issued. Check `https://diagrams.miquelarranz.com/health` and that `http://` redirects.
 7. Create the owner: `fly ssh console -a diagrams-api -C "sh -c 'cd /app/apps/api && node_modules/.bin/tsx src/create-user.ts <username>'"` (password from `CREATE_USER_PASSWORD` or prompt). There is no public signup.
-8. CI: `fly tokens create deploy -a diagrams-api`, saved as the GitHub secret `FLY_API_TOKEN`.
+8. CI: `fly tokens create deploy -a diagrams-api`, saved as the GitHub secret `FLY_API_TOKEN`. Every merge to `main` then deploys both apps (PlantUML, then the API) from the `deploy` job in `ci.yml`. An app-scoped token cannot deploy `diagrams-plantuml`: if that step is refused, use an org token (`fly tokens create org`).
 
 ## Backups
 

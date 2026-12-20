@@ -33,3 +33,21 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  deploy:
+    # Only after every check passed, and only for a merge to main.
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      # PlantUML first: the API reaches it over Fly's private network. It has no public IP.
+      - run: flyctl deploy --config fly.plantuml.toml --no-public-ips --remote-only
+      # The release command in fly.toml runs the migrations; a failure aborts the deploy.
+      - run: flyctl deploy --remote-only
