@@ -1,6 +1,6 @@
 import type { StarterTemplate } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Route, Switch, useLocation, useRoute } from "wouter";
 import { AccountMenu } from "./account-menu";
 import { createDiagram, fetchIsLocal, fetchMe, logout } from "./api";
@@ -16,7 +16,9 @@ import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
 import { useTheme } from "./theme";
-import { ToastHost } from "./ui";
+import { NewThemePage, ThemePage } from "./theme-page";
+import { ConfirmDialog, ToastHost } from "./ui";
+import { UnsavedContext } from "./unsaved";
 
 type Session = { status: "loading" } | { status: "out" } | { status: "in"; username: string };
 
@@ -90,9 +92,24 @@ function Shell({
   const { dark, toggle } = useTheme();
   const qc = useQueryClient();
   useLiveEvents(qc);
-  const [, navigate] = useLocation();
+  const [location, rawNavigate] = useLocation();
   const [, params] = useRoute("/d/:id");
   const selectedId = params?.id ?? null;
+  // Pages with unsaved edits report through UnsavedContext; leaving them asks first.
+  const dirty = useRef(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const setDirty = useCallback((d: boolean) => {
+    dirty.current = d;
+  }, []);
+  const here = useRef(location);
+  here.current = location;
+  const navigate = useCallback(
+    (path: string) => {
+      if (dirty.current && path !== here.current) setPending(path);
+      else rawNavigate(path);
+    },
+    [rawNavigate],
+  );
   const setSelectedId = (id: string | null) => navigate(id ? `/d/${encodeURIComponent(id)}` : "/");
   const [searchOpen, setSearchOpen] = useState(false);
   const [creating, setCreating] = useState<Creating | null>(null);
@@ -127,6 +144,18 @@ function Shell({
   }, []);
   return (
     <div className="flex h-screen bg-canvas">
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(o) => !o && setPending(null)}
+        title="Discard unsaved changes?"
+        description="You have edits that are not saved. Leaving this page will lose them."
+        confirmLabel="Discard changes"
+        onConfirm={() => {
+          dirty.current = false;
+          if (pending) rawNavigate(pending);
+          setPending(null);
+        }}
+      />
       <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} onSelect={setSelectedId} />
       <nav
         aria-label="Library"
@@ -169,19 +198,25 @@ function Shell({
           />
         </header>
         <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6">
-          <Switch>
-            <Route path="/d/:id">
-              {(p) => (
-                <EditorShellContext.Provider value={editorShell}>
-                  <DiagramEditor key={p.id} id={p.id} fallback={emptyState} />
-                </EditorShellContext.Provider>
-              )}
-            </Route>
-            <Route path="/templates">
-              <TemplatesSection />
-            </Route>
-            <Route>{emptyState}</Route>
-          </Switch>
+          <UnsavedContext.Provider value={setDirty}>
+            <Switch>
+              <Route path="/themes/new">
+                <NewThemePage />
+              </Route>
+              <Route path="/themes/:id">{(p) => <ThemePage id={decodeURIComponent(p.id)} />}</Route>
+              <Route path="/d/:id">
+                {(p) => (
+                  <EditorShellContext.Provider value={editorShell}>
+                    <DiagramEditor key={p.id} id={p.id} fallback={emptyState} />
+                  </EditorShellContext.Provider>
+                )}
+              </Route>
+              <Route path="/templates">
+                <TemplatesSection />
+              </Route>
+              <Route>{emptyState}</Route>
+            </Switch>
+          </UnsavedContext.Provider>
         </main>
       </div>
     </div>
