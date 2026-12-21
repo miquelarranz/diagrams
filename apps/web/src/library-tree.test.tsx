@@ -45,6 +45,7 @@ function mockApi(
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
   document.documentElement.classList.remove("dark");
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -79,20 +80,6 @@ describe("library tree", () => {
     expect(await screen.findByText(/create your first diagram/i)).toBeInTheDocument();
   });
 
-  it("creates a folder", async () => {
-    const calls = mockApi();
-    render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "New folder in the library" }));
-    await userEvent.type(screen.getByLabelText("New folder name"), "Docs{Enter}");
-    await waitFor(() =>
-      expect(calls).toContainEqual({
-        method: "POST",
-        url: "/api/folders",
-        body: { name: "Docs", parentId: null },
-      }),
-    );
-  });
-
   it("creates a diagram inside a folder", async () => {
     const calls = mockApi({ folders: [folder] });
     render(<App />);
@@ -107,21 +94,44 @@ describe("library tree", () => {
     );
   });
 
-  it("creates a diagram from a starter template with its house-style source", async () => {
+  it("shows the + and menu actions for a folder, reachable by keyboard", async () => {
+    mockApi({ folders: [folder] });
+    render(<App />);
+    const plus = await screen.findByRole("button", { name: "New diagram in Work" });
+    plus.focus();
+    expect(plus).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Actions for Work" })).toBeInTheDocument();
+    expect(screen.queryByText("Library")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /New folder in the library/ })).toBeNull();
+  });
+
+  it("opens the diagram it creates in a folder", async () => {
+    mockApi({
+      folders: [folder],
+      extra: (m, u) =>
+        m === "POST" && u === "/api/diagrams" ? json(201, { ...diagram, id: D1 }) : undefined,
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "New diagram in Work" }));
+    await userEvent.type(screen.getByLabelText("New diagram name"), "Seq{Enter}");
+    await waitFor(() => expect(window.location.pathname).toBe(`/d/${D1}`));
+  });
+
+  it("shows the number of direct children on a collapsed folder", async () => {
+    mockApi({ folders: [folder], diagrams: [{ ...diagram, folderId: F1 }] });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Collapse Work" }));
+    expect(screen.getByTitle("1 items")).toHaveTextContent("1");
+  });
+
+  it("cancels a rename with Escape", async () => {
     const calls = mockApi({ folders: [folder] });
     render(<App />);
-    await userEvent.selectOptions(
-      await screen.findByLabelText("New diagram from template in Work"),
-      "sequence",
-    );
-    await userEvent.type(screen.getByLabelText("New diagram name"), "Calls{Enter}");
-    await waitFor(() => {
-      const post = calls.find((c) => c.method === "POST" && c.url === "/api/diagrams");
-      expect(post?.body).toMatchObject({ title: "Calls", folderId: F1 });
-      expect(((post?.body ?? {}) as { source: string }).source).toContain(
-        "skinparam sequenceMessageAlign center",
-      );
-    });
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Work" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    await userEvent.type(screen.getByLabelText("Rename Work"), "2{Escape}");
+    expect(screen.queryByLabelText("Rename Work")).toBeNull();
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
   it("renames a diagram through a versioned save", async () => {
@@ -133,7 +143,8 @@ describe("library tree", () => {
           : undefined,
     });
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Rename Login flow" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Login flow" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     const input = screen.getByLabelText("Rename Login flow");
     await userEvent.clear(input);
     await userEvent.type(input, "Sign in{Enter}");
@@ -186,17 +197,19 @@ describe("library tree", () => {
     );
   });
 
-  it("deletes a diagram after confirmation, and not when declined", async () => {
+  it("deletes a diagram only after the dialog is confirmed", async () => {
     const calls = mockApi({ diagrams: [diagram] });
-    const confirm = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
     render(<App />);
-    const del = await screen.findByRole("button", { name: "Delete Login flow" });
-    await userEvent.click(del);
+    const open = async () => {
+      await userEvent.click(await screen.findByRole("button", { name: "Actions for Login flow" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    };
+    await open();
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/Login flow/);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    await userEvent.click(del);
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() =>
       expect(calls).toContainEqual({
         method: "DELETE",
@@ -204,20 +217,28 @@ describe("library tree", () => {
         body: undefined,
       }),
     );
-    confirm.mockRestore();
   });
 
-  it("asks before deleting a non-empty folder, then confirms with the API", async () => {
+  it("names a non-empty folder in the dialog and deletes only after confirming", async () => {
     const calls = mockApi({
       folders: [folder],
+      diagrams: [{ ...diagram, folderId: F1 }],
       extra: (m, u) =>
         m === "DELETE" && u === `/api/folders/${F1}`
           ? json(409, { error: "folder_not_empty", message: "folder is not empty" })
           : undefined,
     });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Delete Work" }));
+    const open = async () => {
+      await userEvent.click(await screen.findByRole("button", { name: "Actions for Work" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    };
+    await open();
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent('"Work"');
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() =>
       expect(calls).toContainEqual({
         method: "DELETE",
@@ -225,6 +246,22 @@ describe("library tree", () => {
         body: undefined,
       }),
     );
+  });
+
+  it("asks again when an empty-looking folder turns out to be non-empty", async () => {
+    const calls = mockApi({
+      folders: [folder],
+      extra: (m, u) =>
+        m === "DELETE" && u === `/api/folders/${F1}`
+          ? json(409, { error: "folder_not_empty", message: "folder is not empty" })
+          : undefined,
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Work" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/is not empty/);
+    expect(calls.some((c) => c.url.includes("confirm=true"))).toBe(false);
   });
 
   it("shows the API error when an action fails", async () => {
@@ -238,7 +275,8 @@ describe("library tree", () => {
             : undefined,
     });
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Rename Work" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Work" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     await userEvent.type(screen.getByLabelText("Rename Work"), "2{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("not found");
   });

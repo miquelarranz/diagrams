@@ -1,16 +1,23 @@
-import { type DiagramSummary, type Folder, STARTER_TEMPLATES } from "@diagrams/shared";
+import type { DiagramSummary, Folder } from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useRef, useState } from "react";
+import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import * as api from "./api";
 import { buildTree, isInside, type TreeNode } from "./tree";
+import { ConfirmDialog, Icon, IconButton, Menu, MenuItem } from "./ui";
 
 type Item = { kind: "folder" | "diagram"; id: string };
-type Editing =
-  | { kind: "folder" | "diagram"; id: string }
-  | { kind: "new"; of: Item["kind"]; parentId: string | null; templateId?: string };
+type Editing = { kind: "folder" | "diagram"; id: string } | { kind: "new"; parentId: string };
+type Confirming = { item: Item; label: string; notEmpty: boolean };
 
-const btn =
-  "rounded px-1.5 text-muted hover:text-accent-fg focus-visible:outline-2 focus-visible:outline-accent-fg";
+const INDENT = 22;
+/** Left padding of a row at `depth`; the guide of level n sits under the chevron of level n. */
+const padFor = (depth: number) => depth * INDENT + 8;
+
+const rowClass =
+  "group relative flex h-8 items-center gap-1 rounded-row pr-1.5 text-[13.5px] text-ink hover:bg-hover";
+// Actions appear on hover, and stay reachable for keyboard users (focus) and while a menu is open.
+const actionClass =
+  "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100";
 
 export function LibraryTree({
   selectedId,
@@ -24,8 +31,11 @@ export function LibraryTree({
   const diagrams = useQuery({ queryKey: ["diagrams"], queryFn: api.listDiagrams });
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | "root" | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const dragged = useRef<Item | null>(null);
 
   const refresh = () =>
@@ -68,6 +78,7 @@ export function LibraryTree({
   }
 
   const tree = buildTree(folders.data, diagrams.data);
+  const folderName = (id: string) => folders.data.find((f) => f.id === id)?.name ?? "folder";
 
   function submitEdit(e: FormEvent<HTMLFormElement>, current: Editing) {
     e.preventDefault();
@@ -76,9 +87,7 @@ export function LibraryTree({
     if (!name) return;
     if (current.kind === "new") {
       run(async () => {
-        if (current.of === "folder") return api.createFolder(name, current.parentId);
-        const template = STARTER_TEMPLATES.find((t) => t.id === current.templateId);
-        const d = await api.createDiagram(name, current.parentId, template?.source);
+        const d = await api.createDiagram(name, current.parentId);
         onSelect(d.id);
       });
     } else if (current.kind === "folder") {
@@ -88,9 +97,8 @@ export function LibraryTree({
     }
   }
 
-  function remove(item: Item, label: string) {
+  function performDelete({ item, label, notEmpty }: Confirming) {
     if (item.kind === "diagram") {
-      if (!window.confirm(`Delete diagram "${label}"?`)) return;
       run(async () => {
         await api.deleteDiagram(item.id);
         if (selectedId === item.id) onSelect(null);
@@ -98,14 +106,17 @@ export function LibraryTree({
       return;
     }
     run(async () => {
+      if (notEmpty) {
+        await api.deleteFolder(item.id, true);
+        onSelect(null);
+        return;
+      }
       try {
         await api.deleteFolder(item.id, false);
       } catch (e) {
         if (!(e instanceof api.ApiError && e.code === "folder_not_empty")) throw e;
-        if (!window.confirm(`Folder "${label}" is not empty. Delete it and everything in it?`))
-          return;
-        await api.deleteFolder(item.id, true);
-        onSelect(null);
+        // Someone added something since the tree was drawn: ask again before deleting it all.
+        setConfirming({ item, label, notEmpty: true });
       }
     });
   }
@@ -113,7 +124,7 @@ export function LibraryTree({
   function drop(target: string | null) {
     const item = dragged.current;
     dragged.current = null;
-    setDropTarget(null);
+    endDrag();
     if (!item) return;
     if (item.kind === "folder") {
       if (item.id === target || isInside(folders.data as Folder[], target, item.id)) {
@@ -126,111 +137,112 @@ export function LibraryTree({
     }
   }
 
+  function endDrag() {
+    setDropTarget(null);
+    setDragging(false);
+    setPointer(null);
+  }
+
+  const startDrag = (item: Item) => (e: DragEvent) => {
+    e.stopPropagation();
+    dragged.current = item;
+    setDragging(true);
+    // The browser's drag image is a floating copy of the row.
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  };
+
+  const over = (e: DragEvent, target: string | "root") => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDropTarget(target);
+    setPointer({ x: e.clientX, y: e.clientY });
+  };
+
   const editForm = (current: Editing, initial: string, label: string) => (
-    <form onSubmit={(e) => submitEdit(e, current)} className="flex-1">
+    <form onSubmit={(e) => submitEdit(e, current)} className="min-w-0 flex-1">
       <input
         name="name"
         aria-label={label}
         defaultValue={initial}
         // biome-ignore lint/a11y/noAutofocus: the field appears on an explicit user action
         autoFocus
+        onFocus={(e) => e.currentTarget.select()}
         onBlur={() => setEditing(null)}
         onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
-        className="w-full rounded border border-line bg-canvas px-1 text-sm"
+        className="h-6 w-full rounded-row border border-accent-fg bg-card px-1.5 text-[13.5px] text-ink outline-none"
       />
     </form>
   );
 
-  const addButtons = (parentId: string | null, where: string) => (
-    <>
-      <button
-        type="button"
-        className={btn}
-        aria-label={`New diagram in ${where}`}
-        onClick={() => setEditing({ kind: "new", of: "diagram", parentId })}
+  const rowMenu = (label: string, item: Item, name: string) => (
+    <Menu
+      // Rename moves focus into the inline field; do not hand it back to the trigger.
+      onCloseAutoFocus={(e) => editing && e.preventDefault()}
+      trigger={
+        <IconButton label={label} className={`size-6 ${actionClass}`}>
+          <Icon name="dots" />
+        </IconButton>
+      }
+    >
+      <MenuItem onSelect={() => setEditing({ kind: item.kind, id: item.id })}>Rename</MenuItem>
+      <MenuItem
+        danger
+        onSelect={() => {
+          const children = item.kind === "folder" ? childCount(tree, item.id) : 0;
+          setConfirming({ item, label: name, notEmpty: children > 0 });
+        }}
       >
-        +d
-      </button>
-      <button
-        type="button"
-        className={btn}
-        aria-label={`New folder in ${where}`}
-        onClick={() => setEditing({ kind: "new", of: "folder", parentId })}
-      >
-        +f
-      </button>
-      <select
-        className={`${btn} w-6 bg-transparent`}
-        aria-label={`New diagram from template in ${where}`}
-        value=""
-        onChange={(e) =>
-          e.target.value &&
-          setEditing({ kind: "new", of: "diagram", parentId, templateId: e.target.value })
-        }
-      >
-        <option value="">+t</option>
-        {STARTER_TEMPLATES.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
-          </option>
-        ))}
-      </select>
-    </>
+        Delete
+      </MenuItem>
+    </Menu>
   );
 
-  const newRow = (parentId: string | null, depth: number) => {
+  const newRow = (parentId: string, depth: number) => {
     if (editing?.kind !== "new" || editing.parentId !== parentId) return null;
     return (
-      <li className="flex py-0.5" style={{ paddingLeft: depth * 16 + 8 }}>
-        {editForm(editing, "", editing.of === "folder" ? "New folder name" : "New diagram name")}
+      <li className="flex h-8 items-center gap-1 pr-1.5" style={{ paddingLeft: padFor(depth) }}>
+        <span className="w-4" />
+        <Icon name="diagram" className="shrink-0 text-accent-fg" />
+        {editForm(editing, "", "New diagram name")}
       </li>
     );
   };
 
   const renderNode = (node: TreeNode, depth: number) => {
-    const pad = { paddingLeft: depth * 16 + 8 };
+    const pad = { paddingLeft: padFor(depth) };
     if (node.kind === "diagram") {
       const d: DiagramSummary = node.diagram;
       const item: Item = { kind: "diagram", id: d.id };
       const isEditing = editing?.kind === "diagram" && editing.id === d.id;
+      const selected = selectedId === d.id;
       return (
         <li
           key={d.id}
           draggable
-          onDragStart={() => {
-            dragged.current = item;
-          }}
-          className={`group flex items-center gap-1 py-0.5 pr-2 text-sm ${selectedId === d.id ? "bg-selected" : ""}`}
+          onDragStart={startDrag(item)}
+          onDragEnd={endDrag}
+          className={`${rowClass} ${selected ? "bg-selected font-medium" : ""}`}
           style={pad}
         >
+          {/* same column as a folder's chevron, so icons line up at every depth */}
+          <span className="w-4 shrink-0" />
           {isEditing ? (
-            editForm({ kind: "diagram", id: d.id }, d.title, `Rename ${d.title}`)
+            <>
+              <Icon name="diagram" className="shrink-0 text-accent-fg" />
+              {editForm({ kind: "diagram", id: d.id }, d.title, `Rename ${d.title}`)}
+            </>
           ) : (
             <>
               <button
                 type="button"
-                className="flex-1 truncate text-left"
-                aria-current={selectedId === d.id ? "true" : undefined}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-row text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-fg"
+                aria-current={selected ? "true" : undefined}
                 onClick={() => onSelect(d.id)}
               >
-                {d.title}
+                <Icon name="diagram" className="shrink-0 text-accent-fg" />
+                <span className="truncate">{d.title}</span>
               </button>
-              <button
-                type="button"
-                className={btn}
-                aria-label={`Rename ${d.title}`}
-                onClick={() => setEditing({ kind: "diagram", id: d.id })}
-              >
-                ✎
-              </button>
-              <button
-                type="button"
-                className={btn}
-                aria-label={`Delete ${d.title}`}
-                onClick={() => remove(item, d.title)}
-              >
-                ✕
-              </button>
+              {rowMenu(`Actions for ${d.title}`, item, d.title)}
             </>
           )}
         </li>
@@ -240,69 +252,88 @@ export function LibraryTree({
     const item: Item = { kind: "folder", id: f.id };
     const open = !collapsed.has(f.id);
     const isEditing = editing?.kind === "folder" && editing.id === f.id;
+    const toggle = () =>
+      setCollapsed((s) => {
+        const n = new Set(s);
+        if (!n.delete(f.id)) n.add(f.id);
+        return n;
+      });
     return (
       <li key={f.id}>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: drop target; every action also has a button */}
         <div
           draggable
-          onDragStart={() => {
-            dragged.current = item;
-          }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDropTarget(f.id);
-          }}
+          onDragStart={startDrag(item)}
+          onDragEnd={endDrag}
+          onDragOver={(e) => over(e, f.id)}
           onDrop={(e) => {
             e.preventDefault();
             e.stopPropagation();
             drop(f.id);
           }}
           data-testid={`folder-${f.name}`}
-          className={`flex items-center gap-1 py-0.5 pr-2 text-sm font-medium ${dropTarget === f.id ? "bg-line outline outline-accent-fg" : ""}`}
+          className={`${rowClass} font-medium ${dropTarget === f.id ? "bg-accent-soft ring-2 ring-accent-fg" : ""}`}
           style={pad}
         >
           <button
             type="button"
             aria-label={`${open ? "Collapse" : "Expand"} ${f.name}`}
             aria-expanded={open}
-            className={btn}
-            onClick={() =>
-              setCollapsed((s) => {
-                const n = new Set(s);
-                if (!n.delete(f.id)) n.add(f.id);
-                return n;
-              })
-            }
+            className="flex size-4 shrink-0 items-center justify-center rounded text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent-fg"
+            onClick={toggle}
           >
-            {open ? "▾" : "▸"}
+            <Icon name={open ? "chevd" : "chev"} size={14} />
           </button>
           {isEditing ? (
-            editForm({ kind: "folder", id: f.id }, f.name, `Rename ${f.name}`)
+            <>
+              <Icon name="folder" className="shrink-0 text-folder" />
+              {editForm({ kind: "folder", id: f.id }, f.name, `Rename ${f.name}`)}
+            </>
           ) : (
             <>
-              <span className="flex-1 truncate">{f.name}</span>
-              {addButtons(f.id, f.name)}
               <button
                 type="button"
-                className={btn}
-                aria-label={`Rename ${f.name}`}
-                onClick={() => setEditing({ kind: "folder", id: f.id })}
+                tabIndex={-1}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
+                onClick={toggle}
               >
-                ✎
+                <Icon name="folder" className="shrink-0 text-folder" />
+                <span className="truncate">{f.name}</span>
+                {!open && node.children.length > 0 && (
+                  <span
+                    className="ml-auto text-xs font-normal text-muted group-hover:hidden"
+                    title={`${node.children.length} items`}
+                  >
+                    {node.children.length}
+                  </span>
+                )}
               </button>
-              <button
-                type="button"
-                className={btn}
-                aria-label={`Delete ${f.name}`}
-                onClick={() => remove(item, f.name)}
+              <IconButton
+                label={`New diagram in ${f.name}`}
+                className={`size-6 ${actionClass}`}
+                onClick={() => {
+                  setCollapsed((s) => {
+                    const n = new Set(s);
+                    n.delete(f.id);
+                    return n;
+                  });
+                  setEditing({ kind: "new", parentId: f.id });
+                }}
               >
-                ✕
-              </button>
+                <Icon name="plus" />
+              </IconButton>
+              {rowMenu(`Actions for ${f.name}`, item, f.name)}
             </>
           )}
         </div>
         {open && (
-          <ul>
+          <ul className="relative">
+            {/* indent guide, under this folder's chevron */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 w-px bg-line"
+              style={{ left: depth * INDENT + 16 }}
+            />
             {newRow(f.id, depth + 1)}
             {node.children.map((c) => renderNode(c, depth + 1))}
           </ul>
@@ -311,12 +342,16 @@ export function LibraryTree({
     );
   };
 
+  const confirmingFolder = confirming?.item.kind === "folder";
+  const dropLabel =
+    dropTarget === "root"
+      ? "Move to the top level"
+      : dropTarget
+        ? `Move to ${folderName(dropTarget)}`
+        : null;
+
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-line px-2 py-1.5 text-sm">
-        <span className="text-base">Library</span>
-        <span>{addButtons(null, "the library")}</span>
-      </div>
       {problem && (
         <p role="alert" className="px-3 py-1 text-sm text-danger">
           {problem}
@@ -324,26 +359,67 @@ export function LibraryTree({
       )}
       <ul
         aria-label="Diagram tree"
-        className={`flex-1 overflow-auto py-1 ${dropTarget === "root" ? "outline outline-accent-fg" : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDropTarget("root");
-        }}
+        className={`flex-1 overflow-auto px-2 py-1 ${dropTarget === "root" ? "ring-2 ring-inset ring-accent-fg" : ""}`}
+        onDragOver={(e) => over(e, "root")}
         onDragLeave={() => setDropTarget(null)}
         onDrop={(e) => {
           e.preventDefault();
           drop(null);
         }}
       >
-        {newRow(null, 0)}
         {tree.map((n) => renderNode(n, 0))}
         {tree.length === 0 && editing === null && (
           <li className="px-3 py-4 text-sm text-muted">
-            Nothing here yet. Use “+d” above to create your first diagram, or “+f” to create a
-            folder. Drag items onto folders to organise them.
+            Nothing here yet. Use the New button to create your first diagram or folder.
+          </li>
+        )}
+        {dragging && (
+          <li
+            className={`mx-1 mt-2 rounded-row border border-dashed px-3 py-2 text-center text-xs ${dropTarget === "root" ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line text-muted"}`}
+          >
+            Drop here to move to the top level
           </li>
         )}
       </ul>
+      {dragging && dropLabel && pointer && (
+        <div
+          role="status"
+          className="pointer-events-none fixed z-50 rounded-row bg-card px-2 py-1 text-xs font-semibold text-accent-fg shadow-menu ring-1 ring-line"
+          style={{ left: pointer.x + 12, top: pointer.y + 16 }}
+        >
+          {dropLabel}
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(o) => !o && setConfirming(null)}
+        title={
+          !confirming
+            ? ""
+            : confirmingFolder
+              ? confirming.notEmpty
+                ? `Delete folder "${confirming.label}" and everything in it?`
+                : `Delete folder "${confirming.label}"?`
+              : `Delete diagram "${confirming.label}"?`
+        }
+        description={
+          confirming?.notEmpty
+            ? `Folder "${confirming.label}" is not empty. Its diagrams and subfolders will be deleted too.`
+            : "This cannot be undone."
+        }
+        confirmLabel="Delete"
+        onConfirm={() => confirming && performDelete(confirming)}
+      />
     </div>
   );
+}
+
+function childCount(tree: TreeNode[], id: string): number {
+  for (const n of tree) {
+    if (n.kind !== "folder") continue;
+    if (n.folder.id === id) return n.children.length;
+    const found = childCount(n.children, id);
+    if (found >= 0) return found;
+  }
+  return -1;
 }
