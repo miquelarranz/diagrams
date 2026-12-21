@@ -13,6 +13,7 @@ import { ApiError, getDiagram, listThemes, renderSvg, restoreRevision, saveDiagr
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { HistoryPanel } from "./history-panel";
 import { onLiveChange } from "./live";
+import { PreviewToolbar } from "./preview-toolbar";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
 import { Button, Card, Icon, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
@@ -145,6 +146,9 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [source, setSource] = useState("");
   const [status, setStatus] = useState<Status>("saved");
   const [preview, setPreview] = useState<string | null>(null);
+  /** The SVG behind `preview`; what the download buttons save. */
+  const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
+  const [fit, setFit] = useState(true);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [showShare, setShowShare] = useState(false);
@@ -172,11 +176,13 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     if (!text.trim()) {
       setRenderError(null);
       setPreview(null);
+      setPreviewBlob(null);
       return;
     }
     renderSvg(text, ctl.signal, { themeId: theme.current })
       .then((blob) => {
         setRenderError(null);
+        setPreviewBlob(blob);
         setPreview((old) => {
           if (old) URL.revokeObjectURL(old);
           return URL.createObjectURL(blob);
@@ -444,19 +450,37 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         <Card label="Source" className="min-w-0 flex-1">
           <SourceEditor value={source} onChange={onChange} />
         </Card>
-        <Card label="Preview" className="min-w-0 flex-[1.05]">
+        <Card
+          label="Preview"
+          className="min-w-0 flex-[1.05]"
+          actions={
+            <PreviewToolbar
+              title={diagram.title}
+              // After a render error the shown image is out of date: never offer it.
+              svg={renderError ? null : previewBlob}
+              fit={fit}
+              onFit={() => setFit((f) => !f)}
+            />
+          }
+        >
           <div className="flex h-full flex-col overflow-auto">
             {renderError && (
               <p role="alert" className="border-b border-line px-4 py-2 text-[13px] text-danger">
                 {renderError}
               </p>
             )}
-            <div className="flex flex-1 items-center justify-center p-4">
+            <div
+              className="flex flex-1 items-center justify-center p-4"
+              style={{
+                backgroundImage: "radial-gradient(var(--line) 1px, transparent 1px)",
+                backgroundSize: "18px 18px",
+              }}
+            >
               {preview ? (
                 <img
                   src={preview}
                   alt="Rendered diagram"
-                  className="max-w-full rounded-row bg-paper"
+                  className={`rounded-row bg-paper ${fit ? "max-w-full" : "max-w-none"}`}
                 />
               ) : (
                 !renderError && <p className="text-muted">Nothing to render yet.</p>
