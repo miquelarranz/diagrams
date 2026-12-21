@@ -61,7 +61,10 @@ function SignedInApp() {
           onSettings={() => navigate("/settings")}
           onSignOut={() => {
             client.clear();
-            return logout().then(() => setSession({ status: "out" }));
+            return logout().then(() => {
+              navigate("/");
+              setSession({ status: "out" });
+            });
           }}
         />
       </ToastHost>

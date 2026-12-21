@@ -125,6 +125,33 @@ describe("App", () => {
     expect(screen.queryByText("Export zip")).toBeNull();
   });
 
+  it("sign out from a diagram page returns to the landing page", async () => {
+    window.history.replaceState(null, "", "/d/abc");
+    let out = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.endsWith("/auth/logout") || init?.method === "POST") {
+          out = true;
+          return json(200, {});
+        }
+        return url.endsWith("/auth/me") && !out
+          ? json(200, { id: "1", username: "ada" })
+          : out
+            ? json(401, { error: "unauthorized", message: "sign in required" })
+            : json(200, []);
+      }),
+    );
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    expect((await screen.findAllByRole("link", { name: "Request access" })).length).toBeGreaterThan(
+      0,
+    );
+    expect(window.location.pathname).toBe("/");
+    window.history.replaceState(null, "", "/");
+  });
+
   it("local mode: menu has only dark mode, import and export, and no username", async () => {
     vi.stubGlobal(
       "fetch",
