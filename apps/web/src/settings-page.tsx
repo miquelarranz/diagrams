@@ -1,14 +1,69 @@
 import type { AccessToken, OAuthGrant } from "@diagrams/shared";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { createToken, listGrants, listTokens, revokeGrant, revokeToken } from "./api";
+import { useTheme } from "./theme";
+import { Button, ConfirmDialog, Field, Icon, inputClass, Segmented } from "./ui";
 
-/** Access tokens and connectors for the MCP server (`<this site>/mcp`). */
-export function SettingsPage({ onBack }: { onBack: () => void }) {
+const SECTIONS = [
+  { id: "tokens", label: "Access tokens" },
+  { id: "connectors", label: "Connectors" },
+  { id: "appearance", label: "Appearance" },
+] as const;
+
+function SectionCard({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-4 overflow-hidden rounded-card border border-line bg-card p-5 shadow-card"
+    >
+      <h2 id={`${id}-title`} className="text-[15px] font-semibold text-ink">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Row({
+  title,
+  detail,
+  dim,
+  action,
+}: {
+  title: string;
+  detail: string;
+  dim?: boolean;
+  action?: ReactNode;
+}) {
+  return (
+    <li
+      className={`flex min-h-12 items-center gap-3 border-t border-line py-2 ${dim ? "opacity-55" : ""}`}
+    >
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-button bg-canvas text-muted">
+        <Icon name="gear" size={15} />
+      </span>
+      <div className="min-w-0 leading-snug">
+        <div className="truncate text-[13.5px] font-semibold text-ink">{title}</div>
+        <div className="text-xs text-muted">{detail}</div>
+      </div>
+      {action && <div className="ml-auto">{action}</div>}
+    </li>
+  );
+}
+
+type Pending = { kind: "token"; item: AccessToken } | { kind: "grant"; item: OAuthGrant };
+
+/** Access tokens, connectors and appearance, inside the app shell. */
+export function SettingsPage() {
+  const { preference, setPreference } = useTheme();
   const [tokens, setTokens] = useState<AccessToken[]>([]);
   const [grants, setGrants] = useState<OAuthGrant[]>([]);
   const [name, setName] = useState("");
   const [secret, setSecret] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -37,93 +92,171 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
     e.preventDefault();
     void run(async () => {
       setSecret((await createToken(name)).token);
+      setCopied(false);
       setName("");
     });
   };
 
+  const copy = async () => {
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopied(true);
+    } catch {
+      setError("Could not copy. Select the token and copy it by hand.");
+    }
+  };
+
+  const confirm = () => {
+    const p = pending;
+    setPending(null);
+    if (!p) return;
+    void run(() => (p.kind === "token" ? revokeToken(p.item.id) : revokeGrant(p.item.id)));
+  };
+
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <button type="button" className="underline" onClick={onBack}>
-        Back
-      </button>
-      <h1 className="mt-2 text-2xl font-semibold">Settings</h1>
-      {error && (
-        <p role="alert" className="mt-2 text-danger">
-          {error}
-        </p>
-      )}
+    <div className="flex gap-7 pt-1">
+      <nav aria-label="Settings" className="flex w-[180px] shrink-0 flex-col gap-0.5 pt-1">
+        {SECTIONS.map((s) => (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            className="flex h-[34px] items-center rounded-button px-3 text-[13.5px] font-medium text-ink-2 hover:bg-hover"
+          >
+            {s.label}
+          </a>
+        ))}
+      </nav>
+      <div className="flex max-w-[760px] flex-1 flex-col gap-4">
+        <h1 className="sr-only">Settings</h1>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
 
-      <h2 className="mt-6 text-lg font-medium">Access tokens</h2>
-      <p className="text-sm text-ink-2">
-        Use a token as <code>Authorization: Bearer ...</code> against{" "}
-        <code>{`${location.origin}/mcp`}</code>. A token can only use the MCP tools.
-      </p>
-      <form onSubmit={create} className="mt-3 flex gap-2">
-        <label className="flex flex-1 flex-col gap-1 text-sm">
-          Token name
-          <input
-            className="rounded border px-2 py-1"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            maxLength={100}
-          />
-        </label>
-        <button type="submit" className="self-end rounded border px-3 py-1">
-          Create token
-        </button>
-      </form>
-      {secret && (
-        <p className="mt-3 rounded border p-2 text-sm">
-          Copy it now, it is shown once: <code className="break-all">{secret}</code>
-        </p>
-      )}
-      <ul className="mt-3 flex flex-col gap-2">
-        {tokens.map((t) => (
-          <li key={t.id} className="flex items-center justify-between text-sm">
-            <span>
-              {t.name}
-              {t.revokedAt ? " (revoked)" : ""}
-              <span className="text-muted">
-                {" "}
-                created {t.createdAt.slice(0, 10)}
-                {t.lastUsedAt ? `, last used ${t.lastUsedAt.slice(0, 10)}` : ", never used"}
+        <SectionCard id="tokens" title="Access tokens">
+          <p className="mt-1 text-[13px] leading-normal text-muted">
+            Use a token as{" "}
+            <code className="rounded bg-canvas px-1.5 py-px">Authorization: Bearer ...</code>{" "}
+            against{" "}
+            <code className="rounded bg-canvas px-1.5 py-px">{`${location.origin}/mcp`}</code>. A
+            token can only use the MCP tools.
+          </p>
+          <form onSubmit={create} className="mt-3.5 flex items-end gap-2.5">
+            <div className="w-[300px]">
+              <Field label="Token name">
+                {(id) => (
+                  <input
+                    id={id}
+                    className={inputClass}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    maxLength={100}
+                  />
+                )}
+              </Field>
+            </div>
+            <Button type="submit" variant="primary">
+              Create token
+            </Button>
+          </form>
+          {secret && (
+            <div className="mt-3 flex items-center gap-2.5 rounded-button border border-accent bg-accent-soft px-3 py-2.5 text-[13px]">
+              <span className="text-accent-fg">
+                <Icon name="check" size={15} />
               </span>
-            </span>
-            {!t.revokedAt && (
-              <button
-                type="button"
-                className="underline"
-                aria-label={`Revoke ${t.name}`}
-                onClick={() => void run(() => revokeToken(t.id))}
-              >
-                Revoke
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+              <span>Copy it now, it is shown once:</span>
+              <code className="break-all text-ink">{secret}</code>
+              <Button className="ml-auto" onClick={() => void copy()}>
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+          )}
+          <ul className="mt-2.5">
+            {tokens.map((t) => (
+              <Row
+                key={t.id}
+                title={t.name}
+                dim={!!t.revokedAt}
+                detail={
+                  `created ${t.createdAt.slice(0, 10)}` +
+                  (t.revokedAt
+                    ? ", revoked"
+                    : t.lastUsedAt
+                      ? `, last used ${t.lastUsedAt.slice(0, 10)}`
+                      : ", never used")
+                }
+                action={
+                  !t.revokedAt && (
+                    <Button
+                      aria-label={`Revoke ${t.name}`}
+                      onClick={() => setPending({ kind: "token", item: t })}
+                    >
+                      Revoke
+                    </Button>
+                  )
+                }
+              />
+            ))}
+          </ul>
+        </SectionCard>
 
-      <h2 className="mt-8 text-lg font-medium">Connectors</h2>
-      {grants.length === 0 && <p className="text-sm text-ink-2">None connected.</p>}
-      <ul className="mt-3 flex flex-col gap-2">
-        {grants.map((g) => (
-          <li key={g.id} className="flex items-center justify-between text-sm">
-            <span>
-              {g.clientName}
-              <span className="text-muted"> since {g.issuedAt.slice(0, 10)}</span>
-            </span>
-            <button
-              type="button"
-              className="underline"
-              aria-label={`Disconnect ${g.clientName}`}
-              onClick={() => void run(() => revokeGrant(g.id))}
-            >
-              Disconnect
-            </button>
-          </li>
-        ))}
-      </ul>
-    </main>
+        <SectionCard id="connectors" title="Connectors">
+          <p className="mt-1 text-[13px] text-muted">
+            Apps connected to your library through OAuth.
+          </p>
+          {grants.length === 0 && <p className="mt-3 text-[13px] text-ink-2">None connected.</p>}
+          <ul className="mt-2.5">
+            {grants.map((g) => (
+              <Row
+                key={g.id}
+                title={g.clientName}
+                detail={`connected since ${g.issuedAt.slice(0, 10)}`}
+                action={
+                  <Button
+                    aria-label={`Disconnect ${g.clientName}`}
+                    onClick={() => setPending({ kind: "grant", item: g })}
+                  >
+                    Disconnect
+                  </Button>
+                }
+              />
+            ))}
+          </ul>
+        </SectionCard>
+
+        <SectionCard id="appearance" title="Appearance">
+          <p className="mt-1 text-[13px] text-muted">
+            Applies to this browser. System follows your operating system.
+          </p>
+          <div className="mt-3.5">
+            <Segmented
+              label="Appearance"
+              value={preference}
+              onValueChange={(v) => setPreference(v as "light" | "dark" | "system")}
+              options={[
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+                { value: "system", label: "System" },
+              ]}
+            />
+          </div>
+        </SectionCard>
+      </div>
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(open) => !open && setPending(null)}
+        title={pending?.kind === "grant" ? "Disconnect connector?" : "Revoke token?"}
+        description={
+          pending?.kind === "grant"
+            ? `${pending.item.clientName} will lose access to your library.`
+            : `${pending?.item.name ?? "This token"} will stop working. This cannot be undone.`
+        }
+        confirmLabel={pending?.kind === "grant" ? "Disconnect" : "Revoke"}
+        onConfirm={confirm}
+      />
+    </div>
   );
 }

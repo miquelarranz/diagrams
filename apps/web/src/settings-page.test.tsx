@@ -1,5 +1,5 @@
 import type { AccessToken } from "@diagrams/shared";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsPage } from "./settings-page";
@@ -29,7 +29,7 @@ describe("SettingsPage", () => {
       return json(url === "/api/tokens" ? tokens : []);
     });
     vi.stubGlobal("fetch", fetchMock);
-    render(<SettingsPage onBack={() => {}} />);
+    render(<SettingsPage />);
 
     expect(await screen.findByText(/laptop/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Token name"), "claude");
@@ -37,7 +37,11 @@ describe("SettingsPage", () => {
     expect(await screen.findByText("dg_secret")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Revoke laptop" }));
-    await waitFor(() => expect(screen.getByText(/laptop \(revoked\)/)).toBeInTheDocument());
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+    await waitFor(() =>
+      expect(screen.getByText(/created 2026-12-01, revoked/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("button", { name: "Revoke laptop" })).toBeNull();
   });
 
   it("shows an error when loading fails", async () => {
@@ -45,7 +49,7 @@ describe("SettingsPage", () => {
       "fetch",
       vi.fn(async () => json({}, 500)),
     );
-    render(<SettingsPage onBack={() => {}} />);
+    render(<SettingsPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("failed (500)");
   });
 
@@ -61,8 +65,60 @@ describe("SettingsPage", () => {
         return json(url === "/api/oauth/grants" ? grants : []);
       }),
     );
-    render(<SettingsPage onBack={() => {}} />);
+    render(<SettingsPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Disconnect Claude" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
     expect(await screen.findByText("None connected.")).toBeInTheDocument();
+  });
+
+  it("copies the new token", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) =>
+        url === "/api/tokens" && init?.method === "POST"
+          ? json({ ...token, token: "dg_secret" }, 201)
+          : json([]),
+      ),
+    );
+    render(<SettingsPage />);
+    await userEvent.type(await screen.findByLabelText("Token name"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Create token" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledWith("dg_secret");
+  });
+
+  it("appearance: stored choice is respected, System follows the OS live", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json([])),
+    );
+    let dark = false;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", () => ({
+      get matches() {
+        return dark;
+      },
+      addEventListener: (_: string, l: () => void) => listeners.add(l),
+      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    }));
+    localStorage.setItem("diagrams_theme", "dark");
+    render(<SettingsPage />);
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+    await userEvent.click(screen.getByRole("radio", { name: "System" }));
+    expect(localStorage.getItem("diagrams_theme")).toBeNull();
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    dark = true;
+    act(() => {
+      for (const l of listeners) l();
+    });
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+    await userEvent.click(screen.getByRole("radio", { name: "Light" }));
+    expect(localStorage.getItem("diagrams_theme")).toBe("light");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
   });
 });

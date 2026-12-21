@@ -291,11 +291,12 @@ describe("path routing", () => {
     expect(await screen.findByLabelText("Username")).toBeInTheDocument();
   });
 
-  it("routes /settings and back", async () => {
+  it("shows settings inside the shell, without Invites", async () => {
     window.history.replaceState(null, "", "/settings");
     stub();
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: /back/i }));
-    expect(window.location.pathname).toBe("/");
+    expect(await screen.findByRole("navigation", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Library" })).toBeInTheDocument();
+    expect(screen.queryByText(/invite/i)).toBeNull();
   });
 });
