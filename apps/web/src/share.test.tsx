@@ -33,6 +33,28 @@ describe("public share page", () => {
     render(<App />);
     expect(await screen.findByText("Not found")).toBeInTheDocument();
   });
+
+  it("says it could not load the diagram on a network failure", async () => {
+    window.history.pushState({}, "", "/s/tok");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("network"))),
+    );
+    render(<App />);
+    expect(await screen.findByText("Could not load the diagram")).toBeInTheDocument();
+    expect(screen.queryByText("Not found")).toBeNull();
+  });
+
+  it("shows only the title and the image", async () => {
+    window.history.pushState({}, "", "/s/tok");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => json(200, { title: "Flow" })),
+    );
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Flow" })).toBeInTheDocument();
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+  });
 });
 
 describe("ShareDialog", () => {
