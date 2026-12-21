@@ -42,7 +42,7 @@ function Sample({ preamble }: { preamble: string }) {
   return (
     <div>
       {error && <p role="alert">{error}</p>}
-      {url && <img src={url} alt="Theme sample" className="max-w-full" />}
+      {url && <img src={url} alt="Theme sample" className="max-w-full bg-paper" />}
     </div>
   );
 }
@@ -134,7 +134,7 @@ export function ThemesPanel() {
               </button>
               <button
                 type="button"
-                className="text-muted hover:text-accent"
+                className="text-muted hover:text-accent-fg"
                 aria-label={`${t.isDefault ? "Unset default" : "Make default"}: ${t.name}`}
                 onClick={() => run.mutate(() => api.updateTheme(t.id, { isDefault: !t.isDefault }))}
               >

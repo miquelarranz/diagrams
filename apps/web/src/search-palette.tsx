@@ -38,13 +38,13 @@ export function SearchPalette({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: backdrop click; Escape is handled by the command input
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-24"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim pt-24"
       onClick={() => onOpenChange(false)}
     >
       <Command
         shouldFilter={false}
         label="Search diagrams"
-        className="w-full max-w-lg rounded border border-line bg-canvas text-ink shadow-lg"
+        className="w-full max-w-lg rounded border border-line bg-card text-ink shadow-lg"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === "Escape") onOpenChange(false);
@@ -77,7 +77,7 @@ export function SearchPalette({
                 onSelect(d.id);
                 onOpenChange(false);
               }}
-              className="cursor-pointer rounded px-2 py-2 text-sm data-[selected=true]:bg-line"
+              className="cursor-pointer rounded px-2 py-2 text-sm data-[selected=true]:bg-hover"
             >
               {d.title}
             </Command.Item>

@@ -23,7 +23,7 @@ export function SharedPage({ token }: { token: string }) {
     return (
       <main className="mx-auto max-w-2xl p-8">
         <h1 className="text-xl font-semibold">Not found</h1>
-        <p className="mt-2 text-neutral-600">This link does not exist or was revoked.</p>
+        <p className="mt-2 text-ink-2">This link does not exist or was revoked.</p>
       </main>
     );
   }
@@ -40,7 +40,7 @@ export function SharedPage({ token }: { token: string }) {
         <Logo size={24} />
       </div>
       <h1 className="mb-4 text-xl font-semibold">{state.title}</h1>
-      <img src={sharedImageUrl(token)} alt={state.title} className="max-w-full" />
+      <img src={sharedImageUrl(token)} alt={state.title} className="max-w-full bg-paper" />
     </main>
   );
 }

@@ -104,20 +104,29 @@ function Shell({
           <Logo />
         </h1>
         <div className="flex items-center gap-3 text-sm text-muted">
-          <button type="button" className="hover:text-accent" onClick={() => setSearchOpen(true)}>
+          <button
+            type="button"
+            className="hover:text-accent-fg"
+            onClick={() => setSearchOpen(true)}
+          >
             Search <kbd className="text-xs">Ctrl+K</kbd>
           </button>
           <TransferButtons />
           {!local && <span>Signed in as {username}</span>}
-          <button type="button" className="hover:text-accent" aria-pressed={dark} onClick={toggle}>
+          <button
+            type="button"
+            className="hover:text-accent-fg"
+            aria-pressed={dark}
+            onClick={toggle}
+          >
             {dark ? "Light mode" : "Dark mode"}
           </button>
           {!local && (
             <>
-              <button type="button" className="hover:text-accent" onClick={onSettings}>
+              <button type="button" className="hover:text-accent-fg" onClick={onSettings}>
                 Settings
               </button>
-              <button type="button" className="hover:text-accent" onClick={onSignOut}>
+              <button type="button" className="hover:text-accent-fg" onClick={onSignOut}>
                 Sign out
               </button>
             </>

@@ -29,11 +29,7 @@ export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
         with Claude.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={onSignIn}
-          className="rounded bg-neutral-900 px-4 py-2 text-white"
-        >
+        <button type="button" onClick={onSignIn} className="rounded bg-accent px-4 py-2 text-white">
           Sign in
         </button>
         <a href={REQUEST_ACCESS_HREF} className="rounded border px-4 py-2">
@@ -43,7 +39,12 @@ export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
       <ul className="mt-10 grid gap-4 sm:grid-cols-3">
         {SHOTS.map((s) => (
           <li key={s.src}>
-            <img src={s.src} alt={s.alt} className="w-full rounded border" loading="lazy" />
+            <img
+              src={s.src}
+              alt={s.alt}
+              className="w-full rounded border bg-paper"
+              loading="lazy"
+            />
           </li>
         ))}
       </ul>

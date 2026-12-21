@@ -292,7 +292,7 @@ export function DiagramEditor({ id }: { id: string }) {
           </label>
           <button
             type="button"
-            className="hover:text-accent"
+            className="hover:text-accent-fg"
             aria-pressed={showHistory}
             onClick={() => setShowHistory((s) => !s)}
           >
@@ -327,7 +327,7 @@ export function DiagramEditor({ id }: { id: string }) {
             </p>
           )}
           {preview ? (
-            <img src={preview} alt="Rendered diagram" className="max-w-full" />
+            <img src={preview} alt="Rendered diagram" className="max-w-full bg-paper" />
           ) : (
             !renderError && <p className="text-muted">Nothing to render yet.</p>
           )}

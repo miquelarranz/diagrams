@@ -18,12 +18,12 @@ export function TransferButtons() {
 
   return (
     <>
-      <a className="hover:text-accent" href="/api/export.zip" download="diagrams.zip">
+      <a className="hover:text-accent-fg" href="/api/export.zip" download="diagrams.zip">
         Export zip
       </a>
       <button
         type="button"
-        className="hover:text-accent"
+        className="hover:text-accent-fg"
         disabled={importing.isPending}
         onClick={() => input.current?.click()}
       >
@@ -42,7 +42,7 @@ export function TransferButtons() {
         }}
       />
       {importing.isError && (
-        <span role="alert" className="text-accent">
+        <span role="alert" className="text-accent-fg">
           {importing.error.message}
         </span>
       )}

@@ -47,14 +47,14 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (username: string) => vo
           />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
         <button
           type="submit"
           disabled={busy}
-          className="rounded bg-neutral-900 px-3 py-1.5 text-white disabled:opacity-50"
+          className="rounded bg-accent px-3 py-1.5 text-white disabled:opacity-50"
         >
           Sign in
         </button>

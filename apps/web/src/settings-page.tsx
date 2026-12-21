@@ -48,13 +48,13 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
       </button>
       <h1 className="mt-2 text-2xl font-semibold">Settings</h1>
       {error && (
-        <p role="alert" className="mt-2 text-red-700">
+        <p role="alert" className="mt-2 text-danger">
           {error}
         </p>
       )}
 
       <h2 className="mt-6 text-lg font-medium">Access tokens</h2>
-      <p className="text-sm text-neutral-600">
+      <p className="text-sm text-ink-2">
         Use a token as <code>Authorization: Bearer ...</code> against{" "}
         <code>{`${location.origin}/mcp`}</code>. A token can only use the MCP tools.
       </p>
@@ -84,7 +84,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
             <span>
               {t.name}
               {t.revokedAt ? " (revoked)" : ""}
-              <span className="text-neutral-500">
+              <span className="text-muted">
                 {" "}
                 created {t.createdAt.slice(0, 10)}
                 {t.lastUsedAt ? `, last used ${t.lastUsedAt.slice(0, 10)}` : ", never used"}
@@ -105,13 +105,13 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
       </ul>
 
       <h2 className="mt-8 text-lg font-medium">Connectors</h2>
-      {grants.length === 0 && <p className="text-sm text-neutral-600">None connected.</p>}
+      {grants.length === 0 && <p className="text-sm text-ink-2">None connected.</p>}
       <ul className="mt-3 flex flex-col gap-2">
         {grants.map((g) => (
           <li key={g.id} className="flex items-center justify-between text-sm">
             <span>
               {g.clientName}
-              <span className="text-neutral-500"> since {g.issuedAt.slice(0, 10)}</span>
+              <span className="text-muted"> since {g.issuedAt.slice(0, 10)}</span>
             </span>
             <button
               type="button"
