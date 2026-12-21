@@ -380,10 +380,6 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   if (loadError) return <p role="alert">Could not load the diagram.</p>;
   if (!diagram) return null;
 
-  if (missing) return <EmptyState />;
-  if (loadError) return <p role="alert">Could not load the diagram.</p>;
-  if (!diagram) return null;
-
   const header: ReactNode = (
     <div className="flex min-w-0 flex-1 items-center gap-3.5">
       <h2 className="truncate text-lg font-semibold tracking-tight text-ink">{diagram.title}</h2>
