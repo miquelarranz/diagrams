@@ -1,9 +1,36 @@
+import type { Folder } from "@diagrams/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { useEffect, useState } from "react";
-import { searchDiagrams } from "./api";
+import { listFolders, searchDiagrams } from "./api";
+import { Icon } from "./ui";
 
 const DEBOUNCE_MS = 200;
+
+/** "Parent / Child" for a folder id; empty for the root. */
+function folderPath(folders: Folder[], id: string | null): string {
+  const names: string[] = [];
+  for (let cur = id, n = 0; cur && n < 50; n++) {
+    const f = folders.find((x) => x.id === cur);
+    if (!f) break;
+    names.unshift(f.name);
+    cur = f.parentId;
+  }
+  return names.join(" / ");
+}
+
+function Highlight({ text, query }: { text: string; query: string }) {
+  const at = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+  if (at < 0) return <>{text}</>;
+  const end = at + query.length;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="rounded-sm bg-accent-soft text-ink">{text.slice(at, end)}</mark>
+      {text.slice(end)}
+    </>
+  );
+}
 
 /** Ctrl/Cmd+K search over the user's diagrams (title or source). */
 export function SearchPalette({
@@ -33,6 +60,8 @@ export function SearchPalette({
     enabled: open && query !== "",
   });
 
+  const folders = useQuery({ queryKey: ["folders"], queryFn: listFolders, enabled: open });
+
   if (!open) return null;
   const searching = query !== "" && results.isFetching;
   return (
@@ -50,13 +79,21 @@ export function SearchPalette({
           if (e.key === "Escape") onOpenChange(false);
         }}
       >
-        <Command.Input
-          autoFocus
-          value={input}
-          onValueChange={setInput}
-          placeholder="Search diagrams by title or source…"
-          className="w-full border-b border-line bg-transparent px-4 py-3 outline-none"
-        />
+        <div className="flex items-center gap-2.5 border-b border-line px-[18px]">
+          <span className="text-muted">
+            <Icon name="search" />
+          </span>
+          <Command.Input
+            autoFocus
+            value={input}
+            onValueChange={setInput}
+            placeholder="Search diagrams by title or source…"
+            className="h-14 w-full bg-transparent text-[15px] outline-none placeholder:text-muted"
+          />
+          <kbd className="rounded-row border border-line px-1.5 py-px text-[11.5px] text-muted">
+            Esc
+          </kbd>
+        </div>
         <Command.List className="max-h-80 overflow-auto p-2">
           {results.isError && (
             <p role="alert" className="px-2 py-3 text-sm text-muted">
@@ -77,12 +114,27 @@ export function SearchPalette({
                 onSelect(d.id);
                 onOpenChange(false);
               }}
-              className="cursor-pointer rounded px-2 py-2 text-sm data-[selected=true]:bg-hover"
+              className="flex cursor-pointer gap-3 rounded-lg px-3 py-2.5 text-sm data-[selected=true]:bg-selected"
             >
-              {d.title}
+              <Icon name="diagram" className="mt-0.5 text-muted" />
+              <span className="font-semibold">
+                <Highlight text={d.title} query={query} />
+                <span className="ml-2 text-[12.5px] font-normal text-muted">
+                  {folderPath(folders.data ?? [], d.folderId)}
+                </span>
+              </span>
             </Command.Item>
           ))}
         </Command.List>
+        <div className="flex gap-4 border-t border-line px-[18px] py-2.5 text-xs text-muted">
+          <span>↑↓ to move</span>
+          <span>Enter to open</span>
+          {query !== "" && results.data && (
+            <span className="ml-auto">
+              {results.data.length} {results.data.length === 1 ? "result" : "results"}
+            </span>
+          )}
+        </div>
       </Command>
     </div>
   );

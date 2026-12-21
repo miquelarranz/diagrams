@@ -40,7 +40,7 @@ describe("search palette", () => {
     await screen.findByRole("button", { name: "Account menu" });
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.type(await screen.findByPlaceholderText(/Search diagrams/), "login");
-    await userEvent.click(await screen.findByText("Login flow"));
+    await userEvent.click(await screen.findByText("Login", { selector: "mark" }));
     expect(fn).toHaveBeenCalledWith("/api/search?q=login", expect.anything());
     expect(screen.queryByPlaceholderText(/Search diagrams/)).toBeNull();
     expect(await screen.findByLabelText("PlantUML source")).toBeInTheDocument();
@@ -52,6 +52,39 @@ describe("search palette", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Search/ }));
     await userEvent.type(screen.getByPlaceholderText(/Search diagrams/), "zzz");
     expect(await screen.findByText("No diagrams found.")).toBeInTheDocument();
+  });
+
+  it("shows the folder path, highlights the match and counts results", async () => {
+    const fn = vi.fn((url: string) =>
+      url.endsWith("/auth/me")
+        ? json({ id: "u", username: "ada" })
+        : url.includes("/search")
+          ? json([{ ...hit, folderId: "f2" }])
+          : url.endsWith("/folders")
+            ? json([
+                { id: "f1", name: "Product", parentId: null },
+                { id: "f2", name: "Checkout", parentId: "f1" },
+              ])
+            : json([]),
+    );
+    vi.stubGlobal("fetch", fn);
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: /Search/ }));
+    expect(screen.getByText("Type to search.")).toBeInTheDocument();
+    await userEvent.type(screen.getByPlaceholderText(/Search diagrams/), "log");
+    expect(await screen.findByText("Product / Checkout")).toBeInTheDocument();
+    expect(screen.getByText("Log", { selector: "mark" })).toBeInTheDocument();
+    expect(screen.getByText("1 result")).toBeInTheDocument();
+  });
+
+  it("opens the highlighted result with Enter", async () => {
+    mock([hit]);
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: /Search/ }));
+    await userEvent.type(screen.getByPlaceholderText(/Search diagrams/), "login");
+    await screen.findByText("Login", { selector: "mark" });
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByLabelText("PlantUML source")).toBeInTheDocument();
   });
 
   it("closes on Escape", async () => {

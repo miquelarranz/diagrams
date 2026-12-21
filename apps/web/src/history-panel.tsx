@@ -1,5 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { listRevisions } from "./api";
+import { Badge, Card } from "./ui";
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+const row = "flex h-[52px] items-center gap-2.5 border-t border-line px-4 first:border-t-0";
 
 /** Past versions of a diagram, newest first. Restoring is a normal save, done by the parent. */
 export function HistoryPanel({
@@ -15,28 +27,40 @@ export function HistoryPanel({
     queryKey: ["revisions", diagramId, currentVersion],
     queryFn: () => listRevisions(diagramId),
   });
+  const current = data?.find((r) => r.version === currentVersion);
+  const earlier = data?.filter((r) => r.version !== currentVersion) ?? [];
   return (
-    <section aria-label="History" className="w-60 shrink-0 overflow-auto border-l border-line p-3">
-      <h2 className="text-lg">History</h2>
-      {isPending && <p className="text-sm text-muted">Loading…</p>}
+    <Card label="History" className="w-72 shrink-0 overflow-auto">
+      <div className={row}>
+        <div className="leading-snug">
+          <div className="text-[13.5px] font-semibold">v{currentVersion}</div>
+          {current && <div className="text-xs text-muted">{when(current.createdAt)}</div>}
+        </div>
+        <Badge tone="accent" className="ml-auto">
+          Current
+        </Badge>
+      </div>
+      {isPending && <p className="px-4 py-3 text-sm text-muted">Loading…</p>}
       {isError && (
-        <p role="alert" className="text-sm">
+        <p role="alert" className="px-4 py-3 text-sm">
           Could not load the history.
         </p>
       )}
-      {data?.length === 0 && <p className="text-sm text-muted">No earlier versions yet.</p>}
-      <ul className="mt-2 space-y-2">
-        {data?.map((r) => (
-          <li key={r.version} className="flex items-center justify-between gap-2 text-sm">
-            <span>
-              v{r.version}
-              <span className="block text-xs text-muted">
-                {new Date(r.createdAt).toLocaleString()}
-              </span>
-            </span>
+      {data && earlier.length === 0 && (
+        <p className="border-t border-line px-4 py-3 text-sm text-muted">
+          No earlier versions yet.
+        </p>
+      )}
+      <ul>
+        {earlier.map((r) => (
+          <li key={r.version} className={row}>
+            <div className="leading-snug">
+              <div className="text-[13.5px] font-semibold">v{r.version}</div>
+              <div className="text-xs text-muted">{when(r.createdAt)}</div>
+            </div>
             <button
               type="button"
-              className="hover:text-accent-fg"
+              className="ml-auto rounded-row text-[13px] font-semibold text-accent-fg hover:underline focus-visible:outline-2 focus-visible:outline-accent"
               aria-label={`Restore version ${r.version}`}
               onClick={() => onRestore(r.version)}
             >
@@ -45,6 +69,6 @@ export function HistoryPanel({
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

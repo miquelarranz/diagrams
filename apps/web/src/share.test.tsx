@@ -73,8 +73,25 @@ describe("ShareDialog", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Create link" }));
     await userEvent.click(await screen.findByRole("button", { name: "Copy link" }));
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/s/tok1`);
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke link" }));
     await waitFor(() => expect(screen.queryByLabelText("Link")).toBeNull());
+  });
+
+  it("keeps the link when the revoke confirmation is cancelled", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => json(200, [link])),
+    );
+    render(<ShareDialog diagramId="d1" onClose={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(screen.getByLabelText("Link")).toBeInTheDocument();
   });
 
   it("shows an error when creating fails", async () => {
