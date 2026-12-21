@@ -19,10 +19,15 @@ const LABEL: Record<Status, string> = {
   conflict: "Conflict",
 };
 
+export function EmptyState() {
+  return <p className="text-muted">Select a diagram, or create one from the library.</p>;
+}
+
 /** The editor for one diagram. Mount it with `key={id}` so state resets on switch. */
 export function DiagramEditor({ id }: { id: string }) {
   const [diagram, setDiagram] = useState<Diagram | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [source, setSource] = useState("");
   const [status, setStatus] = useState<Status>("saved");
@@ -139,7 +144,11 @@ export function DiagramEditor({ id }: { id: string }) {
           saveTimer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
         }
       })
-      .catch(() => live && setLoadError(true));
+      .catch((e) => {
+        if (!live) return;
+        if (e instanceof ApiError && e.status === 404) setMissing(true);
+        else setLoadError(true);
+      });
     return () => {
       live = false;
       clearTimeout(saveTimer.current);
@@ -252,6 +261,7 @@ export function DiagramEditor({ id }: { id: string }) {
     }
   };
 
+  if (missing) return <EmptyState />;
   if (loadError) return <p role="alert">Could not load the diagram.</p>;
   if (!diagram) return null;
 

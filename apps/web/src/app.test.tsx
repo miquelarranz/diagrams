@@ -106,3 +106,75 @@ describe("old invite links", () => {
     );
   });
 });
+
+describe("path routing", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  const me = { id: "1", username: "ada", role: "member" };
+  const diagram = {
+    id: "d1",
+    title: "Alpha",
+    folderId: null,
+    format: "plantuml",
+    source: "@startuml\n@enduml",
+    version: 1,
+    themeId: null,
+    createdAt: "",
+    updatedAt: "",
+  };
+
+  function stub(diagramStatus = 200) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url.endsWith("/auth/me")) return json(200, me);
+        if (/\/diagrams\/[^/]+$/.test(url))
+          return diagramStatus === 200
+            ? json(200, diagram)
+            : json(404, { error: "not_found", message: "no" });
+        if (url.endsWith("/diagrams")) return json(200, [diagram]);
+        return json(200, []);
+      }),
+    );
+  }
+
+  it("opens the diagram in the URL on load", async () => {
+    window.history.replaceState(null, "", "/d/d1");
+    stub();
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
+  });
+
+  it("navigates to /d/<id> when a diagram is selected", async () => {
+    stub();
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Alpha" }));
+    expect(window.location.pathname).toBe("/d/d1");
+  });
+
+  it("shows the empty state for a missing or foreign diagram", async () => {
+    window.history.replaceState(null, "", "/d/nope");
+    stub(404);
+    render(<App />);
+    expect(await screen.findByText(/Select a diagram/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows sign-in for /d/<id> when signed out", async () => {
+    window.history.replaceState(null, "", "/d/d1");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => json(401, { error: "unauthorized", message: "x" })),
+    );
+    render(<App />);
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+  });
+
+  it("routes /settings and back", async () => {
+    window.history.replaceState(null, "", "/settings");
+    stub();
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: /back/i }));
+    expect(window.location.pathname).toBe("/");
+  });
+});
