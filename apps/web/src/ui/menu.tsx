@@ -10,10 +10,13 @@ export function Menu({
   trigger,
   children,
   align = "end",
+  onCloseAutoFocus,
 }: {
   trigger: ReactNode;
   children: ReactNode;
   align?: "start" | "center" | "end";
+  /** Called when the menu closes; `preventDefault()` keeps focus where an action put it. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return (
     <Dropdown.Root>
@@ -22,6 +25,7 @@ export function Menu({
         <Dropdown.Content
           align={align}
           sideOffset={6}
+          onCloseAutoFocus={onCloseAutoFocus}
           className="z-50 min-w-48 rounded-menu border border-line bg-card p-1.5 shadow-menu"
         >
           {children}
