@@ -199,5 +199,30 @@ export function createServer(client: DiagramsClient, options: ServerOptions = {}
     },
   );
 
+  server.registerTool(
+    "list_templates",
+    {
+      title: "List templates",
+      description:
+        "List the starter templates: the built-in ones and the user's own. Each has an id, name, format, title and source. To start a diagram from one, pass its source (and format) to create_diagram.",
+      inputSchema: {},
+    },
+    async () => {
+      try {
+        const templates = await client.listTemplates();
+        return text(
+          templates
+            .map(
+              (t) =>
+                `- ${t.id}: ${t.name} (format: ${t.format}, title: ${t.title}, builtin: ${t.builtin})\n\`\`\`\n${t.source}\n\`\`\``,
+            )
+            .join("\n") || "No templates.",
+        );
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
   return server;
 }

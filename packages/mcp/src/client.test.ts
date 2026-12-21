@@ -33,6 +33,22 @@ describe("DiagramsClient errors", () => {
     await expect(client(down).me()).rejects.toThrow(/Cannot reach/);
   });
 
+  it("lists templates from /templates", async () => {
+    let url = "";
+    const spy = (async (u: string) => {
+      url = u;
+      return new Response(
+        JSON.stringify([
+          { id: "a", name: "n", builtin: true, format: "plantuml", title: "t", source: "s" },
+        ]),
+        { headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+    const out = await client(spy).listTemplates();
+    expect(url).toContain("/templates");
+    expect(out[0]?.builtin).toBe(true);
+  });
+
   it("sends the token as a bearer header", async () => {
     let seen = "";
     const spy = (async (_u: string, init?: RequestInit) => {

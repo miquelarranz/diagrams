@@ -124,13 +124,14 @@ describe("/mcp", () => {
     expect(res.headers.get("www-authenticate")).toContain("oauth-protected-resource");
   });
 
-  it("lists the six tools", async () => {
+  it("lists the seven tools", async () => {
     const { mcp, token } = await setup();
     const { json } = await mcp(await token("ada"), rpc("tools/list"));
     expect(json.result.tools.map((x) => x.name).sort()).toEqual([
       "create_diagram",
       "get_diagram",
       "list_diagrams",
+      "list_templates",
       "list_themes",
       "move_diagram",
       "update_diagram",
@@ -161,6 +162,24 @@ describe("/mcp", () => {
     expect((await as("ada")("GET", `/diagrams/${id}`)).body.folderId).toBe(folder.id);
     expect((await tool(secret, "list_diagrams", { folderId: folder.id })).text).toContain(id);
     expect((await tool(secret, "list_themes")).text).toContain("plain");
+  });
+
+  it("list_templates returns built-ins and the user's own, never another user's", async () => {
+    const { tool, token, as } = await setup();
+    await as("ada")("POST", "/templates", {
+      name: "Ada tpl",
+      title: "T",
+      source: "@startuml\nX->Y\n@enduml",
+    });
+    await as("bob")("POST", "/templates", { name: "Bob secret", title: "B", source: "bob-src" });
+    const res = await tool(await token("ada"), "list_templates");
+    expect(res.isError).toBe(false);
+    expect(res.text).toContain("Ada tpl");
+    expect(res.text).toContain("X->Y");
+    expect(res.text).toContain("builtin: true");
+    expect(res.text).toContain("builtin: false");
+    expect(res.text).not.toContain("Bob secret");
+    expect(res.text).not.toContain("bob-src");
   });
 
   it("update_diagram with a stale version is a tool error and changes nothing", async () => {

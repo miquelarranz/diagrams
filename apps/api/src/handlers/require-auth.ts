@@ -13,6 +13,7 @@ export type AuthEnv = { Variables: { user: User; scope: AuthScope } };
 const MCP_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/auth\/me$/ },
   { method: "GET", path: /^\/themes$/ },
+  { method: "GET", path: /^\/templates$/ },
   { method: "GET", path: /^\/folders$/ },
   { method: "GET", path: /^\/diagrams$/ },
   { method: "POST", path: /^\/diagrams$/ },
