@@ -38,7 +38,7 @@ describe("App", () => {
     await userEvent.type(await screen.findByLabelText("Username"), "ada");
     await userEvent.type(screen.getByLabelText("Password"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByText(/Signed in as ada/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Account menu" })).toHaveTextContent("AD");
   });
 
   it("shows the API's error message on a failed sign-in", async () => {
@@ -104,11 +104,28 @@ describe("App", () => {
       ),
     );
     render(<App />);
-    await waitFor(() => expect(screen.getByText(/Signed in as local/)).toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: "Account menu" })).toHaveTextContent("LO");
     expect(screen.queryByLabelText("Password")).toBeNull();
   });
 
-  it("hides accounts, settings, sign out and in local mode", async () => {
+  it("has no old header links, and the menu offers settings and sign out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url.endsWith("/auth/me") ? json(200, { id: "1", username: "ada" }) : json(200, []),
+      ),
+    );
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(await screen.findByText("ada")).toBeInTheDocument();
+    for (const name of ["Settings", "Sign out", "Import diagrams…", "Export all…"]) {
+      expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
+    }
+    expect(screen.queryByText(/Signed in as/)).toBeNull();
+    expect(screen.queryByText("Export zip")).toBeNull();
+  });
+
+  it("local mode: menu has only dark mode, import and export, and no username", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((url: string) =>
@@ -120,10 +137,48 @@ describe("App", () => {
       ),
     );
     render(<App />);
-    await screen.findByText("Diagrams");
-    await waitFor(() => expect(screen.queryByText(/Signed in as/)).toBeNull());
-    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Account menu" })).toBeEnabled());
+    // wait for the health check to land before opening the menu
+    await waitFor(async () => {
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+      expect(screen.queryByRole("menuitem", { name: "Settings" })).toBeNull();
+      expect(
+        screen.getAllByRole("menuitem").length + screen.getAllByRole("menuitemcheckbox").length,
+      ).toBe(3);
+    });
+    expect(screen.queryByText("local")).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+  });
+
+  it("opens search with Ctrl+K", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url.endsWith("/auth/me") ? json(200, { id: "1", username: "ada" }) : json(200, []),
+      ),
+    );
+    render(<App />);
+    await screen.findByRole("button", { name: "Account menu" });
+    await userEvent.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByPlaceholderText(/Search diagrams/)).toBeInTheDocument();
+  });
+
+  it("dark mode switch persists", async () => {
+    localStorage.removeItem("diagrams_theme");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url.endsWith("/auth/me") ? json(200, { id: "1", username: "ada" }) : json(200, []),
+      ),
+    );
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+    await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Dark mode" }));
+    expect(localStorage.getItem("diagrams_theme")).toBe("dark");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    localStorage.removeItem("diagrams_theme");
+    document.documentElement.classList.remove("dark");
   });
 });
 

@@ -68,3 +68,43 @@ export function MenuLabel({ children }: { children: ReactNode }) {
     </Dropdown.Label>
   );
 }
+
+/** A menu row with an on/off switch (the dark mode toggle). Selecting it keeps the menu open. */
+export function MenuSwitchItem({
+  children,
+  checked,
+  onCheckedChange,
+  ...rest
+}: Omit<ComponentProps<typeof Dropdown.CheckboxItem>, "onSelect">) {
+  return (
+    <Dropdown.CheckboxItem
+      className={itemClass}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      onSelect={(e) => e.preventDefault()}
+      {...rest}
+    >
+      {children}
+      <span
+        aria-hidden="true"
+        className={`ml-auto relative h-4 w-7 rounded-pill ${checked ? "bg-accent" : "bg-line"}`}
+      >
+        <span
+          className={`absolute top-0.5 size-3 rounded-full bg-white transition-all ${checked ? "left-[14px]" : "left-0.5"}`}
+        />
+      </span>
+    </Dropdown.CheckboxItem>
+  );
+}
+
+/** A menu row that is a link (a download, for example). */
+export function MenuLink({ icon, children, ...rest }: ComponentProps<"a"> & { icon?: ReactNode }) {
+  return (
+    <Dropdown.Item asChild>
+      <a className={itemClass} {...rest}>
+        {icon}
+        {children}
+      </a>
+    </Dropdown.Item>
+  );
+}

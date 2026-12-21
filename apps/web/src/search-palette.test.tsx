@@ -37,7 +37,7 @@ describe("search palette", () => {
   it("opens with Ctrl+K, searches and selects a result", async () => {
     const fn = mock([hit]);
     render(<App />);
-    await screen.findByText(/Signed in as ada/);
+    await screen.findByRole("button", { name: "Account menu" });
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.type(await screen.findByPlaceholderText(/Search diagrams/), "login");
     await userEvent.click(await screen.findByText("Login flow"));

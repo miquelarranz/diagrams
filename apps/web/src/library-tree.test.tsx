@@ -248,10 +248,12 @@ describe("theme toggle", () => {
   it("toggles the .dark class on <html> and remembers it", async () => {
     mockApi();
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Dark mode" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+    await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Dark mode" }));
     expect(document.documentElement).toHaveClass("dark");
     expect(localStorage.getItem("diagrams_theme")).toBe("dark");
-    await userEvent.click(screen.getByRole("button", { name: "Light mode" }));
+    // the switch keeps the menu open
+    await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Dark mode" }));
     expect(document.documentElement).not.toHaveClass("dark");
   });
 });
