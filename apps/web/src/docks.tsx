@@ -1,0 +1,174 @@
+import { STARTER_TEMPLATES } from "@diagrams/shared";
+import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
+import { listThemes } from "./api";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger, Icon } from "./ui";
+
+function useRemembered(key: string): [boolean, (open: boolean) => void] {
+  const storageKey = `diagrams:dock:${key}`;
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(storageKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+  return [
+    open,
+    (next) => {
+      setOpen(next);
+      try {
+        localStorage.setItem(storageKey, next ? "1" : "0");
+      } catch {
+        // storage unavailable: the state just isn't remembered
+      }
+    },
+  ];
+}
+
+const rowClass =
+  "mx-2 my-px flex h-[30px] w-[calc(100%-1rem)] items-center gap-2 rounded-[7px] pl-[22px] pr-2.5 text-left text-[13.5px] text-ink-2 hover:bg-hover";
+
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <div className="px-[18px] pb-0.5 pt-1.5 pl-[62px] text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        {label}
+      </div>
+      {children}
+    </>
+  );
+}
+
+function Item({
+  label,
+  icon,
+  marker,
+  onClick,
+}: {
+  label: string;
+  icon: "drop" | "tpl";
+  marker?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className={rowClass} onClick={onClick}>
+      <span className="w-4 shrink-0" />
+      <Icon name={icon} className="shrink-0 text-muted" />
+      <span className="truncate">{label}</span>
+      {marker ? (
+        <span className="ml-auto rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent-fg">
+          {marker}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+function NewLink({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={`${rowClass} text-accent-fg`} onClick={onClick}>
+      <span className="w-4 shrink-0" />
+      <Icon name="plus" className="shrink-0" />
+      {label}
+    </button>
+  );
+}
+
+function Dock({
+  id,
+  title,
+  icon,
+  count,
+  children,
+  separated,
+}: {
+  id: string;
+  title: string;
+  icon: "drop" | "tpl";
+  count: number | null;
+  children: ReactNode;
+  separated?: boolean;
+}) {
+  const [open, setOpen] = useRemembered(id);
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className={separated ? "border-t border-line" : ""}
+    >
+      <CollapsibleTrigger className="flex h-9 w-full items-center gap-2 pl-4 pr-[18px] text-[13px] font-semibold text-ink-2 hover:bg-hover">
+        <Icon name={open ? "chevd" : "chev"} className="text-muted" />
+        <Icon name={icon} className="text-muted" />
+        {title}
+        {count !== null ? (
+          <span className="ml-auto text-xs font-normal text-muted">{count}</span>
+        ) : null}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="max-h-[40vh] overflow-y-auto pb-2">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** Themes and Templates, pinned to the bottom of the sidebar; they grow upward. */
+export function Docks({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const themes = useQuery({ queryKey: ["themes"], queryFn: listThemes });
+  const builtinThemes = themes.data?.filter((t) => t.builtin) ?? [];
+  const ownThemes = themes.data?.filter((t) => !t.builtin) ?? [];
+  return (
+    <div className="shrink-0 border-t border-line bg-sidebar pt-1">
+      <Dock id="themes" title="Themes" icon="drop" count={themes.data?.length ?? null}>
+        {themes.isPending ? (
+          <p className="py-2 pl-[62px] text-[13px] text-muted">Loading…</p>
+        ) : themes.isError ? (
+          <p role="alert" className="py-2 pl-[62px] pr-4 text-[13px] text-danger">
+            Could not load themes
+          </p>
+        ) : (
+          <>
+            <Group label="Built-in">
+              {builtinThemes.map((t) => (
+                <Item
+                  key={t.id}
+                  icon="drop"
+                  label={t.name}
+                  marker={t.isDefault ? "default" : undefined}
+                  onClick={() => onNavigate(`/themes/${encodeURIComponent(t.id)}`)}
+                />
+              ))}
+            </Group>
+            <Group label="Yours">
+              {ownThemes.map((t) => (
+                <Item
+                  key={t.id}
+                  icon="drop"
+                  label={t.name}
+                  marker={t.isDefault ? "default" : undefined}
+                  onClick={() => onNavigate(`/themes/${encodeURIComponent(t.id)}`)}
+                />
+              ))}
+              <NewLink label="New theme" onClick={() => onNavigate("/themes/new")} />
+            </Group>
+          </>
+        )}
+      </Dock>
+      <Dock id="templates" title="Templates" icon="tpl" count={STARTER_TEMPLATES.length} separated>
+        <Group label="Built-in">
+          {STARTER_TEMPLATES.map((t) => (
+            <Item
+              key={t.id}
+              icon="tpl"
+              label={t.name}
+              onClick={() => onNavigate(`/templates/${encodeURIComponent(t.id)}`)}
+            />
+          ))}
+        </Group>
+        <Group label="Yours">
+          <NewLink label="New template" onClick={() => onNavigate("/templates/new")} />
+        </Group>
+      </Dock>
+    </div>
+  );
+}

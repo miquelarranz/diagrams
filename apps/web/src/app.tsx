@@ -5,6 +5,7 @@ import { Route, Switch, useLocation, useRoute } from "wouter";
 import { AccountMenu } from "./account-menu";
 import { createDiagram, fetchIsLocal, fetchMe, logout } from "./api";
 import { DiagramEditor, EditorShellContext } from "./diagram-editor";
+import { Docks } from "./docks";
 import { LandingPage } from "./landing-page";
 import { LibraryTree } from "./library-tree";
 import { useLiveEvents } from "./live";
@@ -153,6 +154,7 @@ function Shell({
             onCreatingDone={() => setCreating(null)}
           />
         </div>
+        <Docks onNavigate={navigate} />
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-[60px] shrink-0 items-center gap-3 px-6">
