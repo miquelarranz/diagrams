@@ -5,3 +5,4 @@ export * from "./render";
 export * from "./share";
 export * from "./templates";
 export * from "./themes";
+export * from "./user-templates";
