@@ -178,7 +178,7 @@ describe("Toast", () => {
       </ToastHost>,
     );
     await user.click(screen.getByRole("button", { name: "Go" }));
-    const toast = await screen.findByText("Imported 3 diagrams");
+    await screen.findByText("Imported 3 diagrams");
     // Radix mirrors the toast into a visually hidden live region for screen readers.
     await waitFor(() => {
       const live = [...document.querySelectorAll("[role=status][aria-live]")];
