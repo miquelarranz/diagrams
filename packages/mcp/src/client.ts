@@ -6,7 +6,9 @@ import {
   diagramSummarySchema,
   type Folder,
   folderSchema,
+  type Template,
   type Theme,
+  templateSchema,
   themeSchema,
   type UpdateDiagramInput,
 } from "@diagrams/shared";
@@ -52,6 +54,10 @@ export class DiagramsClient {
 
   async listThemes(): Promise<Theme[]> {
     return z.array(themeSchema).parse(await this.request("GET", "/themes"));
+  }
+
+  async listTemplates(): Promise<Template[]> {
+    return z.array(templateSchema).parse(await this.request("GET", "/templates"));
   }
 
   async getDiagram(id: string): Promise<Diagram> {

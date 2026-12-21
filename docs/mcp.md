@@ -1,6 +1,6 @@
 # MCP server
 
-Claude can list, read, create, update and move diagrams over MCP (streamable HTTP) at `BASE_URL/mcp` (`BASE_URL` defaults to `http://HOST:PORT`; set it behind a proxy or domain). Tools: `list_diagrams`, `get_diagram`, `create_diagram` (optional `format`, `plantuml` by default), `update_diagram` (needs `expectedVersion`; a stale one is a tool error), `move_diagram`, `list_themes`. Source is checked by rendering it (see [Rendering](rendering.md)) and invalid source comes back as a tool error with the message.
+Claude can list, read, create, update and move diagrams over MCP (streamable HTTP) at `BASE_URL/mcp` (`BASE_URL` defaults to `http://HOST:PORT`; set it behind a proxy or domain). Tools: `list_diagrams`, `get_diagram`, `create_diagram` (optional `format`, `plantuml` by default), `update_diagram` (needs `expectedVersion`; a stale one is a tool error), `move_diagram`, `list_themes`, `list_templates`. Source is checked by rendering it (see [Rendering](rendering.md)) and invalid source comes back as a tool error with the message.
 
 Two ways to connect:
 
@@ -16,4 +16,6 @@ The MCP endpoint is `http://localhost:8080/mcp` (streamable HTTP). Local mode ne
 - Claude Code: `claude mcp add --transport http diagrams http://localhost:8080/mcp`
 - Other clients: add a remote MCP server with that URL.
 
-Tools: `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `move_diagram`, `list_themes`. A diagram created through MCP shows up as a `.puml` file in the folder and in the open browser. claude.ai connectors need a public HTTPS URL, so they are for a hosted install, not this one.
+Tools: `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `move_diagram`, `list_themes`, `list_templates`. A diagram created through MCP shows up as a `.puml` file in the folder and in the open browser. claude.ai connectors need a public HTTPS URL, so they are for a hosted install, not this one.
+
+`list_templates` is read-only: it returns the built-in templates and the signed-in user's own (id, name, format, title, source, whether it is built-in), never another user's. To start a diagram from one, pass its source (and format) to `create_diagram`.
