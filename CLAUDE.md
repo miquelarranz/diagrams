@@ -100,6 +100,7 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 
 ## Web app shell (apps/web)
 
+- `logo.tsx`: `LogoMark`, `LogoIcon` (white mark on Cobalt) and `Logo` (icon + wordmark), used in the header and public pages; favicon/touch icons are in `public/` and linked from `index.html`.
 - `app.tsx` is the shell (header, theme toggle, two panes); `library-tree.tsx` is the folder/diagram tree (create, rename, delete, drag and drop move) on React Query; `tree.ts` holds the pure tree logic; `api.ts` the typed API calls.
 - Colours are CSS variables in `index.css` (redesign tokens); dark mode is a `.dark` class on `<html>` (`theme.ts`, dark values are placeholders). Use the `canvas`, `sidebar`, `card`, `ink`, `muted`, `line`, `accent`, `accent-soft`, `folder`, `success`, `danger` Tailwind colours and the radius and shadow tokens. Font is Inter, self-hosted (`@fontsource-variable/inter`); no serif, no heading font. `muted` is `#5f6672` (spec `#6b7280` is under 4.5:1 on canvas).
 - `search-palette.tsx` is the Ctrl/Cmd+K `cmdk` search over `/search` (debounced); picking a result selects the diagram.

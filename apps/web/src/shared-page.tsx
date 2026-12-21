@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchSharedDiagram, sharedImageUrl } from "./api";
+import { Logo } from "./logo";
 
 type State =
   | { status: "loading" }
@@ -35,6 +36,9 @@ export function SharedPage({ token }: { token: string }) {
   }
   return (
     <main className="p-8">
+      <div className="mb-4">
+        <Logo size={24} />
+      </div>
       <h1 className="mb-4 text-xl font-semibold">{state.title}</h1>
       <img src={sharedImageUrl(token)} alt={state.title} className="max-w-full" />
     </main>
