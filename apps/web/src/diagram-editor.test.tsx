@@ -198,6 +198,8 @@ describe("DiagramEditor", () => {
     await flush(0);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "History" })));
     await flush(0);
+    expect(screen.getByText("Current")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restore version 3" })).toBeNull();
     await act(async () =>
       fireEvent.click(screen.getByRole("button", { name: "Restore version 2" })),
     );
