@@ -1,4 +1,3 @@
-import type { Role } from "@diagrams/shared";
 import { eq } from "drizzle-orm";
 import type { createDb } from "../db/client";
 import { users } from "../db/schema";
@@ -7,19 +6,13 @@ export interface UserRecord {
   id: string;
   username: string;
   passwordHash: string;
-  role: Role;
 }
 
 export interface UserStore {
   findByUsername(username: string): Promise<UserRecord | null>;
   findById(id: string): Promise<UserRecord | null>;
   /** Throws `UsernameTakenError` when the username exists. */
-  create(user: {
-    username: string;
-    passwordHash: string;
-    role?: Role;
-    id?: string;
-  }): Promise<UserRecord>;
+  create(user: { username: string; passwordHash: string; id?: string }): Promise<UserRecord>;
 }
 
 export class UsernameTakenError extends Error {
@@ -36,7 +29,6 @@ export function createPgUserStore(db: ReturnType<typeof createDb>["db"]): UserSt
     id: users.id,
     username: users.username,
     passwordHash: users.passwordHash,
-    role: users.role,
   };
   return {
     findByUsername: (username) =>
@@ -44,10 +36,7 @@ export function createPgUserStore(db: ReturnType<typeof createDb>["db"]): UserSt
     findById: (id) => first(db.select(cols).from(users).where(eq(users.id, id)).limit(1)),
     async create(user) {
       try {
-        const [row] = await db
-          .insert(users)
-          .values({ ...user, role: user.role ?? "member" })
-          .returning(cols);
+        const [row] = await db.insert(users).values(user).returning(cols);
         if (!row) throw new Error("insert returned no row");
         return row;
       } catch (err) {
@@ -75,7 +64,7 @@ export function createMemoryUserStore(): UserStore {
       if ([...byId.values()].some((u) => u.username === user.username)) {
         throw new UsernameTakenError(user.username);
       }
-      const record = { ...user, id: user.id ?? crypto.randomUUID(), role: user.role ?? "member" };
+      const record = { ...user, id: user.id ?? crypto.randomUUID() };
       byId.set(record.id, record);
       return record;
     },

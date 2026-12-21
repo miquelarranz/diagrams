@@ -8,7 +8,7 @@ See [Layout](layout.md).
 
 ## Two modes
 
-- **Hosted**: Postgres, sign-in by invite, share links, bearer tokens and OAuth for MCP clients.
+- **Hosted**: Postgres, sign-in with accounts made by command, share links, bearer tokens and OAuth for MCP clients.
 - **Local** (`STORAGE=filesystem`, `AUTH_MODE=none`): no database, diagrams are `.puml` files in a folder, and the folder is watched for outside edits. This is what the Docker image runs.
 
 ## Data flow

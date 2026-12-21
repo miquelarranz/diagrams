@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { createAuthService, hashPassword } from "./services/auth";
-import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
 import { createOAuthService } from "./services/oauth";
-import { createMemoryInviteStore } from "./store/invites";
 import { createMemoryLibraryStore } from "./store/library-memory";
 import { MemoryOAuthStore } from "./store/oauth-store-memory";
 import { createMemoryTokenStore } from "./store/token-store-memory";
@@ -21,17 +19,11 @@ async function setup(opts: { localUser?: boolean; limit?: number; local?: boolea
     sessionSecret: "s".repeat(32),
     sessionTtlSeconds: 3600,
   });
-  const invites = createInviteService({
-    invites: createMemoryInviteStore(),
-    users,
-    ttlMs: 60_000,
-  });
   const app = createApp({
     auth,
     oauth: createOAuthService(oauthStore, auth, { resource: "http://localhost/mcp" }),
     library: createLibraryService(createMemoryLibraryStore()),
-    invites,
-    localUser: opts.localUser ? { id: "local", username: "local", role: "owner" } : null,
+    localUser: opts.localUser ? { id: "local", username: "local" } : null,
     loginFailureLimit: opts.limit,
     local: opts.local,
   });
@@ -130,7 +122,7 @@ describe("session guard", () => {
       sessionTtlSeconds: 10,
       now: () => t,
     });
-    const session = auth.createSession({ id: u.id, username: "a", role: "member" });
+    const session = auth.createSession({ id: u.id, username: "a" });
     expect(await auth.verifySession(session)).not.toBeNull();
     t = 11_000;
     expect(await auth.verifySession(session)).toBeNull();
@@ -150,6 +142,20 @@ describe("AUTH_MODE=none", () => {
     const { app } = await setup({ localUser: true });
     const res = await app.request("/auth/me");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: "local", username: "local", role: "owner" });
+    expect(await res.json()).toEqual({ id: "local", username: "local" });
+  });
+});
+
+describe("removed invite routes", () => {
+  it("answer 404 whether or not the caller is signed in", async () => {
+    const { app } = await setup({ localUser: true });
+    for (const [method, path] of [
+      ["GET", "/invites"],
+      ["POST", "/invites"],
+      ["GET", "/auth/invites/abc"],
+      ["POST", "/auth/invites/abc/accept"],
+    ] as const) {
+      expect((await app.request(path, { method })).status, `${method} ${path}`).toBe(404);
+    }
   });
 });

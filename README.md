@@ -11,7 +11,7 @@ Diagram builder: React web app, Hono API and PlantUML rendering. Licence: MIT (`
 - Zip import and export, and read-only share links (hosted install).
 - MCP server for Claude Code and claude.ai: list, read, create, update and move diagrams.
 - Local mode: no database, no login, files on disk that you can also edit with git or an agent.
-- Hosted mode: Postgres, invite-only sign-in, personal access tokens and OAuth.
+- Hosted mode: Postgres, sign-in with accounts made by command, personal access tokens and OAuth.
 
 ## Quick start
 
