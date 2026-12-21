@@ -12,11 +12,13 @@ import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
 import { createOAuthService } from "./services/oauth";
 import { createShareService } from "./services/shares";
+import { createTemplateService } from "./services/templates";
 import { createThemeService } from "./services/themes";
 import { createMemoryInviteStore } from "./store/invites";
 import { createMemoryLibraryStore } from "./store/library-memory";
 import { MemoryOAuthStore } from "./store/oauth-store-memory";
 import { createMemoryShareStore } from "./store/shares-memory";
+import { createMemoryTemplateStore } from "./store/templates-memory";
 import { createMemoryThemeStore } from "./store/themes-memory";
 import { createMemoryTokenStore } from "./store/token-store-memory";
 import { createMemoryUserStore } from "./store/users";
@@ -68,6 +70,7 @@ export async function libraryTestApp(
     library: createLibraryService(libraryStore, options.limits, themeStore, events),
     events,
     themes,
+    templates: createTemplateService({ templates: createMemoryTemplateStore() }),
     shares: createShareService({
       shares: createMemoryShareStore(),
       library: libraryStore,

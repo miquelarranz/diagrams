@@ -17,6 +17,7 @@ import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
 import { createOAuthService } from "./services/oauth";
 import { createShareService } from "./services/shares";
+import { createTemplateService } from "./services/templates";
 import { createThemeService } from "./services/themes";
 import { createMemoryInviteStore, createPgInviteStore, type InviteStore } from "./store/invites";
 import type { LibraryStore } from "./store/library";
@@ -27,6 +28,9 @@ import { MemoryOAuthStore } from "./store/oauth-store-memory";
 import { PgOAuthStore } from "./store/oauth-store-pg";
 import type { ShareStore } from "./store/shares";
 import { createPgShareStore } from "./store/shares-pg";
+import type { TemplateStore } from "./store/templates";
+import { createFsTemplateStore } from "./store/templates-fs";
+import { createPgTemplateStore } from "./store/templates-pg";
 import type { ThemeStore } from "./store/themes";
 import { createFsThemeStore } from "./store/themes-fs";
 import { createPgThemeStore } from "./store/themes-pg";
@@ -56,6 +60,7 @@ interface Backend {
   oauthStore: OAuthStore;
   libraryStore: LibraryStore;
   themeStore: ThemeStore;
+  templateStore: TemplateStore;
   shares?: ShareStore;
   localUser: User | null;
 }
@@ -72,6 +77,7 @@ async function createBackend(cfg: Config): Promise<Backend> {
       oauthStore: new MemoryOAuthStore(),
       libraryStore: createFsLibraryStore(dataDir, LOCAL_USER_ID),
       themeStore: createFsThemeStore(dataDir, LOCAL_USER_ID),
+      templateStore: createFsTemplateStore(dataDir, LOCAL_USER_ID),
       localUser: { id: LOCAL_USER_ID, username: "local", role: "owner" },
     };
   }
@@ -96,6 +102,7 @@ async function createBackend(cfg: Config): Promise<Backend> {
     oauthStore: new PgOAuthStore(db),
     libraryStore: createPgLibraryStore(db),
     themeStore: createPgThemeStore(db),
+    templateStore: createPgTemplateStore(db),
     shares: createPgShareStore(db),
     localUser,
   };
@@ -149,6 +156,7 @@ const api = createApp({
   library: createLibraryService(libraryStore, limits, themeStore, events),
   events,
   themes,
+  templates: createTemplateService({ templates: backend.templateStore }),
   shares:
     backend.shares &&
     createShareService({ shares: backend.shares, library: libraryStore, limits, themes }),

@@ -118,4 +118,21 @@ describe("user isolation", () => {
     }
     expect((await ada("GET", `/themes/${theme.id}`)).body.name).toBe("mine");
   });
+  it("hides A's templates from B on every template route", async () => {
+    const { ada, bob } = await seed();
+    const tpl = (
+      await ada("POST", "/templates", { name: "mine", title: "t", source: "@startuml\n@enduml" })
+    ).body;
+    const listed = (await bob("GET", "/templates")).body as { builtin: boolean }[];
+    expect(listed.filter((t) => !t.builtin)).toEqual([]);
+    const calls: [string, string, unknown?][] = [
+      ["GET", `/templates/${tpl.id}`],
+      ["PATCH", `/templates/${tpl.id}`, { name: "hijack" }],
+      ["DELETE", `/templates/${tpl.id}`],
+    ];
+    for (const [method, path, body] of calls) {
+      expect((await bob(method, path, body)).status, `${method} ${path}`).toBe(404);
+    }
+    expect((await ada("GET", `/templates/${tpl.id}`)).body.name).toBe("mine");
+  });
 });
