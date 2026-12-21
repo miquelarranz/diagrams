@@ -277,7 +277,7 @@ describe("path routing", () => {
     window.history.replaceState(null, "", "/d/nope");
     stub(404);
     render(<App />);
-    expect(await screen.findByText(/Select a diagram/)).toBeInTheDocument();
+    expect(await screen.findByText(/No diagram open/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

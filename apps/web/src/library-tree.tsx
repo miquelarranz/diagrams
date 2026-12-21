@@ -2,6 +2,7 @@ import type { DiagramSummary, Folder } from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import * as api from "./api";
+import type { Creating } from "./new-menu";
 import { buildTree, isInside, type TreeNode } from "./tree";
 import { ConfirmDialog, Icon, IconButton, Menu, MenuItem } from "./ui";
 
@@ -22,9 +23,14 @@ const actionClass =
 export function LibraryTree({
   selectedId,
   onSelect,
+  creating = null,
+  onCreatingDone = () => {},
 }: {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  /** A diagram or folder being named at the top level (from the New menu). */
+  creating?: Creating | null;
+  onCreatingDone?: () => void;
 }) {
   const qc = useQueryClient();
   const folders = useQuery({ queryKey: ["folders"], queryFn: api.listFolders });
@@ -197,6 +203,42 @@ export function LibraryTree({
     </Menu>
   );
 
+  function submitRoot(e: FormEvent<HTMLFormElement>, what: Creating) {
+    e.preventDefault();
+    const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
+    onCreatingDone();
+    if (!name) return;
+    if (what === "folder") {
+      run(() => api.createFolder(name, null));
+    } else {
+      run(async () => {
+        const d = await api.createDiagram(name, null);
+        onSelect(d.id);
+      });
+    }
+  }
+
+  const rootNewRow = (what: Creating) => (
+    <li className="flex h-8 items-center gap-1 pr-1.5" style={{ paddingLeft: padFor(0) }}>
+      <span className="w-4" />
+      <Icon
+        name={what === "folder" ? "folder" : "diagram"}
+        className={`shrink-0 ${what === "folder" ? "text-folder" : "text-accent-fg"}`}
+      />
+      <form onSubmit={(e) => submitRoot(e, what)} className="min-w-0 flex-1">
+        <input
+          name="name"
+          aria-label={what === "folder" ? "New folder name" : "New diagram name"}
+          // biome-ignore lint/a11y/noAutofocus: the field appears on an explicit user action
+          autoFocus
+          onBlur={onCreatingDone}
+          onKeyDown={(e) => e.key === "Escape" && onCreatingDone()}
+          className="h-6 w-full rounded-row border border-accent-fg bg-card px-1.5 text-[13.5px] text-ink outline-none"
+        />
+      </form>
+    </li>
+  );
+
   const newRow = (parentId: string, depth: number) => {
     if (editing?.kind !== "new" || editing.parentId !== parentId) return null;
     return (
@@ -367,8 +409,9 @@ export function LibraryTree({
           drop(null);
         }}
       >
+        {creating && rootNewRow(creating)}
         {tree.map((n) => renderNode(n, 0))}
-        {tree.length === 0 && editing === null && (
+        {tree.length === 0 && editing === null && !creating && (
           <li className="px-3 py-4 text-sm text-muted">
             Nothing here yet. Use the New button to create your first diagram or folder.
           </li>

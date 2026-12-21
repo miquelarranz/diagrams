@@ -1,14 +1,16 @@
+import type { StarterTemplate } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Route, Switch, useLocation, useRoute } from "wouter";
 import { AccountMenu } from "./account-menu";
-import { fetchIsLocal, fetchMe, logout } from "./api";
-import { DiagramEditor, EmptyState } from "./diagram-editor";
+import { createDiagram, fetchIsLocal, fetchMe, logout } from "./api";
+import { DiagramEditor } from "./diagram-editor";
 import { LandingPage } from "./landing-page";
 import { LibraryTree } from "./library-tree";
 import { useLiveEvents } from "./live";
 import { LoginPage } from "./login-page";
 import { Logo } from "./logo";
+import { type Creating, EmptyState, NewMenu, TemplatesSection } from "./new-menu";
 import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
@@ -85,12 +87,28 @@ function Shell({
   onSignOut: () => void;
 }) {
   const { dark, toggle } = useTheme();
-  useLiveEvents(useQueryClient());
+  const qc = useQueryClient();
+  useLiveEvents(qc);
   const [, navigate] = useLocation();
   const [, params] = useRoute("/d/:id");
   const selectedId = params?.id ?? null;
   const setSelectedId = (id: string | null) => navigate(id ? `/d/${encodeURIComponent(id)}` : "/");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [creating, setCreating] = useState<Creating | null>(null);
+  const [templateError, setTemplateError] = useState<string | null>(null);
+  const fromTemplate = async (t: StarterTemplate) => {
+    setTemplateError(null);
+    try {
+      const d = await createDiagram(t.title, null, t.source);
+      await qc.invalidateQueries({ queryKey: ["diagrams"] });
+      setSelectedId(d.id);
+    } catch (e) {
+      setTemplateError(e instanceof Error ? e.message : "Could not create the diagram.");
+    }
+  };
+  const emptyState = (
+    <EmptyState onNewDiagram={() => setCreating("diagram")} onTemplate={fromTemplate} />
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -111,19 +129,28 @@ function Shell({
         <h1 className="px-[14px] pb-2.5 pt-3.5">
           <Logo />
         </h1>
+        <NewMenu
+          onCreate={setCreating}
+          onTemplate={fromTemplate}
+          onManageTemplates={() => navigate("/templates")}
+          onSearch={() => setSearchOpen(true)}
+        />
+        {templateError && (
+          <p role="alert" className="px-3 pb-1 text-sm text-danger">
+            {templateError}
+          </p>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <LibraryTree selectedId={selectedId} onSelect={setSelectedId} />
+          <LibraryTree
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            creating={creating}
+            onCreatingDone={() => setCreating(null)}
+          />
         </div>
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-[60px] shrink-0 items-center justify-end gap-3 px-6">
-          <button
-            type="button"
-            className="flex items-center gap-2 text-sm text-muted hover:text-accent-fg"
-            onClick={() => setSearchOpen(true)}
-          >
-            Search <kbd className="text-xs">Ctrl+K</kbd>
-          </button>
           <AccountMenu
             username={username}
             local={local}
@@ -135,10 +162,13 @@ function Shell({
         </header>
         <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6">
           <Switch>
-            <Route path="/d/:id">{(p) => <DiagramEditor key={p.id} id={p.id} />}</Route>
-            <Route>
-              <EmptyState />
+            <Route path="/d/:id">
+              {(p) => <DiagramEditor key={p.id} id={p.id} fallback={emptyState} />}
             </Route>
+            <Route path="/templates">
+              <TemplatesSection />
+            </Route>
+            <Route>{emptyState}</Route>
           </Switch>
         </main>
       </div>
