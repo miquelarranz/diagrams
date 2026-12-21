@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Route, Switch, useLocation, useRoute } from "wouter";
+import { AccountMenu } from "./account-menu";
 import { fetchIsLocal, fetchMe, logout } from "./api";
 import { DiagramEditor, EmptyState } from "./diagram-editor";
 import { LandingPage } from "./landing-page";
@@ -12,8 +13,7 @@ import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
 import { useTheme } from "./theme";
-import { ThemesPanel } from "./themes-panel";
-import { TransferButtons } from "./transfer-buttons";
+import { ToastHost } from "./ui";
 
 type Session = { status: "loading" } | { status: "out" } | { status: "in"; username: string };
 
@@ -54,15 +54,20 @@ function SignedInApp() {
   if (location === "/settings") return <SettingsPage onBack={() => navigate("/")} />;
   return (
     <QueryClientProvider client={client}>
-      <Shell
-        username={session.username}
-        local={local}
-        onSettings={() => navigate("/settings")}
-        onSignOut={() => {
-          client.clear();
-          return logout().then(() => setSession({ status: "out" }));
-        }}
-      />
+      <ToastHost>
+        <Shell
+          username={session.username}
+          local={local}
+          onSettings={() => navigate("/settings")}
+          onSignOut={() => {
+            client.clear();
+            return logout().then(() => {
+              navigate("/");
+              setSession({ status: "out" });
+            });
+          }}
+        />
+      </ToastHost>
     </QueryClientProvider>
   );
 }
@@ -97,54 +102,44 @@ function Shell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen bg-canvas">
       <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} onSelect={setSelectedId} />
-      <header className="flex items-center justify-between border-b border-line px-4 py-2">
-        <h1>
+      <nav
+        aria-label="Library"
+        className="flex w-[272px] shrink-0 flex-col border-r border-line bg-sidebar"
+      >
+        <h1 className="px-[14px] pb-2.5 pt-3.5">
           <Logo />
         </h1>
-        <div className="flex items-center gap-3 text-sm text-muted">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <LibraryTree selectedId={selectedId} onSelect={setSelectedId} />
+        </div>
+      </nav>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-[60px] shrink-0 items-center justify-end gap-3 px-6">
           <button
             type="button"
-            className="hover:text-accent-fg"
+            className="flex items-center gap-2 text-sm text-muted hover:text-accent-fg"
             onClick={() => setSearchOpen(true)}
           >
             Search <kbd className="text-xs">Ctrl+K</kbd>
           </button>
-          <TransferButtons />
-          {!local && <span>Signed in as {username}</span>}
-          <button
-            type="button"
-            className="hover:text-accent-fg"
-            aria-pressed={dark}
-            onClick={toggle}
-          >
-            {dark ? "Light mode" : "Dark mode"}
-          </button>
-          {!local && (
-            <>
-              <button type="button" className="hover:text-accent-fg" onClick={onSettings}>
-                Settings
-              </button>
-              <button type="button" className="hover:text-accent-fg" onClick={onSignOut}>
-                Sign out
-              </button>
-            </>
-          )}
-        </div>
-      </header>
-      <div className="flex min-h-0 flex-1">
-        <nav aria-label="Library" className="w-72 shrink-0 border-r border-line">
-          <LibraryTree selectedId={selectedId} onSelect={setSelectedId} />
-        </nav>
-        <main className="min-w-0 flex-1 p-6">
+          <AccountMenu
+            username={username}
+            local={local}
+            dark={dark}
+            onToggleDark={toggle}
+            onSettings={onSettings}
+            onSignOut={onSignOut}
+          />
+        </header>
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6">
           <Switch>
             <Route path="/d/:id">{(p) => <DiagramEditor key={p.id} id={p.id} />}</Route>
             <Route>
               <EmptyState />
             </Route>
           </Switch>
-          <ThemesPanel />
         </main>
       </div>
     </div>

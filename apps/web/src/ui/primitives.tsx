@@ -217,7 +217,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
       )}
     >
       <AvatarPrimitive.Fallback aria-label={name}>
-        {name.trim().charAt(0).toUpperCase() || "?"}
+        {name.trim().slice(0, 2).toUpperCase() || "?"}
       </AvatarPrimitive.Fallback>
     </AvatarPrimitive.Root>
   );
