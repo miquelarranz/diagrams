@@ -1,14 +1,40 @@
 import type { Diagram, Theme } from "@diagrams/shared";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { ApiError, getDiagram, listThemes, renderSvg, restoreRevision, saveDiagram } from "./api";
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { HistoryPanel } from "./history-panel";
 import { onLiveChange } from "./live";
+import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
+import { Button, Card, Icon, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
 
 export const RENDER_DELAY_MS = 400;
 export const SAVE_DELAY_MS = 800;
 export const RETRY_DELAY_MS = 4000;
+
+/**
+ * What the shell tells the editor: where to put the header controls (the shell's header row),
+ * whether share links exist (not in local mode) and what "Edit themes…" does.
+ */
+export type EditorShell = {
+  headerSlot: HTMLElement | null;
+  local: boolean;
+  onEditThemes: () => void;
+};
+export const EditorShellContext = createContext<EditorShell>({
+  headerSlot: null,
+  local: false,
+  onEditThemes: () => {},
+});
 
 type Status = "saved" | "saving" | "unsaved" | "error" | "conflict";
 const LABEL: Record<Status, string> = {
@@ -18,6 +44,97 @@ const LABEL: Record<Status, string> = {
   error: "Save failed, retrying…",
   conflict: "Conflict",
 };
+
+const STATUS_STYLE: Record<Status, string> = {
+  saved: "text-success",
+  saving: "text-muted",
+  unsaved: "text-ink-2",
+  error: "text-danger",
+  conflict: "text-danger",
+};
+
+/** The save state: its own colour, icon and words; `output` is a polite live region for screen readers. */
+function SaveState({ status }: { status: Status }) {
+  return (
+    <output
+      aria-live="polite"
+      data-status={status}
+      className={`flex items-center gap-1.5 text-[12.5px] font-medium ${STATUS_STYLE[status]}`}
+    >
+      {status === "saved" ? (
+        <Icon name="check" size={13} strokeWidth={2} />
+      ) : (
+        <span
+          aria-hidden="true"
+          className={`size-2 rounded-full ${
+            status === "saving"
+              ? "animate-pulse bg-muted"
+              : status === "unsaved"
+                ? "border-2 border-ink-2"
+                : "bg-danger"
+          }`}
+        />
+      )}
+      {LABEL[status]}
+    </output>
+  );
+}
+
+const DEFAULT_THEME = "default";
+
+/** "Default" (the user's default theme by name, or None), the built-in themes, then the user's own. */
+function ThemeMenu({
+  themes,
+  format,
+  themeId,
+  onChange,
+  onEdit,
+}: {
+  themes: Theme[];
+  format: Diagram["format"];
+  themeId: string | null;
+  onChange: (value: string) => void;
+  onEdit: () => void;
+}) {
+  const ofFormat = themes.filter((t) => t.format === format);
+  const builtin = ofFormat.filter((t) => t.builtin);
+  const own = ofFormat.filter((t) => !t.builtin);
+  const userDefault = ofFormat.find((t) => t.isDefault);
+  const current = ofFormat.find((t) => t.id === themeId);
+  const value = current ? current.id : DEFAULT_THEME;
+  const item = (id: string, name: string, hint?: string) => (
+    <MenuCheckItem
+      key={id}
+      checked={value === id}
+      onSelect={() => onChange(id === DEFAULT_THEME ? "" : id)}
+    >
+      {name}
+      {hint && <span className="ml-auto pl-4 text-xs text-muted">{hint}</span>}
+    </MenuCheckItem>
+  );
+  return (
+    <Menu
+      trigger={
+        <Button className="h-8 gap-2 px-3 font-medium">
+          <span className="text-muted">Theme</span>
+          <span className="font-semibold">{current ? current.name : "Default"}</span>
+          <Icon name="chevd" size={13} />
+        </Button>
+      }
+    >
+      <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+        Theme for this diagram
+      </div>
+      {item(DEFAULT_THEME, "Default", userDefault ? userDefault.name : "None")}
+      {builtin.map((t) => item(t.id, t.name))}
+      {own.map((t) => item(t.id, t.name))}
+      <MenuSeparator />
+      <MenuItem icon={<Icon name="gear" size={14} />} onSelect={onEdit}>
+        Edit themes…
+      </MenuItem>
+    </Menu>
+  );
+}
 
 /** The editor for one diagram. Mount it with `key={id}` so state resets on switch. */
 export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNode }) {
@@ -30,6 +147,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [preview, setPreview] = useState<string | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const shell = useContext(EditorShellContext);
   const [themes, setThemes] = useState<Theme[]>([]);
   // The diagram's own theme as the editor sees it; `themeDirty` marks a change not saved yet.
   const [themeId, setThemeId] = useState<string | null>(null);
@@ -261,73 +380,90 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   if (loadError) return <p role="alert">Could not load the diagram.</p>;
   if (!diagram) return null;
 
+  const header: ReactNode = (
+    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+      <h2 className="truncate text-lg font-semibold tracking-tight text-ink">{diagram.title}</h2>
+      <SaveState status={status} />
+      <div className="ml-auto flex items-center gap-2">
+        <ThemeMenu
+          themes={themes}
+          format={diagram.format}
+          themeId={themeId}
+          onChange={onThemeChange}
+          onEdit={shell.onEditThemes}
+        />
+        <Button
+          className="h-8 px-3 font-medium"
+          aria-pressed={showHistory}
+          onClick={() => setShowHistory((s) => !s)}
+        >
+          <Icon name="hist" size={14} />
+          History
+        </Button>
+        {!shell.local && (
+          <Button
+            variant="primary"
+            className="h-8 px-3 font-medium"
+            onClick={() => setShowShare(true)}
+          >
+            <Icon name="share" size={14} />
+            Share
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between pb-2">
-        <h2 className="text-xl">{diagram.title}</h2>
-        <div className="flex items-center gap-3 text-sm text-muted">
-          <output aria-live="polite" data-status={status}>
-            {LABEL[status]}
-          </output>
-          <label className="flex items-center gap-1">
-            Theme
-            <select
-              className="rounded border border-line bg-canvas px-1"
-              value={themeId ?? ""}
-              onChange={(e) => onThemeChange(e.target.value)}
-            >
-              <option value="">Default</option>
-              {themes
-                .filter((t) => t.format === diagram.format)
-                .map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="hover:text-accent-fg"
-            aria-pressed={showHistory}
-            onClick={() => setShowHistory((s) => !s)}
-          >
-            History
-          </button>
-        </div>
-      </div>
+      {shell.headerSlot ? (
+        createPortal(header, shell.headerSlot)
+      ) : (
+        <div className="flex h-[60px] shrink-0 items-center">{header}</div>
+      )}
+      {showShare && <ShareDialog diagramId={id} onClose={() => setShowShare(false)} />}
       {removed && (
-        <div role="alert" className="mb-2 border border-line p-2 text-sm">
+        <div
+          role="alert"
+          className="mb-3 rounded-row border border-line bg-card px-3 py-2 text-[13px] text-ink"
+        >
           This diagram was deleted outside the app. Your text is still here; copy it before leaving.
         </div>
       )}
       {status === "conflict" && !removed && (
-        <div role="alert" className="mb-2 flex items-center gap-3 border border-line p-2 text-sm">
+        <div
+          role="alert"
+          className="mb-3 flex items-center gap-3 rounded-row border border-danger bg-card px-3 py-2 text-[13px] text-ink"
+        >
           <span>This diagram was changed elsewhere.</span>
-          <button type="button" className="underline" onClick={() => void reload()}>
-            Reload theirs
-          </button>
-          <button type="button" className="underline" onClick={() => void keepMine()}>
-            Keep mine
-          </button>
+          <Button onClick={() => void reload()}>Reload theirs</Button>
+          <Button onClick={() => void keepMine()}>Keep mine</Button>
         </div>
       )}
-      <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 border border-line">
+      <div className="flex min-h-0 flex-1 gap-4">
+        <Card label="Source" className="min-w-0 flex-1">
           <SourceEditor value={source} onChange={onChange} />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col overflow-auto pl-3">
-          {renderError && (
-            <p role="alert" className="mb-2 text-sm">
-              {renderError}
-            </p>
-          )}
-          {preview ? (
-            <img src={preview} alt="Rendered diagram" className="max-w-full bg-paper" />
-          ) : (
-            !renderError && <p className="text-muted">Nothing to render yet.</p>
-          )}
-        </div>
+        </Card>
+        <Card label="Preview" className="min-w-0 flex-[1.05]">
+          <div className="flex h-full flex-col overflow-auto">
+            {renderError && (
+              <p role="alert" className="border-b border-line px-4 py-2 text-[13px] text-danger">
+                {renderError}
+              </p>
+            )}
+            <div className="flex flex-1 items-center justify-center p-4">
+              {preview ? (
+                <img
+                  src={preview}
+                  alt="Rendered diagram"
+                  className="max-w-full rounded-row bg-paper"
+                />
+              ) : (
+                !renderError && <p className="text-muted">Nothing to render yet.</p>
+              )}
+            </div>
+          </div>
+        </Card>
         {showHistory && (
           <HistoryPanel
             diagramId={id}

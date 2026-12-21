@@ -23,6 +23,9 @@
   --selected: #ffffff;
   --scrim: rgba(20, 22, 30, 0.3);
   --line-number: #c4c1ba;
+  --code-dim: #6b7280;
+  --code-key: #0e7490;
+  --code-arrow: #4f46e5;
   /* Rendered diagrams are drawn for light paper: same value in dark mode. */
   --paper: #f7f6f3;
   --shadow-card: 0 1px 2px rgba(20, 20, 30, 0.04);
@@ -49,6 +52,9 @@ html.dark {
   --selected: #2a2d33;
   --scrim: rgba(0, 0, 0, 0.55);
   --line-number: #8b929e;
+  --code-dim: #9ba2ad;
+  --code-key: #5fc4d9;
+  --code-arrow: #a5a1ff;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);

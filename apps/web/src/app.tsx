@@ -1,10 +1,10 @@
 import type { StarterTemplate } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Route, Switch, useLocation, useRoute } from "wouter";
 import { AccountMenu } from "./account-menu";
 import { createDiagram, fetchIsLocal, fetchMe, logout } from "./api";
-import { DiagramEditor } from "./diagram-editor";
+import { DiagramEditor, EditorShellContext } from "./diagram-editor";
 import { LandingPage } from "./landing-page";
 import { LibraryTree } from "./library-tree";
 import { useLiveEvents } from "./live";
@@ -109,6 +109,11 @@ function Shell({
   const emptyState = (
     <EmptyState onNewDiagram={() => setCreating("diagram")} onTemplate={fromTemplate} />
   );
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const editorShell = useMemo(
+    () => ({ headerSlot, local, onEditThemes: () => navigate("/themes") }),
+    [headerSlot, local, navigate],
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -150,7 +155,8 @@ function Shell({
         </div>
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[60px] shrink-0 items-center justify-end gap-3 px-6">
+        <header className="flex h-[60px] shrink-0 items-center gap-3 px-6">
+          <div ref={setHeaderSlot} className="flex min-w-0 flex-1 items-center" />
           <AccountMenu
             username={username}
             local={local}
@@ -163,7 +169,11 @@ function Shell({
         <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6">
           <Switch>
             <Route path="/d/:id">
-              {(p) => <DiagramEditor key={p.id} id={p.id} fallback={emptyState} />}
+              {(p) => (
+                <EditorShellContext.Provider value={editorShell}>
+                  <DiagramEditor key={p.id} id={p.id} fallback={emptyState} />
+                </EditorShellContext.Provider>
+              )}
             </Route>
             <Route path="/templates">
               <TemplatesSection />
