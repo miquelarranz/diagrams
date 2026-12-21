@@ -1,7 +1,7 @@
 import type { DiagramFormat } from "./library";
 
 export interface StarterTemplate {
-  id: "component" | "sequence" | "flow";
+  id: string;
   name: string;
   format: DiagramFormat;
   /** Title given to a new diagram made from it. */

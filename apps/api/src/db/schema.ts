@@ -62,6 +62,26 @@ export const themes = pgTable(
   ],
 );
 
+/** A user's starter diagram. Names are unique per user, ignoring case and surrounding spaces. */
+export const templates = pgTable(
+  "templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    format: text("format").notNull().default("plantuml"),
+    title: text("title").notNull(),
+    source: text("source").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("templates_user_idx").on(t.userId),
+    uniqueIndex("templates_user_name_idx").on(t.userId, sql`lower(btrim(${t.name}))`),
+  ],
+);
+
 export const diagrams = pgTable(
   "diagrams",
   {
