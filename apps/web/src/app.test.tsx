@@ -15,12 +15,11 @@ describe("App", () => {
       vi.fn(() => json(401, { error: "unauthorized", message: "sign in required" })),
     );
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Diagrams" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Request access" })).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^mailto:/),
-    );
-    expect(screen.getAllByRole("img").length).toBeGreaterThanOrEqual(3);
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    for (const link of screen.getAllByRole("link", { name: "Request access" })) {
+      expect(link).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
+    }
+    expect(screen.getAllByRole("img")).toHaveLength(3);
   });
 
   it("shows the login page without a session and signs in", async () => {
@@ -33,7 +32,9 @@ describe("App", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: "Sign in" }))[0] as HTMLElement,
+    );
     await userEvent.type(await screen.findByLabelText("Username"), "ada");
     await userEvent.type(screen.getByLabelText("Password"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -50,11 +51,49 @@ describe("App", () => {
       ),
     );
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: "Sign in" }))[0] as HTMLElement,
+    );
     await userEvent.type(await screen.findByLabelText("Username"), "ada");
     await userEvent.type(screen.getByLabelText("Password"), "bad");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("invalid username or password");
+  });
+
+  it("shows the too-many-attempts message after repeated failures", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        json(429, { error: "rate_limited", message: "too many failed attempts, try again later" }),
+      ),
+    );
+    render(<App />);
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: "Sign in" }))[0] as HTMLElement,
+    );
+    await userEvent.type(await screen.findByLabelText("Username"), "ada");
+    await userEvent.type(screen.getByLabelText("Password"), "bad");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("too many failed attempts");
+    expect(screen.getByRole("link", { name: "Request access" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("mailto:"),
+    );
+  });
+
+  it("shows the landing page with its headline, images and capabilities", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => json(401, { error: "unauthorized", message: "x" })),
+    );
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "Write diagrams as text. See them drawn as you type.",
+    );
+    expect(screen.getByText("Organise, share and edit them with Claude.")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Request access" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("img")).toHaveLength(3);
+    expect(screen.getByText("Works with Claude over MCP")).toBeInTheDocument();
   });
 
   it("skips the login page when the API already has a user (AUTH_MODE=none)", async () => {

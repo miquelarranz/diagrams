@@ -1,5 +1,10 @@
 import { type FormEvent, useState } from "react";
 import { login } from "./api";
+import { REQUEST_ACCESS_HREF } from "./landing-page";
+import { LogoIcon } from "./logo";
+import { Button, Field, inputClass } from "./ui";
+
+const REQUEST_ACCESS = "Request access";
 
 export function LoginPage({ onSignedIn }: { onSignedIn: (username: string) => void }) {
   const [username, setUsername] = useState("");
@@ -22,43 +27,55 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (username: string) => vo
   }
 
   return (
-    <main className="mx-auto max-w-sm p-8">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
-      <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          Username
-          <input
-            className="rounded border px-2 py-1"
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Password
-          <input
-            className="rounded border px-2 py-1"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded bg-accent px-3 py-1.5 text-white disabled:opacity-50"
-        >
-          Sign in
-        </button>
-      </form>
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-8 text-ink">
+      <div className="w-full max-w-[380px] rounded-dialog border border-line bg-card px-7 py-[30px] shadow-card">
+        <div className="mb-[18px]">
+          <LogoIcon size={40} />
+        </div>
+        <h1 className="text-[22px] font-bold tracking-[-0.02em]">Sign in</h1>
+        <p className="mb-5 mt-1 text-[13.5px] text-muted">to your diagrams</p>
+        <form onSubmit={submit} className="flex flex-col gap-3.5">
+          <Field label="Username">
+            {(id) => (
+              <input
+                id={id}
+                className={inputClass}
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+              />
+            )}
+          </Field>
+          <Field label="Password">
+            {(id) => (
+              <input
+                id={id}
+                className={inputClass}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            )}
+          </Field>
+          {error && (
+            <p role="alert" className="text-[13px] text-danger">
+              {error}
+            </p>
+          )}
+          <Button type="submit" variant="primary" disabled={busy} className="mt-1.5 h-10">
+            Sign in
+          </Button>
+        </form>
+        <p className="mt-3.5 text-center text-[13px] text-muted">
+          No account?{" "}
+          <a href={REQUEST_ACCESS_HREF} className="font-semibold text-accent-fg">
+            {REQUEST_ACCESS}
+          </a>
+        </p>
+      </div>
     </main>
   );
 }
