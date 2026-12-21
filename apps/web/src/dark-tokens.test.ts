@@ -57,7 +57,7 @@ describe("dark palette", () => {
     expect(light.paper).toBe("#f7f6f3");
   });
 
-  it.each(["ink", "ink-2", "muted", "accent-fg", "folder", "success", "danger"])(
+  it.each(["ink", "ink-2", "muted", "accent-fg", "folder", "success", "danger", "line-number"])(
     "%s is 4.5:1 on canvas, sidebar and card",
     (token) => {
       for (const bg of ["canvas", "sidebar", "card"]) {
