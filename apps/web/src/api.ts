@@ -1,6 +1,7 @@
 import type {
   AccessToken,
   CreatedAccessToken,
+  CreateTemplateInput,
   CreateThemeInput,
   Diagram,
   DiagramSummary,
@@ -11,7 +12,9 @@ import type {
   RevisionSummary,
   SharedDiagram,
   ShareLink,
+  Template,
   Theme,
+  UpdateTemplateInput,
   UpdateThemeInput,
   User,
 } from "@diagrams/shared";
@@ -159,6 +162,12 @@ export const createTheme = (input: CreateThemeInput) => call<Theme>("POST", "/th
 export const updateTheme = (id: string, input: UpdateThemeInput) =>
   call<Theme>("PATCH", `/themes/${id}`, input);
 export const deleteTheme = (id: string) => call<void>("DELETE", `/themes/${id}`);
+export const listTemplates = () => call<Template[]>("GET", "/templates");
+export const createTemplate = (input: CreateTemplateInput) =>
+  call<Template>("POST", "/templates", input);
+export const updateTemplate = (id: string, input: UpdateTemplateInput) =>
+  call<Template>("PATCH", `/templates/${id}`, input);
+export const deleteTemplate = (id: string) => call<void>("DELETE", `/templates/${id}`);
 /** Renames through a save: reads the current version first, so a rename never fails on a stale one. */
 export async function renameDiagram(id: string, title: string): Promise<Diagram> {
   const current = await call<Diagram>("GET", `/diagrams/${id}`);
