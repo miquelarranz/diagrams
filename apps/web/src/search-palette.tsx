@@ -44,7 +44,7 @@ export function SearchPalette({
       <Command
         shouldFilter={false}
         label="Search diagrams"
-        className="w-full max-w-lg rounded border border-rule bg-bg text-fg shadow-lg"
+        className="w-full max-w-lg rounded border border-line bg-canvas text-ink shadow-lg"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === "Escape") onOpenChange(false);
@@ -55,7 +55,7 @@ export function SearchPalette({
           value={input}
           onValueChange={setInput}
           placeholder="Search diagrams by title or source…"
-          className="w-full border-b border-rule bg-transparent px-4 py-3 outline-none"
+          className="w-full border-b border-line bg-transparent px-4 py-3 outline-none"
         />
         <Command.List className="max-h-80 overflow-auto p-2">
           {results.isError && (
@@ -77,7 +77,7 @@ export function SearchPalette({
                 onSelect(d.id);
                 onOpenChange(false);
               }}
-              className="cursor-pointer rounded px-2 py-2 text-sm data-[selected=true]:bg-rule"
+              className="cursor-pointer rounded px-2 py-2 text-sm data-[selected=true]:bg-line"
             >
               {d.title}
             </Command.Item>

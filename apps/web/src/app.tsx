@@ -94,8 +94,8 @@ function Shell({
   return (
     <div className="flex h-screen flex-col">
       <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} onSelect={setSelectedId} />
-      <header className="flex items-center justify-between border-b border-rule px-4 py-2">
-        <h1 className="font-heading text-xl">Diagrams</h1>
+      <header className="flex items-center justify-between border-b border-line px-4 py-2">
+        <h1 className="text-xl">Diagrams</h1>
         <div className="flex items-center gap-3 text-sm text-muted">
           <button type="button" className="hover:text-accent" onClick={() => setSearchOpen(true)}>
             Search <kbd className="text-xs">Ctrl+K</kbd>
@@ -118,7 +118,7 @@ function Shell({
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Library" className="w-72 shrink-0 border-r border-rule">
+        <nav aria-label="Library" className="w-72 shrink-0 border-r border-line">
           <LibraryTree selectedId={selectedId} onSelect={setSelectedId} />
         </nav>
         <main className="min-w-0 flex-1 p-6">

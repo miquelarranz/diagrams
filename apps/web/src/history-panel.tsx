@@ -16,8 +16,8 @@ export function HistoryPanel({
     queryFn: () => listRevisions(diagramId),
   });
   return (
-    <section aria-label="History" className="w-60 shrink-0 overflow-auto border-l border-rule p-3">
-      <h2 className="font-heading text-lg">History</h2>
+    <section aria-label="History" className="w-60 shrink-0 overflow-auto border-l border-line p-3">
+      <h2 className="text-lg">History</h2>
       {isPending && <p className="text-sm text-muted">Loading…</p>}
       {isError && (
         <p role="alert" className="text-sm">
