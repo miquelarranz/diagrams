@@ -36,7 +36,7 @@ function SignedInApp() {
   const [session, setSession] = useState<Session>({ status: "loading" });
   const [local, setLocal] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
-  const [location, navigate] = useLocation();
+  const [, navigate] = useLocation();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
@@ -56,7 +56,6 @@ function SignedInApp() {
   if (session.status === "out") {
     return <LoginPage onSignedIn={(username) => setSession({ status: "in", username })} />;
   }
-  if (location === "/settings") return <SettingsPage onBack={() => navigate("/")} />;
   return (
     <QueryClientProvider client={client}>
       <ToastHost>
@@ -200,6 +199,9 @@ function Shell({
         <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6">
           <UnsavedContext.Provider value={setDirty}>
             <Switch>
+              <Route path="/settings">
+                <SettingsPage />
+              </Route>
               <Route path="/themes/new">
                 <NewThemePage />
               </Route>
