@@ -15,7 +15,7 @@ import { HistoryPanel } from "./history-panel";
 import { onLiveChange } from "./live";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
-import { Button, Card, Dialog, Icon, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
+import { Button, Card, Icon, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
 
 export const RENDER_DELAY_MS = 400;
 export const SAVE_DELAY_MS = 800;
@@ -421,9 +421,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       ) : (
         <div className="flex h-[60px] shrink-0 items-center">{header}</div>
       )}
-      <Dialog open={showShare} onOpenChange={setShowShare} title="Share">
-        <ShareDialog diagramId={id} onClose={() => setShowShare(false)} />
-      </Dialog>
+      {showShare && <ShareDialog diagramId={id} onClose={() => setShowShare(false)} />}
       {removed && (
         <div
           role="alert"
