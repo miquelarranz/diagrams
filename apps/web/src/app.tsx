@@ -6,6 +6,7 @@ import { LandingPage } from "./landing-page";
 import { LibraryTree } from "./library-tree";
 import { useLiveEvents } from "./live";
 import { LoginPage } from "./login-page";
+import { Logo } from "./logo";
 import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
@@ -95,7 +96,9 @@ function Shell({
     <div className="flex h-screen flex-col">
       <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} onSelect={setSelectedId} />
       <header className="flex items-center justify-between border-b border-line px-4 py-2">
-        <h1 className="text-xl">Diagrams</h1>
+        <h1>
+          <Logo />
+        </h1>
         <div className="flex items-center gap-3 text-sm text-muted">
           <button type="button" className="hover:text-accent" onClick={() => setSearchOpen(true)}>
             Search <kbd className="text-xs">Ctrl+K</kbd>
