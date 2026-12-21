@@ -1,7 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DiagramEditor, RENDER_DELAY_MS, RETRY_DELAY_MS, SAVE_DELAY_MS } from "./diagram-editor";
+import {
+  DiagramEditor,
+  EditorShellContext,
+  RENDER_DELAY_MS,
+  RETRY_DELAY_MS,
+  SAVE_DELAY_MS,
+} from "./diagram-editor";
 import { emit } from "./live";
 
 vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
@@ -36,15 +42,28 @@ function mockFetch(handler: Handler) {
 }
 const svg = () => Promise.resolve(new Response("<svg/>", { status: 200 }));
 
-function mount() {
+function mount(shell?: Partial<{ local: boolean; onEditThemes: () => void }>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <DiagramEditor id="d1" />
+      <EditorShellContext.Provider
+        value={{ headerSlot: null, local: false, onEditThemes: () => {}, ...shell }}
+      >
+        <DiagramEditor id="d1" />
+      </EditorShellContext.Provider>
     </QueryClientProvider>,
   );
 }
 const flush = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** Opens the header theme menu (Radix opens on Enter). */
+const openThemes = async () => {
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Theme/ }), { key: "Enter" });
+  await flush(0);
+};
+const pick = async (name: string | RegExp) => {
+  await openThemes();
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name }));
+};
 const type = (text: string) =>
   fireEvent.change(screen.getByLabelText("PlantUML source"), { target: { value: text } });
 
@@ -220,7 +239,7 @@ describe("DiagramEditor", () => {
     });
     mount();
     await flush(0);
-    fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "t1" } });
+    await pick("Night");
     await flush(SAVE_DELAY_MS);
     const calls = fn.mock.calls.map(([u, i]) => [u, (i as RequestInit | undefined)?.body]);
     const put = calls.find(([, b]) => typeof b === "string" && b.includes("expectedVersion"));
@@ -231,10 +250,72 @@ describe("DiagramEditor", () => {
       ),
     ).toBe(true);
 
-    fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "" } });
+    await pick(/^Default/);
     await flush(SAVE_DELAY_MS);
     const puts = fn.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === "PUT");
     expect(JSON.parse(((puts[1]?.[1] ?? {}) as RequestInit).body as string).themeId).toBeNull();
+  });
+
+  it("lists Default (with the user's default by name), built-ins, then own themes of the format", async () => {
+    themes = [
+      { id: "mine", name: "Mine", format: "plantuml", builtin: false, isDefault: true },
+      { id: "blueprint", name: "Blueprint", format: "plantuml", builtin: true },
+      { id: "other", name: "Other format", format: "mermaid", builtin: false },
+    ];
+    mockFetch((m, url) => {
+      if (url.endsWith("/render")) return svg();
+      if (url.endsWith("/diagrams/d1") && m === "GET") return json(200, diagram(1, "a"));
+      return null;
+    });
+    mount();
+    await flush(0);
+    await openThemes();
+    const items = screen.getAllByRole("menuitemcheckbox").map((i) => i.textContent);
+    expect(items).toEqual(["DefaultMine", "Blueprint", "Mine"]);
+    expect(screen.getByRole("menuitem", { name: "Edit themes…" })).toBeInTheDocument();
+  });
+
+  it("shows None when there is no default theme, and opens the themes section", async () => {
+    const onEditThemes = vi.fn();
+    mockFetch((m, url) => {
+      if (url.endsWith("/render")) return svg();
+      if (url.endsWith("/diagrams/d1") && m === "GET") return json(200, diagram(1, "a"));
+      return null;
+    });
+    mount({ onEditThemes });
+    await flush(0);
+    await openThemes();
+    expect(screen.getByRole("menuitemcheckbox", { name: /None/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit themes…" }));
+    expect(onEditThemes).toHaveBeenCalled();
+  });
+
+  it("hides Share in local mode", async () => {
+    mockFetch((m, url) => {
+      if (url.endsWith("/render")) return svg();
+      if (url.endsWith("/diagrams/d1") && m === "GET") return json(200, diagram(1, "a"));
+      return null;
+    });
+    mount({ local: true });
+    await flush(0);
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+  });
+
+  it("announces each save state in a live region", async () => {
+    mockFetch((m, url) => {
+      if (url.endsWith("/render")) return svg();
+      if (url.endsWith("/diagrams/d1") && m === "GET") return json(200, diagram(1, "a"));
+      return null;
+    });
+    mount();
+    await flush(0);
+    const out = screen.getByRole("status");
+    expect(out).toHaveAttribute("aria-live", "polite");
+    expect(out).toHaveTextContent("Saved");
+    type("b");
+    expect(out).toHaveTextContent("Unsaved changes");
+    expect(out).toHaveAttribute("data-status", "unsaved");
   });
 
   describe("live updates", () => {

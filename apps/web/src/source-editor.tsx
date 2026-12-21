@@ -1,6 +1,15 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  keymap,
+  lineNumbers,
+  MatchDecorator,
+  ViewPlugin,
+  type ViewUpdate,
+} from "@codemirror/view";
 import { useEffect, useRef } from "react";
 
 /** Colours come from the CSS variables, so the editor follows the `.dark` class. */
@@ -15,10 +24,42 @@ const theme = EditorView.theme({
   },
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },
   "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: "inherit", lineHeight: "22px" },
+  ".cm-puml-dim": { color: "var(--code-dim)" },
+  ".cm-puml-key": { color: "var(--code-key)" },
+  ".cm-puml-arrow": { color: "var(--code-arrow)" },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--accent-soft)",
   },
 });
+
+/** Light-weight PlantUML colouring: directives dim, keywords teal, arrows indigo. */
+const highlighter = new MatchDecorator({
+  regexp:
+    /^@(?:startuml|enduml).*$|^(?:skinparam|!theme|left to right direction|top to bottom direction).*$|<?[-.]+(?:\[[^\]]*\])?[-.]*>+|'.*$/gm,
+  decoration: (m) => {
+    const t = m[0];
+    const cls =
+      t.startsWith("@") || t.startsWith("'")
+        ? "cm-puml-dim"
+        : /^[<.-]/.test(t)
+          ? "cm-puml-arrow"
+          : "cm-puml-key";
+    return Decoration.mark({ class: cls });
+  },
+});
+const highlight = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = highlighter.createDeco(view);
+    }
+    update(u: ViewUpdate) {
+      this.decorations = highlighter.updateDeco(u, this.decorations);
+    }
+  },
+  { decorations: (v) => v.decorations },
+);
 
 /**
  * CodeMirror 6 over a string. `value` is applied when it differs from the document
@@ -44,6 +85,7 @@ export function SourceEditor({
         extensions: [
           theme,
           lineNumbers(),
+          highlight,
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.lineWrapping,
@@ -65,5 +107,5 @@ export function SourceEditor({
     }
   }, [value]);
 
-  return <div ref={host} className="h-full overflow-auto font-mono text-sm" />;
+  return <div ref={host} className="h-full overflow-auto pt-3 font-mono text-[13px]" />;
 }
