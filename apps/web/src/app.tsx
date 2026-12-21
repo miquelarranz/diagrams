@@ -1,4 +1,4 @@
-import type { StarterTemplate } from "@diagrams/shared";
+import type { Template } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Route, Switch, useLocation, useRoute } from "wouter";
@@ -15,6 +15,7 @@ import { type Creating, EmptyState, NewMenu, TemplatesSection } from "./new-menu
 import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
+import { NewTemplate, TemplatePage } from "./template-page";
 import { useTheme } from "./theme";
 import { NewThemePage, ThemePage } from "./theme-page";
 import { ConfirmDialog, ToastHost } from "./ui";
@@ -113,7 +114,7 @@ function Shell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [creating, setCreating] = useState<Creating | null>(null);
   const [templateError, setTemplateError] = useState<string | null>(null);
-  const fromTemplate = async (t: StarterTemplate) => {
+  const fromTemplate = async (t: Template) => {
     setTemplateError(null);
     try {
       const d = await createDiagram(t.title, null, t.source);
@@ -212,6 +213,12 @@ function Shell({
                     <DiagramEditor key={p.id} id={p.id} fallback={emptyState} />
                   </EditorShellContext.Provider>
                 )}
+              </Route>
+              <Route path="/templates/new">
+                <NewTemplate />
+              </Route>
+              <Route path="/templates/:id">
+                {(p) => <TemplatePage id={decodeURIComponent(p.id)} />}
               </Route>
               <Route path="/templates">
                 <TemplatesSection />

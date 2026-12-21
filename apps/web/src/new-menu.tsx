@@ -1,4 +1,7 @@
-import { STARTER_TEMPLATES, type StarterTemplate } from "@diagrams/shared";
+import type { Template } from "@diagrams/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import { listTemplates } from "./api";
 import { Button, Icon, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from "./ui";
 
 export type Creating = "diagram" | "folder";
@@ -6,11 +9,12 @@ export type Creating = "diagram" | "folder";
 /** Run after the menu has finished closing, so its focus handling cannot steal focus back. */
 const afterMenu = (fn: () => void) => setTimeout(fn, 0);
 
-/** The built-in starter templates as menu items (until user templates have their own list). */
-export function TemplateItems({ onPick }: { onPick: (t: StarterTemplate) => void }) {
+/** Built-in and own templates as menu items. */
+export function TemplateItems({ onPick }: { onPick: (t: Template) => void }) {
+  const templates = useQuery({ queryKey: ["templates"], queryFn: listTemplates });
   return (
     <>
-      {STARTER_TEMPLATES.map((t) => (
+      {(templates.data ?? []).map((t) => (
         <MenuItem key={t.id} icon={<Icon name="tpl" />} onSelect={() => onPick(t)}>
           {t.name}
         </MenuItem>
@@ -27,7 +31,7 @@ export function NewMenu({
   onSearch,
 }: {
   onCreate: (what: Creating) => void;
-  onTemplate: (t: StarterTemplate) => void;
+  onTemplate: (t: Template) => void;
   onManageTemplates: () => void;
   onSearch: () => void;
 }) {
@@ -80,7 +84,7 @@ export function EmptyState({
   onTemplate,
 }: {
   onNewDiagram: () => void;
-  onTemplate: (t: StarterTemplate) => void;
+  onTemplate: (t: Template) => void;
 }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
@@ -112,16 +116,19 @@ export function EmptyState({
   );
 }
 
-/** The Templates section: the built-in starters until user templates are listed here. */
+/** The Templates section: built-in and own templates, each opening its page. */
 export function TemplatesSection() {
+  const templates = useQuery({ queryKey: ["templates"], queryFn: listTemplates });
   return (
     <section aria-label="Templates" className="py-4">
       <h2 className="pb-3 text-xl">Templates</h2>
       <ul className="flex max-w-md flex-col gap-1.5">
-        {STARTER_TEMPLATES.map((t) => (
+        {(templates.data ?? []).map((t) => (
           <li key={t.id} className="flex items-center gap-2 text-sm text-ink">
             <Icon name="tpl" className="text-muted" />
-            {t.name}
+            <Link href={`/templates/${encodeURIComponent(t.id)}`} className="hover:underline">
+              {t.name}
+            </Link>
           </li>
         ))}
       </ul>

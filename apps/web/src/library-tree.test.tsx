@@ -37,6 +37,7 @@ function mockApi(
     if (url.endsWith("/folders")) return json(200, opts.folders ?? []);
     if (url.endsWith("/diagrams")) return json(200, opts.diagrams ?? []);
     if (url.endsWith("/themes")) return json(200, []);
+    if (url.endsWith("/templates")) return json(200, []);
     return json(200, {});
   });
   vi.stubGlobal("fetch", fn);

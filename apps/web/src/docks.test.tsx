@@ -15,8 +15,22 @@ const theme = (id: string, name: string, builtin: boolean, isDefault = false) =>
   updatedAt: "",
 });
 
+const builtinTemplates = [
+  ["component", "Component"],
+  ["sequence", "Sequence"],
+  ["flow", "Flow"],
+].map(([id, name]) => ({ id, name, builtin: true, format: "plantuml", title: name, source: "" }));
+let userTemplates: unknown[] = [];
+
 function setup(themes: () => Promise<Response>) {
-  vi.stubGlobal("fetch", vi.fn(themes));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) =>
+      url.endsWith("/templates")
+        ? Promise.resolve(new Response(JSON.stringify([...builtinTemplates, ...userTemplates])))
+        : themes(),
+    ),
+  );
   const onNavigate = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -28,7 +42,10 @@ function setup(themes: () => Promise<Response>) {
 }
 const ok = (body: unknown) => () => Promise.resolve(new Response(JSON.stringify(body)));
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  userTemplates = [];
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Docks", () => {
@@ -37,7 +54,9 @@ describe("Docks", () => {
     const themes = screen.getByRole("button", { name: /Themes/ });
     expect(themes).toHaveAttribute("aria-expanded", "false");
     expect(await screen.findByText("2")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Templates/ })).toHaveTextContent("3");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Templates/ })).toHaveTextContent("3"),
+    );
     await userEvent.click(themes);
     expect(themes).toHaveAttribute("aria-expanded", "true");
   });
@@ -73,11 +92,14 @@ describe("Docks", () => {
     expect(screen.getAllByRole("button", { name: /Plain|New theme/ })).toHaveLength(2);
   });
 
-  it("lists the starter templates and navigates", async () => {
+  it("lists built-in and own templates and navigates", async () => {
+    userTemplates = [{ ...builtinTemplates[0], id: "u1", name: "Mine", builtin: false }];
     const nav = setup(ok([]));
     await userEvent.click(screen.getByRole("button", { name: /Templates/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Sequence" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sequence" }));
     expect(nav).toHaveBeenCalledWith("/templates/sequence");
+    await userEvent.click(screen.getByRole("button", { name: "Mine" }));
+    expect(nav).toHaveBeenCalledWith("/templates/u1");
     await userEvent.click(screen.getByRole("button", { name: "New template" }));
     expect(nav).toHaveBeenCalledWith("/templates/new");
   });

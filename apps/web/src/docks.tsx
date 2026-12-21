@@ -1,7 +1,6 @@
-import { STARTER_TEMPLATES } from "@diagrams/shared";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { listThemes } from "./api";
+import { listTemplates, listThemes } from "./api";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger, Icon } from "./ui";
 
 function useRemembered(key: string): [boolean, (open: boolean) => void] {
@@ -117,6 +116,10 @@ export function Docks({ onNavigate }: { onNavigate: (path: string) => void }) {
   const themes = useQuery({ queryKey: ["themes"], queryFn: listThemes });
   const builtinThemes = themes.data?.filter((t) => t.builtin) ?? [];
   const ownThemes = themes.data?.filter((t) => !t.builtin) ?? [];
+  const templates = useQuery({ queryKey: ["templates"], queryFn: listTemplates });
+  const builtinTemplates = templates.data?.filter((t) => t.builtin) ?? [];
+  const ownTemplates = templates.data?.filter((t) => !t.builtin) ?? [];
+  const openTemplate = (id: string) => onNavigate(`/templates/${encodeURIComponent(id)}`);
   return (
     <div className="shrink-0 border-t border-line bg-sidebar pt-1">
       <Dock id="themes" title="Themes" icon="drop" count={themes.data?.length ?? null}>
@@ -154,20 +157,34 @@ export function Docks({ onNavigate }: { onNavigate: (path: string) => void }) {
           </>
         )}
       </Dock>
-      <Dock id="templates" title="Templates" icon="tpl" count={STARTER_TEMPLATES.length} separated>
-        <Group label="Built-in">
-          {STARTER_TEMPLATES.map((t) => (
-            <Item
-              key={t.id}
-              icon="tpl"
-              label={t.name}
-              onClick={() => onNavigate(`/templates/${encodeURIComponent(t.id)}`)}
-            />
-          ))}
-        </Group>
-        <Group label="Yours">
-          <NewLink label="New template" onClick={() => onNavigate("/templates/new")} />
-        </Group>
+      <Dock
+        id="templates"
+        title="Templates"
+        icon="tpl"
+        count={templates.data?.length ?? null}
+        separated
+      >
+        {templates.isPending ? (
+          <p className="py-2 pl-[62px] text-[13px] text-muted">Loading…</p>
+        ) : templates.isError ? (
+          <p role="alert" className="py-2 pl-[62px] pr-4 text-[13px] text-danger">
+            Could not load templates
+          </p>
+        ) : (
+          <>
+            <Group label="Built-in">
+              {builtinTemplates.map((t) => (
+                <Item key={t.id} icon="tpl" label={t.name} onClick={() => openTemplate(t.id)} />
+              ))}
+            </Group>
+            <Group label="Yours">
+              {ownTemplates.map((t) => (
+                <Item key={t.id} icon="tpl" label={t.name} onClick={() => openTemplate(t.id)} />
+              ))}
+              <NewLink label="New template" onClick={() => onNavigate("/templates/new")} />
+            </Group>
+          </>
+        )}
       </Dock>
     </div>
   );

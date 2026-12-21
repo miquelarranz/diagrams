@@ -36,6 +36,11 @@ function mockApi(diagrams: unknown[] = []) {
       if (url.endsWith(`/diagrams/${D1}`))
         return json(200, { ...diagram, source: "@startuml\n@enduml" });
       if (url.endsWith("/themes")) return json(200, []);
+      if (url.endsWith("/templates"))
+        return json(
+          200,
+          STARTER_TEMPLATES.map((t) => ({ ...t, builtin: true })),
+        );
       if (url.includes("/search")) return json(200, []);
       return json(200, {});
     }),
