@@ -12,7 +12,7 @@ docker run --rm -v ~/diagrams:/data -p 127.0.0.1:8080:8080 --user "$(id -u):$(id
 
 Open <http://localhost:8080>. Or with compose: `docker compose -f docker-compose.local.yml up --build` (the folder is `./diagrams`).
 
-**Localhost only.** Local mode has no sign-in, so anyone who can reach the port can read and change your diagrams. Keep the `127.0.0.1:` in `-p 127.0.0.1:8080:8080` (without it Docker publishes on every network interface). The image sets `IN_CONTAINER=true` so the app binds `0.0.0.0` inside the container; outside Docker the app still refuses `AUTH_MODE=none` on a non-local `HOST`. The UI hides accounts, sign-out, settings and invites, and share links are not available in this mode.
+**Localhost only.** Local mode has no sign-in, so anyone who can reach the port can read and change your diagrams. Keep the `127.0.0.1:` in `-p 127.0.0.1:8080:8080` (without it Docker publishes on every network interface). The image sets `IN_CONTAINER=true` so the app binds `0.0.0.0` inside the container; outside Docker the app still refuses `AUTH_MODE=none` on a non-local `HOST`. The UI hides accounts, sign-out and settings, and share links are not available in this mode.
 
 ## The folder
 
@@ -33,7 +33,7 @@ The hosted install (Postgres, `AUTH_MODE=required`) has what the local one does 
 | | Local (Docker, folder) | Hosted |
 | --- | --- | --- |
 | Storage | `.puml` files in a folder | Postgres |
-| Accounts, sign-in, invites | none (single user, localhost only) | yes, owner plus invited members |
+| Accounts, sign-in | none (single user, localhost only) | yes, accounts made by command |
 | Share links | no | yes, read-only public links |
 | MCP auth | none | personal access tokens, claude.ai OAuth connector |
 

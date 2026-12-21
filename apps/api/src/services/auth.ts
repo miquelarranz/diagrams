@@ -78,8 +78,8 @@ export function createAuthService(options: {
   // Checked when the user is unknown, so both failures cost the same time.
   const dummyHash = hashPassword("not-a-real-password");
 
-  const toUser = (r: { id: string; username: string; role: User["role"] } | null) =>
-    r ? { id: r.id, username: r.username, role: r.role } : null;
+  const toUser = (r: { id: string; username: string } | null) =>
+    r ? { id: r.id, username: r.username } : null;
 
   return {
     sessionTtlSeconds: options.sessionTtlSeconds,
@@ -149,7 +149,7 @@ export function createAuthService(options: {
     async login(username, password) {
       const record = await options.users.findByUsername(username);
       const ok = await verifyPassword(password, record?.passwordHash ?? (await dummyHash));
-      return record && ok ? { id: record.id, username: record.username, role: record.role } : null;
+      return record && ok ? { id: record.id, username: record.username } : null;
     },
 
     createSession(user) {
@@ -175,7 +175,7 @@ export function createAuthService(options: {
         return null;
       }
       const record = await options.users.findById(uid);
-      return record ? { id: record.id, username: record.username, role: record.role } : null;
+      return record ? { id: record.id, username: record.username } : null;
     },
   };
 }

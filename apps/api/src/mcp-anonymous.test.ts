@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { withMcp } from "./mcp-endpoint";
 
 const api = new Hono();
-api.get("/auth/me", (c) => c.json({ id: "local", username: "local", role: "owner" }));
+api.get("/auth/me", (c) => c.json({ id: "local", username: "local" }));
 api.get("/diagrams", (c) => c.json([]));
 
 const call = (app: Hono) =>

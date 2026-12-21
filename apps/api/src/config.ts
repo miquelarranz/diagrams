@@ -33,7 +33,6 @@ const configSchema = z
     AUTH_MODE: authModeSchema.default("required"),
     SESSION_SECRET: z.string().min(32).optional(),
     SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
-    INVITE_TTL_DAYS: z.coerce.number().int().positive().default(7),
     COOKIE_SECURE: z
       .enum(["true", "false"])
       .default("true")

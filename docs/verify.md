@@ -30,7 +30,7 @@ Open <http://localhost:5173>. Vite proxies `/api/*`, `/mcp` and the OAuth paths 
 
 ## Option B: full stack (Postgres, sign-in)
 
-Needed for accounts, invites, share links and tokens.
+Needed for accounts, share links and tokens.
 
 ```sh
 cp .env.example .env     # set SESSION_SECRET (32+ chars, e.g. openssl rand -base64 48)
@@ -40,7 +40,7 @@ pnpm --filter @diagrams/api create-user alice  # password via CREATE_USER_PASSWO
 pnpm dev                                       # Postgres :5432, PlantUML :8080, API :3000, web :5173
 ```
 
-Open <http://localhost:5173> and sign in as `alice` (the first user is the owner). Or set `AUTH_MODE=none` in `.env` to skip sign-in (the API then needs a local `HOST`). Ports used: 5432, 8080, 3000, 5173.
+Open <http://localhost:5173> and sign in as `alice`. Or set `AUTH_MODE=none` in `.env` to skip sign-in (the API then needs a local `HOST`). Ports used: 5432, 8080, 3000, 5173.
 
 ## Option C: the Docker image (what users run)
 

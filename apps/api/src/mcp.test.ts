@@ -76,13 +76,11 @@ describe("personal access tokens", () => {
     }
   });
 
-  it("is refused on invites, shares and render too", async () => {
+  it("is refused on shares and render too", async () => {
     const { withToken, token, as } = await setup();
     const t = withToken(await token("ada"));
     const d = (await as("ada")("POST", "/diagrams", { title: "a" })).body;
     for (const [m, p] of [
-      ["GET", "/invites"],
-      ["POST", "/invites"],
       ["POST", `/diagrams/${d.id}/shares`],
       ["POST", "/render"],
     ] as const) {

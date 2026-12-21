@@ -8,13 +8,11 @@ import { RenderService } from "./render/render-service";
 import type { Renderer } from "./render/renderer";
 import { createRenderValidator } from "./render/validator";
 import { createAuthService, hashPassword } from "./services/auth";
-import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
 import { createOAuthService } from "./services/oauth";
 import { createShareService } from "./services/shares";
 import { createTemplateService } from "./services/templates";
 import { createThemeService } from "./services/themes";
-import { createMemoryInviteStore } from "./store/invites";
 import { createMemoryLibraryStore } from "./store/library-memory";
 import { MemoryOAuthStore } from "./store/oauth-store-memory";
 import { createMemoryShareStore } from "./store/shares-memory";
@@ -47,11 +45,6 @@ export async function libraryTestApp(
     sessionSecret: "s".repeat(32),
     sessionTtlSeconds: 3600,
   });
-  const invites = createInviteService({
-    invites: createMemoryInviteStore(),
-    users,
-    ttlMs: 60_000,
-  });
   const oauth = createOAuthService(oauthStore, auth, { resource: `${TEST_BASE_URL}/mcp` });
   const loginLimiter = createRateLimiter(5, 15 * 60_000);
   const libraryStore = createMemoryLibraryStore();
@@ -65,7 +58,6 @@ export async function libraryTestApp(
   const api = createApp({
     auth,
     oauth,
-    invites,
     loginLimiter,
     library: createLibraryService(libraryStore, options.limits, themeStore, events),
     events,
@@ -103,8 +95,7 @@ export async function libraryTestApp(
   for (const name of usernames) {
     const u = await users.create({ username: name, passwordHash });
     ids[name] = u.id;
-    cookies[name] =
-      `diagrams_session=${auth.createSession({ id: u.id, username: name, role: "member" })}`;
+    cookies[name] = `diagrams_session=${auth.createSession({ id: u.id, username: name })}`;
     clients[name] = client({ cookie: cookies[name] });
   }
   return {

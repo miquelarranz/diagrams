@@ -6,11 +6,9 @@ import { createPgUserStore, UsernameTakenError } from "./store/users";
 export async function createUser(store: UserStore, username: string, password: string) {
   if (!username.trim()) throw new Error("username is required");
   if (password.length < 8) throw new Error("password must be at least 8 characters");
-  // The CLI makes owners; members join through invites.
   return store.create({
     username: username.trim(),
     passwordHash: await hashPassword(password),
-    role: "owner",
   });
 }
 

@@ -277,7 +277,7 @@ DATABASE_URL="postgres://diagrams:${DB_PASSWORD}@${DB_HOST}:5432/diagrams"
 # ── 6 ─────────────────────────────────────────────────────────────────────
 stage "Set the secrets"
 say "Sets DATABASE_URL and SESSION_SECRET on '$APP'. Nothing is written to disk."
-say "There is no admin password hash: the owner is created by command at the end."
+say "There is no admin password hash: the account is created by command at the end."
 SESSION_SECRET=$(openssl rand -hex 32)
 [[ ${#SESSION_SECRET} -ge 32 ]] || { warn "SESSION_SECRET is too short; stopping"; exit 1; }
 confirm "Send these 2 secrets to Fly app '$APP'?" || exit 1
@@ -336,10 +336,10 @@ run fly ips list -a "$PLANTUML_APP" || true
 curl -sS -m 5 -o /dev/null "https://$PLANTUML_APP.fly.dev" 2>/dev/null \
   && warn "https://$PLANTUML_APP.fly.dev is reachable: release its IPs" \
   || say "https://$PLANTUML_APP.fly.dev is not reachable. Good."
-say "Create the owner (password from CREATE_USER_PASSWORD or a prompt on the Machine):"
-ask OWNER_USERNAME "Owner username:"
-run fly ssh console -a "$APP" -C "sh -c 'cd /app/apps/api && node_modules/.bin/tsx src/create-user.ts $OWNER_USERNAME'" || warn "create-user failed: run it by hand (docs/deploy.md)"
-step "Open https://$DOMAIN and sign in as the owner."
+say "Create the first account (password from CREATE_USER_PASSWORD or a prompt on the Machine):"
+ask ACCOUNT_USERNAME "Username:"
+run fly ssh console -a "$APP" -C "sh -c 'cd /app/apps/api && node_modules/.bin/tsx src/create-user.ts $ACCOUNT_USERNAME'" || warn "create-user failed: run it by hand (docs/deploy.md)"
+step "Open https://$DOMAIN and sign in with that account."
 open_url "https://$DOMAIN"
 pause "All good? Press Enter to finish"
 

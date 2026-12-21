@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
 import { createRateLimiter } from "../rate-limit";
 import { createAuthService } from "../services/auth";
-import { createInviteService } from "../services/invites";
 import { createLibraryService } from "../services/library";
-import { createMemoryInviteStore } from "../store/invites";
 import { createMemoryLibraryStore } from "../store/library-memory";
 import { createMemoryUserStore } from "../store/users";
 import { RenderService } from "./render-service";
@@ -24,14 +22,11 @@ function appWith(render: Renderer["render"], timeoutMs = 50) {
   return createApp({
     auth,
     library,
-    invites: invitesFor(users),
-    localUser: { id: "u1", username: "ada", role: "owner" },
+    localUser: { id: "u1", username: "ada" },
     render: { service, maxBodyBytes: 1000 },
   });
 }
 const library = createLibraryService(createMemoryLibraryStore());
-const invitesFor = (users: ReturnType<typeof createMemoryUserStore>) =>
-  createInviteService({ invites: createMemoryInviteStore(), users, ttlMs: 60_000 });
 const ok: Renderer["render"] = async () => ({
   body: new TextEncoder().encode("<svg/>"),
   contentType: "image/svg+xml",
@@ -59,7 +54,6 @@ describe("POST /render", () => {
     const app = createApp({
       auth,
       library,
-      invites: invitesFor(users),
       render: { service, maxBodyBytes: 1000 },
     });
     const res = await app.request("/render", {
@@ -145,8 +139,7 @@ describe("POST /render rate limit", () => {
     return createApp({
       auth: createAuthService({ users, sessionSecret: "s".repeat(32), sessionTtlSeconds: 3600 }),
       library,
-      invites: invitesFor(users),
-      localUser: { id: user.id, username: user.id, role: "owner" },
+      localUser: { id: user.id, username: user.id },
       render: { service, maxBodyBytes: 1000, rateLimiter },
     });
   };

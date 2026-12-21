@@ -13,13 +13,11 @@ import { PlantUmlRenderer } from "./render/plantuml-renderer";
 import { RenderService } from "./render/render-service";
 import { createRenderValidator } from "./render/validator";
 import { createAuthService } from "./services/auth";
-import { createInviteService } from "./services/invites";
 import { createLibraryService } from "./services/library";
 import { createOAuthService } from "./services/oauth";
 import { createShareService } from "./services/shares";
 import { createTemplateService } from "./services/templates";
 import { createThemeService } from "./services/themes";
-import { createMemoryInviteStore, createPgInviteStore, type InviteStore } from "./store/invites";
 import type { LibraryStore } from "./store/library";
 import { createFsLibraryStore } from "./store/library-fs";
 import { createPgLibraryStore } from "./store/library-pg";
@@ -55,7 +53,6 @@ try {
 /** Everything that depends on where data lives: Postgres, or a local folder with no database. */
 interface Backend {
   users: UserStore;
-  invites: InviteStore;
   tokens: TokenStore;
   oauthStore: OAuthStore;
   libraryStore: LibraryStore;
@@ -72,13 +69,12 @@ async function createBackend(cfg: Config): Promise<Backend> {
     return {
       // No accounts in local mode: auth never looks anything up, the local user stands in for all.
       users: createMemoryUserStore(),
-      invites: createMemoryInviteStore(),
       tokens: createMemoryTokenStore(),
       oauthStore: new MemoryOAuthStore(),
       libraryStore: createFsLibraryStore(dataDir, LOCAL_USER_ID),
       themeStore: createFsThemeStore(dataDir, LOCAL_USER_ID),
       templateStore: createFsTemplateStore(dataDir, LOCAL_USER_ID),
-      localUser: { id: LOCAL_USER_ID, username: "local", role: "owner" },
+      localUser: { id: LOCAL_USER_ID, username: "local" },
     };
   }
 
@@ -89,15 +85,12 @@ async function createBackend(cfg: Config): Promise<Backend> {
     cfg.AUTH_MODE === "none"
       ? await (async () => {
           const existing = await users.findByUsername("local");
-          const row =
-            existing ??
-            (await users.create({ username: "local", passwordHash: "!", role: "owner" }));
-          return { id: row.id, username: row.username, role: row.role };
+          const row = existing ?? (await users.create({ username: "local", passwordHash: "!" }));
+          return { id: row.id, username: row.username };
         })()
       : null;
   return {
     users,
-    invites: createPgInviteStore(db),
     tokens: createPgTokenStore(db),
     oauthStore: new PgOAuthStore(db),
     libraryStore: createPgLibraryStore(db),
@@ -119,12 +112,6 @@ const auth = createAuthService({
 });
 const baseUrl = (config.BASE_URL ?? `http://${config.HOST}:${config.PORT}`).replace(/\/+$/, "");
 const oauth = createOAuthService(oauthStore, auth, { resource: mcpResourceUrl(baseUrl) });
-
-const invites = createInviteService({
-  invites: backend.invites,
-  users,
-  ttlMs: config.INVITE_TTL_DAYS * 86400_000,
-});
 
 const renderService = new RenderService(
   { plantuml: new PlantUmlRenderer(config.PLANTUML_URL) },
@@ -152,7 +139,6 @@ const loginLimiter = createRateLimiter(5, 15 * 60_000);
 const api = createApp({
   auth,
   oauth,
-  invites,
   library: createLibraryService(libraryStore, limits, themeStore, events),
   events,
   themes,
