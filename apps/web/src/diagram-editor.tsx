@@ -1,5 +1,5 @@
 import type { Diagram, Theme } from "@diagrams/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getDiagram, listThemes, renderSvg, restoreRevision, saveDiagram } from "./api";
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { HistoryPanel } from "./history-panel";
@@ -19,12 +19,8 @@ const LABEL: Record<Status, string> = {
   conflict: "Conflict",
 };
 
-export function EmptyState() {
-  return <p className="text-muted">Select a diagram, or create one from the library.</p>;
-}
-
 /** The editor for one diagram. Mount it with `key={id}` so state resets on switch. */
-export function DiagramEditor({ id }: { id: string }) {
+export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNode }) {
   const [diagram, setDiagram] = useState<Diagram | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -261,7 +257,7 @@ export function DiagramEditor({ id }: { id: string }) {
     }
   };
 
-  if (missing) return <EmptyState />;
+  if (missing) return <>{fallback ?? null}</>;
   if (loadError) return <p role="alert">Could not load the diagram.</p>;
   if (!diagram) return null;
 
