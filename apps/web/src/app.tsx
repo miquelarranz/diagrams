@@ -1,10 +1,7 @@
-import type { Role } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { fetchIsLocal, fetchMe, logout } from "./api";
 import { DiagramEditor } from "./diagram-editor";
-import { InvitePage } from "./invite-page";
-import { InvitesPanel } from "./invites-panel";
 import { LandingPage } from "./landing-page";
 import { LibraryTree } from "./library-tree";
 import { useLiveEvents } from "./live";
@@ -16,8 +13,7 @@ import { useTheme } from "./theme";
 import { ThemesPanel } from "./themes-panel";
 import { TransferButtons } from "./transfer-buttons";
 
-type Session =
-  { status: "loading" } | { status: "out" } | { status: "in"; username: string; role: Role };
+type Session = { status: "loading" } | { status: "out" } | { status: "in"; username: string };
 
 /** `/s/:token` is public: it never asks for a session. */
 function sharedToken(): string | null {
@@ -39,40 +35,25 @@ function SignedInApp() {
   );
   useTheme();
 
-  const inviteToken = /^\/invite\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
-
   useEffect(() => {
     void fetchIsLocal().then(setLocal);
     fetchMe()
-      .then((u) =>
-        setSession(u ? { status: "in", username: u.username, role: u.role } : { status: "out" }),
-      )
+      .then((u) => setSession(u ? { status: "in", username: u.username } : { status: "out" }))
       .catch(() => setSession({ status: "out" }));
   }, []);
 
   if (session.status === "loading") return null;
-  if (session.status === "out" && inviteToken) {
-    return (
-      <InvitePage
-        token={inviteToken}
-        onSignedIn={(username) => setSession({ status: "in", username, role: "member" })}
-      />
-    );
-  }
   if (session.status === "out" && !showLogin && window.location.pathname === "/") {
     return <LandingPage onSignIn={() => setShowLogin(true)} />;
   }
   if (session.status === "out") {
-    return (
-      <LoginPage onSignedIn={(username, role) => setSession({ status: "in", username, role })} />
-    );
+    return <LoginPage onSignedIn={(username) => setSession({ status: "in", username })} />;
   }
   if (page === "settings") return <SettingsPage onBack={() => setPage("home")} />;
   return (
     <QueryClientProvider client={client}>
       <Shell
         username={session.username}
-        role={session.role}
         local={local}
         onSettings={() => setPage("settings")}
         onSignOut={() => {
@@ -86,13 +67,11 @@ function SignedInApp() {
 
 function Shell({
   username,
-  role,
   local,
   onSettings,
   onSignOut,
 }: {
   username: string;
-  role: Role;
   /** Local mode: no accounts, tokens or sign-out. */
   local: boolean;
   onSettings: () => void;
@@ -149,7 +128,6 @@ function Shell({
             <p className="text-muted">Select a diagram, or create one from the library.</p>
           )}
           <ThemesPanel />
-          {role === "owner" && !local && <InvitesPanel />}
         </main>
       </div>
     </div>

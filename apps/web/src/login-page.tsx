@@ -1,8 +1,7 @@
-import type { Role } from "@diagrams/shared";
 import { type FormEvent, useState } from "react";
 import { login } from "./api";
 
-export function LoginPage({ onSignedIn }: { onSignedIn: (username: string, role: Role) => void }) {
+export function LoginPage({ onSignedIn }: { onSignedIn: (username: string) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -14,7 +13,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (username: string, role:
     setError(null);
     try {
       const user = await login(username, password);
-      onSignedIn(user.username, user.role);
+      onSignedIn(user.username);
     } catch (err) {
       setError((err as Error).message);
     } finally {
