@@ -36,11 +36,9 @@ export function ShareDialog({ diagramId, onClose }: { diagramId: string; onClose
     });
 
   return (
-    <div role="dialog" aria-label="Share diagram" className="max-w-lg rounded border p-4">
+    <div role="dialog" aria-label="Share diagram" className="max-w-lg rounded border bg-card p-4">
       <h2 className="text-lg font-semibold">Share</h2>
-      <p className="text-sm text-neutral-600">
-        Anyone with a link can view this diagram, read-only.
-      </p>
+      <p className="text-sm text-ink-2">Anyone with a link can view this diagram, read-only.</p>
       {error && <p role="alert">{error}</p>}
       <ul className="my-3 space-y-2">
         {(links ?? []).map((l) => (

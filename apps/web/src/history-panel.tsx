@@ -36,7 +36,7 @@ export function HistoryPanel({
             </span>
             <button
               type="button"
-              className="hover:text-accent"
+              className="hover:text-accent-fg"
               aria-label={`Restore version ${r.version}`}
               onClick={() => onRestore(r.version)}
             >

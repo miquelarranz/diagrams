@@ -6,8 +6,10 @@
 /* Design tokens (docs: UI redesign, "Design tokens"). */
 :root {
   --accent: #2563eb;
+  --accent-fg: #2563eb;
   --accent-soft: #e8efff;
   --ink: #1f2328;
+  --ink-2: #3f4650;
   /* Spec value is #6b7280, which is only 4.1:1 on canvas; this is 4.9:1. */
   --muted: #5f6672;
   --sidebar: #f6f5f2;
@@ -17,23 +19,36 @@
   --folder: #d9a441;
   --success: #15803d;
   --danger: #b42318;
+  --hover: #ebe8e1;
+  --selected: #ffffff;
+  --scrim: rgba(20, 22, 30, 0.3);
+  --line-number: #c4c1ba;
+  /* Rendered diagrams are drawn for light paper: same value in dark mode. */
+  --paper: #f7f6f3;
   --shadow-card: 0 1px 2px rgba(20, 20, 30, 0.04);
   --shadow-menu: 0 12px 32px rgba(20, 20, 30, 0.15);
   --shadow-dialog: 0 24px 64px rgba(20, 22, 30, 0.28);
 }
-/* Placeholder dark values until the dark mode design lands. */
+/* Dark palette (docs/ui-redesign, "Dark mode"). */
 html.dark {
-  --accent: #6b93f5;
-  --accent-soft: #1e2a4a;
+  color-scheme: dark;
+  --accent: #2563eb;
+  --accent-fg: #7ca6ff;
+  --accent-soft: #1a2744;
   --ink: #e8eaed;
-  --muted: #9aa3b2;
-  --sidebar: #16181d;
-  --canvas: #0f1115;
-  --card: #1c1f26;
-  --line: #2a2e37;
-  --folder: #d9a441;
-  --success: #4ade80;
-  --danger: #f87171;
+  --ink-2: #c3c8d0;
+  --muted: #9ba2ad;
+  --sidebar: #17181b;
+  --canvas: #121316;
+  --card: #1c1d21;
+  --line: #2c2e33;
+  --folder: #e3b45c;
+  --success: #4cc77d;
+  --danger: #ff7b6e;
+  --hover: #24262b;
+  --selected: #2a2d33;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --line-number: #6c7380;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);
@@ -41,8 +56,10 @@ html.dark {
 
 @theme inline {
   --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
   --color-muted: var(--muted);
   --color-sidebar: var(--sidebar);
   --color-canvas: var(--canvas);
@@ -51,6 +68,10 @@ html.dark {
   --color-folder: var(--folder);
   --color-success: var(--success);
   --color-danger: var(--danger);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-scrim: var(--scrim);
+  --color-paper: var(--paper);
   --radius-row: 7px;
   --radius-button: 8px;
   --radius-field: 9px;
@@ -69,4 +90,18 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
+}
+
+/* Form controls follow the tokens so they are readable in dark. */
+input,
+textarea,
+select {
+  background: var(--card);
+  color: var(--ink);
+}
+
+*,
+::before,
+::after {
+  border-color: var(--line);
 }

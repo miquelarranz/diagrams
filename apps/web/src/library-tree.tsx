@@ -10,7 +10,7 @@ type Editing =
   | { kind: "new"; of: Item["kind"]; parentId: string | null; templateId?: string };
 
 const btn =
-  "rounded px-1.5 text-muted hover:text-accent focus-visible:outline-2 focus-visible:outline-accent";
+  "rounded px-1.5 text-muted hover:text-accent-fg focus-visible:outline-2 focus-visible:outline-accent-fg";
 
 export function LibraryTree({
   selectedId,
@@ -52,10 +52,10 @@ export function LibraryTree({
     const message = (folders.error ?? diagrams.error)?.message;
     return (
       <div role="alert" className="p-3 text-sm">
-        <p className="text-red-600 dark:text-red-400">Could not load your diagrams: {message}</p>
+        <p className="text-danger">Could not load your diagrams: {message}</p>
         <button
           type="button"
-          className="mt-2 underline text-accent"
+          className="mt-2 underline text-accent-fg"
           onClick={() => {
             void folders.refetch();
             void diagrams.refetch();
@@ -200,7 +200,7 @@ export function LibraryTree({
           onDragStart={() => {
             dragged.current = item;
           }}
-          className={`group flex items-center gap-1 py-0.5 pr-2 text-sm ${selectedId === d.id ? "bg-line" : ""}`}
+          className={`group flex items-center gap-1 py-0.5 pr-2 text-sm ${selectedId === d.id ? "bg-selected" : ""}`}
           style={pad}
         >
           {isEditing ? (
@@ -258,7 +258,7 @@ export function LibraryTree({
             drop(f.id);
           }}
           data-testid={`folder-${f.name}`}
-          className={`flex items-center gap-1 py-0.5 pr-2 text-sm font-medium ${dropTarget === f.id ? "bg-line outline outline-accent" : ""}`}
+          className={`flex items-center gap-1 py-0.5 pr-2 text-sm font-medium ${dropTarget === f.id ? "bg-line outline outline-accent-fg" : ""}`}
           style={pad}
         >
           <button
@@ -318,13 +318,13 @@ export function LibraryTree({
         <span>{addButtons(null, "the library")}</span>
       </div>
       {problem && (
-        <p role="alert" className="px-3 py-1 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="px-3 py-1 text-sm text-danger">
           {problem}
         </p>
       )}
       <ul
         aria-label="Diagram tree"
-        className={`flex-1 overflow-auto py-1 ${dropTarget === "root" ? "outline outline-accent" : ""}`}
+        className={`flex-1 overflow-auto py-1 ${dropTarget === "root" ? "outline outline-accent-fg" : ""}`}
         onDragOver={(e) => {
           e.preventDefault();
           setDropTarget("root");
