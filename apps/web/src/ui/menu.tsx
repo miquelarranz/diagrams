@@ -1,0 +1,70 @@
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import type { ComponentProps, ReactNode } from "react";
+import { Icon } from "./icon";
+
+const itemClass =
+  "flex cursor-default items-center gap-2 rounded-row px-2.5 py-1.5 text-[13px] text-ink outline-none data-[highlighted]:bg-canvas data-[disabled]:opacity-50 data-[variant=danger]:text-danger";
+
+/** Dropdown menu. `trigger` must be a single focusable element (a Button or IconButton). */
+export function Menu({
+  trigger,
+  children,
+  align = "end",
+}: {
+  trigger: ReactNode;
+  children: ReactNode;
+  align?: "start" | "center" | "end";
+}) {
+  return (
+    <Dropdown.Root>
+      <Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content
+          align={align}
+          sideOffset={6}
+          className="z-50 min-w-48 rounded-menu border border-line bg-card p-1.5 shadow-menu"
+        >
+          {children}
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+}
+
+export function MenuItem({
+  icon,
+  danger,
+  children,
+  ...rest
+}: ComponentProps<typeof Dropdown.Item> & { icon?: ReactNode; danger?: boolean }) {
+  return (
+    <Dropdown.Item className={itemClass} data-variant={danger ? "danger" : undefined} {...rest}>
+      {icon}
+      {children}
+    </Dropdown.Item>
+  );
+}
+
+/** An item with a check mark when `checked` (the selected theme, for example). */
+export function MenuCheckItem({ children, ...rest }: ComponentProps<typeof Dropdown.CheckboxItem>) {
+  return (
+    <Dropdown.CheckboxItem className={`${itemClass} pl-7 relative`} {...rest}>
+      <Dropdown.ItemIndicator className="absolute left-2 inline-flex text-accent">
+        <Icon name="check" size={14} />
+      </Dropdown.ItemIndicator>
+      {children}
+    </Dropdown.CheckboxItem>
+  );
+}
+
+export function MenuSeparator() {
+  return <Dropdown.Separator className="my-1 h-px bg-line" />;
+}
+
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return (
+    <Dropdown.Label className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+      {children}
+    </Dropdown.Label>
+  );
+}
