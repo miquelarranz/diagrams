@@ -258,7 +258,7 @@ export function DiagramEditor({ id }: { id: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between pb-2">
-        <h2 className="font-heading text-xl">{diagram.title}</h2>
+        <h2 className="text-xl">{diagram.title}</h2>
         <div className="flex items-center gap-3 text-sm text-muted">
           <output aria-live="polite" data-status={status}>
             {LABEL[status]}
@@ -266,7 +266,7 @@ export function DiagramEditor({ id }: { id: string }) {
           <label className="flex items-center gap-1">
             Theme
             <select
-              className="rounded border border-rule bg-bg px-1"
+              className="rounded border border-line bg-canvas px-1"
               value={themeId ?? ""}
               onChange={(e) => onThemeChange(e.target.value)}
             >
@@ -291,12 +291,12 @@ export function DiagramEditor({ id }: { id: string }) {
         </div>
       </div>
       {removed && (
-        <div role="alert" className="mb-2 border border-rule p-2 text-sm">
+        <div role="alert" className="mb-2 border border-line p-2 text-sm">
           This diagram was deleted outside the app. Your text is still here; copy it before leaving.
         </div>
       )}
       {status === "conflict" && !removed && (
-        <div role="alert" className="mb-2 flex items-center gap-3 border border-rule p-2 text-sm">
+        <div role="alert" className="mb-2 flex items-center gap-3 border border-line p-2 text-sm">
           <span>This diagram was changed elsewhere.</span>
           <button type="button" className="underline" onClick={() => void reload()}>
             Reload theirs
@@ -307,7 +307,7 @@ export function DiagramEditor({ id }: { id: string }) {
         </div>
       )}
       <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 border border-rule">
+        <div className="min-w-0 flex-1 border border-line">
           <SourceEditor value={source} onChange={onChange} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col overflow-auto pl-3">

@@ -12,7 +12,7 @@ UI --> API : requests
 `;
 export const SAMPLE_DELAY_MS = 400;
 
-const input = "w-full rounded border border-rule bg-bg px-1 text-sm";
+const input = "w-full rounded border border-line bg-canvas px-1 text-sm";
 
 /** A live sample: the sample diagram rendered with the preamble currently typed. */
 function Sample({ preamble }: { preamble: string }) {
@@ -113,8 +113,8 @@ export function ThemesPanel() {
   const current = themes.data.find((t) => t.id === selected);
 
   return (
-    <section aria-label="Themes" className="mt-6 border-t border-rule pt-4">
-      <h2 className="font-heading text-lg">Themes</h2>
+    <section aria-label="Themes" className="mt-6 border-t border-line pt-4">
+      <h2 className="text-lg">Themes</h2>
       {problem && <p role="alert">{problem}</p>}
       <ul className="my-2 text-sm">
         {themes.data.map((t) =>

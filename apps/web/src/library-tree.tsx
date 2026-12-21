@@ -136,7 +136,7 @@ export function LibraryTree({
         autoFocus
         onBlur={() => setEditing(null)}
         onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
-        className="w-full rounded border border-rule bg-bg px-1 text-sm"
+        className="w-full rounded border border-line bg-canvas px-1 text-sm"
       />
     </form>
   );
@@ -200,7 +200,7 @@ export function LibraryTree({
           onDragStart={() => {
             dragged.current = item;
           }}
-          className={`group flex items-center gap-1 py-0.5 pr-2 text-sm ${selectedId === d.id ? "bg-rule" : ""}`}
+          className={`group flex items-center gap-1 py-0.5 pr-2 text-sm ${selectedId === d.id ? "bg-line" : ""}`}
           style={pad}
         >
           {isEditing ? (
@@ -258,7 +258,7 @@ export function LibraryTree({
             drop(f.id);
           }}
           data-testid={`folder-${f.name}`}
-          className={`flex items-center gap-1 py-0.5 pr-2 text-sm font-medium ${dropTarget === f.id ? "bg-rule outline outline-accent" : ""}`}
+          className={`flex items-center gap-1 py-0.5 pr-2 text-sm font-medium ${dropTarget === f.id ? "bg-line outline outline-accent" : ""}`}
           style={pad}
         >
           <button
@@ -313,8 +313,8 @@ export function LibraryTree({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-rule px-2 py-1.5 text-sm">
-        <span className="font-heading text-base">Library</span>
+      <div className="flex items-center justify-between border-b border-line px-2 py-1.5 text-sm">
+        <span className="text-base">Library</span>
         <span>{addButtons(null, "the library")}</span>
       </div>
       {problem && (

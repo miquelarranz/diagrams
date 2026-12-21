@@ -18,7 +18,7 @@ const CAPABILITIES = [
 export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-8 sm:py-16">
-      <h1 className="font-heading text-3xl font-semibold sm:text-5xl">Diagrams</h1>
+      <h1 className="text-3xl font-semibold sm:text-5xl">Diagrams</h1>
       <p className="mt-4 text-lg text-muted">
         Write diagrams as text and see them drawn as you type, then organise, share and edit them
         with Claude.

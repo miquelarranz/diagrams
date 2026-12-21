@@ -1,37 +1,72 @@
 @import "tailwindcss";
-@import "@fontsource-variable/newsreader";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Site colour tokens. */
+/* Design tokens (docs: UI redesign, "Design tokens"). */
 :root {
-  --bg: #f4f6f8;
-  --fg: #1a202c;
-  --muted: #64748b;
-  --rule: #e2e8f0;
-  --accent: #3b6ef7;
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --ink: #1f2328;
+  /* Spec value is #6b7280, which is only 4.1:1 on canvas; this is 4.9:1. */
+  --muted: #5f6672;
+  --sidebar: #f6f5f2;
+  --canvas: #efede8;
+  --card: #ffffff;
+  --line: #e6e4df;
+  --folder: #d9a441;
+  --success: #15803d;
+  --danger: #b42318;
+  --shadow-card: 0 1px 2px rgba(20, 20, 30, 0.04);
+  --shadow-menu: 0 12px 32px rgba(20, 20, 30, 0.15);
+  --shadow-dialog: 0 24px 64px rgba(20, 22, 30, 0.28);
 }
+/* Placeholder dark values until the dark mode design lands. */
 html.dark {
-  --bg: #0f1117;
-  --fg: #edf2f7;
-  --muted: #94a3b8;
-  --rule: #1e2533;
-  --accent: #6b8fff;
+  --accent: #6b93f5;
+  --accent-soft: #1e2a4a;
+  --ink: #e8eaed;
+  --muted: #9aa3b2;
+  --sidebar: #16181d;
+  --canvas: #0f1115;
+  --card: #1c1f26;
+  --line: #2a2e37;
+  --folder: #d9a441;
+  --success: #4ade80;
+  --danger: #f87171;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);
 }
 
 @theme inline {
-  --color-bg: var(--bg);
-  --color-fg: var(--fg);
-  --color-muted: var(--muted);
-  --color-rule: var(--rule);
   --color-accent: var(--accent);
-  --font-heading: "Newsreader Variable", ui-serif, Georgia, serif;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-accent-soft: var(--accent-soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-sidebar: var(--sidebar);
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-folder: var(--folder);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --radius-row: 7px;
+  --radius-button: 8px;
+  --radius-field: 9px;
+  --radius-card: 14px;
+  --radius-menu: 12px;
+  --radius-dialog: 16px;
+  --radius-pill: 99px;
+  --shadow-card: var(--shadow-card);
+  --shadow-menu: var(--shadow-menu);
+  --shadow-dialog: var(--shadow-dialog);
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 body {
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--canvas);
+  color: var(--ink);
   font-family: var(--font-sans);
 }
