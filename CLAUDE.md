@@ -105,6 +105,8 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `search-palette.tsx` is the Ctrl/Cmd+K `cmdk` search over `/search` (debounced); picking a result selects the diagram.
 - `diagram-editor.tsx` is the live editor (mount with `key={id}`): `source-editor.tsx` (CodeMirror 6) on the left, an SVG `<img>` preview from `POST /render` on the right. Typing debounces render (400 ms) and save (800 ms). `draft.ts` keeps unsaved text in localStorage (`diagrams:draft:<id>`) until a save succeeds. A render error keeps the last good preview. A failed save retries every 4 s; a 409 stops saving and shows a banner (reload theirs, or keep mine, which adopts the server version and saves over it). `themes-panel.tsx` manages themes (list, edit, default, delete, live sample); the editor has a Theme select (own theme or Default). `history-panel.tsx` lists revisions and restores one (a normal save). Tests replace CodeMirror with `test-source-editor.tsx`.
 
+- Routing is path based with wouter (`app.tsx`): `/d/:id` opens a diagram (an unknown or foreign id shows the empty state), `/settings`, `/` empty state; the open diagram comes from the URL, folder expansion is not in it. Add new pages (`/themes/:id`, `/templates/:id`) as routes there. The server already returns `index.html` for unknown paths.
+
 ## Zip import and export
 
 - `GET /export.zip` and `POST /import` (multipart field `file`) live in `handlers/transfer.ts`; the rules are in `services/transfer.ts` (fflate). Export writes `<folders>/<title>.puml` (extension from `FORMAT_EXTENSIONS` in shared), with `!theme <id>` after `@startuml` when the diagram has a theme; import strips it back into `themeId`.

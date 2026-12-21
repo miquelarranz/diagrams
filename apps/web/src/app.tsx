@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Route, Switch, useLocation, useRoute } from "wouter";
 import { fetchIsLocal, fetchMe, logout } from "./api";
-import { DiagramEditor } from "./diagram-editor";
+import { DiagramEditor, EmptyState } from "./diagram-editor";
 import { LandingPage } from "./landing-page";
 import { LibraryTree } from "./library-tree";
 import { useLiveEvents } from "./live";
@@ -29,7 +30,7 @@ function SignedInApp() {
   const [session, setSession] = useState<Session>({ status: "loading" });
   const [local, setLocal] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
-  const [page, setPage] = useState<"home" | "settings">("home");
+  const [location, navigate] = useLocation();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
@@ -49,13 +50,13 @@ function SignedInApp() {
   if (session.status === "out") {
     return <LoginPage onSignedIn={(username) => setSession({ status: "in", username })} />;
   }
-  if (page === "settings") return <SettingsPage onBack={() => setPage("home")} />;
+  if (location === "/settings") return <SettingsPage onBack={() => navigate("/")} />;
   return (
     <QueryClientProvider client={client}>
       <Shell
         username={session.username}
         local={local}
-        onSettings={() => setPage("settings")}
+        onSettings={() => navigate("/settings")}
         onSignOut={() => {
           client.clear();
           return logout().then(() => setSession({ status: "out" }));
@@ -79,7 +80,10 @@ function Shell({
 }) {
   const { dark, toggle } = useTheme();
   useLiveEvents(useQueryClient());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [, navigate] = useLocation();
+  const [, params] = useRoute("/d/:id");
+  const selectedId = params?.id ?? null;
+  const setSelectedId = (id: string | null) => navigate(id ? `/d/${encodeURIComponent(id)}` : "/");
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -122,11 +126,12 @@ function Shell({
           <LibraryTree selectedId={selectedId} onSelect={setSelectedId} />
         </nav>
         <main className="min-w-0 flex-1 p-6">
-          {selectedId ? (
-            <DiagramEditor key={selectedId} id={selectedId} />
-          ) : (
-            <p className="text-muted">Select a diagram, or create one from the library.</p>
-          )}
+          <Switch>
+            <Route path="/d/:id">{(p) => <DiagramEditor key={p.id} id={p.id} />}</Route>
+            <Route>
+              <EmptyState />
+            </Route>
+          </Switch>
           <ThemesPanel />
         </main>
       </div>
