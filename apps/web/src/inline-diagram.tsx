@@ -90,12 +90,15 @@ export function InlineDiagram({ svg, fit, selected, onSelect, onUnsupported, chi
       const g = selected === null ? undefined : find(host.current as Element, selected);
       if (!g) return setFrame(null);
       const box = g.getBoundingClientRect();
-      const origin = (wrapper.current as Element).getBoundingClientRect();
+      const outer = wrapper.current as HTMLElement;
+      const origin = outer.getBoundingClientRect();
+      // The frame is drawn inside the wrapper, which may be zoomed: undo its scale.
+      const scale = outer.offsetWidth ? origin.width / outer.offsetWidth : 1;
       setFrame({
-        top: box.top - origin.top,
-        left: box.left - origin.left,
-        width: box.width,
-        height: box.height,
+        top: (box.top - origin.top) / scale,
+        left: (box.left - origin.left) / scale,
+        width: box.width / scale,
+        height: box.height / scale,
       });
     };
     measure();

@@ -10,7 +10,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
-import { useEffect, useRef } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 
 /** Colours come from the CSS variables, so the editor follows the `.dark` class. */
 const theme = EditorView.theme({
@@ -61,6 +61,9 @@ const highlight = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
+/** What a caller can ask of the editor. */
+export type SourceEditorHandle = { focus: () => void };
+
 /**
  * CodeMirror 6 over a string. `value` is applied when it differs from the document
  * (restore, reload); typing reports through `onChange`.
@@ -69,7 +72,9 @@ export function SourceEditor({
   value,
   onChange,
   readOnly = false,
+  ref,
 }: {
+  ref?: Ref<SourceEditorHandle>;
   value: string;
   onChange: (value: string) => void;
   /** Fixed for the life of the editor (mount with a key to change it). */
@@ -79,6 +84,7 @@ export function SourceEditor({
   const view = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  useImperativeHandle(ref, () => ({ focus: () => view.current?.focus() }), []);
 
   useEffect(() => {
     const v = new EditorView({

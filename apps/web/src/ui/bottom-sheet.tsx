@@ -26,6 +26,11 @@ export type BottomSheetProps = {
   snap?: number;
   onSnapChange?: (snap: number) => void;
   /**
+   * How far up from the bottom of the window the settled sheet reaches, in pixels (the on-screen
+   * keyboard under it included), so the page can keep its content above it.
+   */
+  onHeightChange?: (covered: number) => void;
+  /**
    * Modal dims and blocks the page and closes on Escape, scrim tap and swipe down. Non-modal
    * leaves the page usable and only closes on Escape outside a text field (or by the caller).
    */
@@ -89,6 +94,7 @@ function Sheet({
   defaultSnap = 0,
   snap,
   onSnapChange,
+  onHeightChange,
   modal,
   onClose,
   returnFocus,
@@ -128,6 +134,10 @@ function Sheet({
     }
   }, []);
   useEffect(revealFocused, [viewport.height]);
+
+  useEffect(() => {
+    onHeightChange?.(height + viewport.bottom);
+  }, [height, viewport.bottom]);
 
   const draggedTo = (y: number) => {
     const start = drag.current;
