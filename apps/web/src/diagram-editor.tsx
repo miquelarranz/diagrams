@@ -40,7 +40,7 @@ import { SaveThemeDialog } from "./save-theme-dialog";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
 import { Button, Card, Icon, IconButton, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
-import { useSheetEditor } from "./use-mobile";
+import { useIsShortTouch, useSheetEditor } from "./use-mobile";
 
 export const RENDER_DELAY_MS = 400;
 export const SAVE_DELAY_MS = 800;
@@ -261,10 +261,14 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const queryClient = useQueryClient();
   const shell = useContext(EditorShellContext);
   const mobile = useSheetEditor();
+  // Too short for a sheet with the diagram above it: Customize opens beside the diagram there.
+  const short = useIsShortTouch();
   // Phone only. Kept here so that they survive the sheet being put away and the phone rotating.
   const [snap, setSnap] = useState(PEEK);
   /** How much of the window's bottom the code sheet covers. */
   const [covered, setCovered] = useState(0);
+  /** The same for the Customize sheet, which takes the code sheet's place. */
+  const [customizeCovered, setCustomizeCovered] = useState(0);
   const [fitRequest, setFitRequest] = useState(0);
   const [themes, setThemes] = useState<Theme[]>([]);
   // The diagram's own theme as the editor sees it; `themeDirty` marks a change not saved yet.
@@ -690,6 +694,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   );
 
   const codeSheet = mobile && panel === null;
+  const customizeSheet = mobile && !short && panel === "customize";
+  const sheetCovers = codeSheet ? covered : customizeSheet ? customizeCovered : 0;
   const notices = (
     <>
       {removed && (
@@ -741,7 +747,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             onStyle={onStyleChange}
             disabled={locked || renderError !== null}
             onClose={() => setSelected(null)}
-            bottomInset={codeSheet ? covered : 0}
+            bottomInset={sheetCovers}
           />
         )
       }
@@ -766,9 +772,11 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       )}
       {!(codeSheet && snap === FULL) && notices}
       <div
-        className="flex min-h-0 flex-1 gap-4 max-md:flex-col max-md:gap-3 max-md:overflow-y-auto"
+        className={`flex min-h-0 flex-1 gap-4 max-md:gap-3 max-md:overflow-y-auto ${
+          short && panel === "customize" ? "" : "max-md:flex-col"
+        }`}
         // The diagram stays above the sheet; at full there is nothing to stay above.
-        style={codeSheet ? { marginBottom: covered } : undefined}
+        style={sheetCovers ? { marginBottom: sheetCovers } : undefined}
       >
         {mobile ? (
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-line bg-card">
@@ -786,16 +794,19 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
               <PanZoom fitRequest={fitRequest} onGesture={() => setSelected(null)}>
                 {diagramView}
               </PanZoom>
-              <DiagramTools
-                theme={themeChoice}
-                changes={changes}
-                panel={panel}
-                onPanel={toggle}
-                onFit={() => {
-                  setSelected(null);
-                  setFitRequest((n) => n + 1);
-                }}
-              />
+              {/* The Customize sheet leaves too little room for them: the diagram gets it. */}
+              {!customizeSheet && (
+                <DiagramTools
+                  theme={themeChoice}
+                  changes={changes}
+                  panel={panel}
+                  onPanel={toggle}
+                  onFit={() => {
+                    setSelected(null);
+                    setFitRequest((n) => n + 1);
+                  }}
+                />
+              )}
             </div>
           </div>
         ) : (
@@ -860,6 +871,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             onSaveAsTheme={() => setShowSaveTheme(true)}
             disabled={locked}
             onClose={() => setPanel(null)}
+            touch={mobile}
+            onSheetHeight={mobile && !short ? setCustomizeCovered : undefined}
           />
         )}
         {panel === "history" && (

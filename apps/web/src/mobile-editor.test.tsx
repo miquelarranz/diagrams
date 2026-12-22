@@ -182,6 +182,83 @@ describe("mobile editor", () => {
     expect(sheet()).toBeInTheDocument();
   });
 
+  describe("Customize sheet", () => {
+    const customize = () => screen.getByRole("dialog", { name: "Customize" });
+    const open = async () => {
+      await mount();
+      press("Customize");
+      await flush();
+    };
+    const pick = (value: string) =>
+      fireEvent.change(within(customize()).getByRole("textbox", { name: "Accent" }), {
+        target: { value },
+      });
+
+    it("opens in place of the code sheet, with the diagram still shown", async () => {
+      await open();
+      expect(screen.queryByRole("dialog", { name: "Source" })).not.toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Rendered diagram" })).toHaveTextContent("ok");
+      // Never the whole screen, so the diagram stays above it.
+      const slider = within(customize()).getByRole("slider", { name: "Resize sheet" });
+      fireEvent.keyDown(slider, { key: "End" });
+      expect(parseFloat(customize().style.height)).toBeLessThan(window.innerHeight * 0.75);
+      expect(within(customize()).getByText("No theme, this diagram only")).toBeInTheDocument();
+    });
+
+    it("renders each change while the sheet stays open", async () => {
+      await open();
+      fetchMock.mockClear();
+      pick("#112233");
+      await flush(RENDER_DELAY_MS);
+      const [, init] = fetchMock.mock.calls.find(([url]) => url.endsWith("/render")) ?? [];
+      expect(JSON.parse(init?.body as string).style).toEqual({ accent: "#112233" });
+      expect(customize()).toBeInTheDocument();
+    });
+
+    it("counts changes, and resets one or all of them", async () => {
+      await open();
+      const inside = () => within(customize());
+      expect(inside().getByText("No changes")).toBeInTheDocument();
+      pick("#112233");
+      expect(inside().getByText("1 change")).toBeInTheDocument();
+      expect(inside().getByRole("button", { name: "Save as theme…" })).toBeEnabled();
+      press("Reset Accent");
+      expect(inside().getByText("No changes")).toBeInTheDocument();
+      pick("#112233");
+      press("Reset all");
+      expect(inside().getByText("No changes")).toBeInTheDocument();
+      expect(inside().getByRole("textbox", { name: "Accent" })).toHaveValue("");
+    });
+
+    it.each([
+      ["a wide phone", false],
+      ["a narrow phone", true],
+    ])("opens beside the diagram on %s held sideways, with touch rows", async (_, narrow) => {
+      media.portrait = narrow;
+      media.landscape = true;
+      await open();
+      expect(screen.queryByRole("dialog", { name: "Customize" })).not.toBeInTheDocument();
+      const row = screen.getByRole("textbox", { name: "Accent" }).closest("[data-setting-row]");
+      expect(row?.closest("[data-touch]")).not.toBeNull();
+      expect(screen.getByRole("toolbar", { name: "Diagram tools" })).toBeInTheDocument();
+    });
+
+    it("keeps the panel open when the phone is rotated", async () => {
+      await open();
+      rotate(true);
+      expect(screen.getByRole("textbox", { name: "Accent" })).toBeInTheDocument();
+      rotate(false);
+      expect(customize()).toBeInTheDocument();
+    });
+
+    it("closes back to the code sheet", async () => {
+      await open();
+      press("Close Customize");
+      expect(screen.queryByRole("dialog", { name: "Customize" })).not.toBeInTheDocument();
+      expect(sheet()).toBeInTheDocument();
+    });
+  });
+
   it("offers the SVG and PNG downloads in the header menu", async () => {
     await mount();
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
@@ -221,6 +298,8 @@ describe("mobile editor", () => {
   it("keeps the desktop layout on a wide screen", async () => {
     media.portrait = false;
     await mount();
+    press("Customize");
+    expect(screen.getByRole("button", { name: "Close Customize" })).toBeInTheDocument();
     expect(screen.getByText("Source")).toBeInTheDocument();
     expect(screen.getByText("Preview")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

@@ -43,7 +43,7 @@ export function StyleRow({
 }) {
   return (
     <div className="px-4" data-setting-row>
-      <div className="flex h-[34px] items-center gap-2">
+      <div className="flex h-[34px] items-center gap-2 in-data-touch:h-11">
         {layer && (
           <span
             aria-hidden="true"
@@ -51,25 +51,30 @@ export function StyleRow({
           />
         )}
         <span
-          className={`flex-1 whitespace-nowrap text-[13px] ${layer?.changed ? "font-semibold text-ink" : "text-ink-2"}`}
+          className={`flex-1 whitespace-nowrap text-[13px] in-data-touch:min-w-0 in-data-touch:whitespace-normal in-data-touch:text-sm ${layer?.changed ? "font-semibold text-ink" : "text-ink-2"}`}
         >
           {label}
         </span>
         {!layer && onReset && !disabled && (
-          <IconButton label={`Reset ${label}`} title="Unset" onClick={onReset}>
+          <IconButton
+            label={`Reset ${label}`}
+            title="Unset"
+            onClick={onReset}
+            className="in-data-touch:size-11"
+          >
             <Icon name="x" size={12} />
           </IconButton>
         )}
         {children}
         {layer &&
           (layer.changed ? (
-            <span className="flex w-[34px] shrink-0 justify-end">
+            <span className="flex w-[34px] shrink-0 justify-end in-data-touch:-mr-2.5 in-data-touch:w-11">
               <IconButton
                 label={`Reset ${label}`}
                 title="Reset"
                 onClick={onReset}
                 disabled={disabled}
-                className="disabled:opacity-50"
+                className="disabled:opacity-50 in-data-touch:size-11"
               >
                 <Icon name="reset" size={14} />
               </IconButton>
@@ -143,7 +148,7 @@ export function ColorRow({
         <input
           type="color"
           aria-label={`Pick ${setting.label}`}
-          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          className="absolute inset-0 size-full cursor-pointer opacity-0 in-data-touch:-inset-2 in-data-touch:size-[38px]"
           value={(value ?? setting.default).toLowerCase()}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
@@ -155,7 +160,7 @@ export function ColorRow({
         aria-invalid={!!error}
         spellCheck={false}
         placeholder={layer ? setting.default : "Default"}
-        className="w-[76px] rounded-row border border-transparent bg-card px-1.5 py-1 font-mono text-xs text-ink-2 placeholder:text-muted hover:border-line focus-visible:outline-2 focus-visible:outline-accent aria-[invalid=true]:border-danger"
+        className="w-[76px] rounded-row border border-transparent bg-card px-1.5 py-1 font-mono text-xs text-ink-2 in-data-touch:h-10 in-data-touch:w-[88px] in-data-touch:text-base placeholder:text-muted hover:border-line focus-visible:outline-2 focus-visible:outline-accent aria-[invalid=true]:border-danger"
         value={draft ?? value ?? ""}
         disabled={disabled}
         onChange={(e) => type(e.target.value.trim())}
@@ -203,9 +208,10 @@ export function StepperControl({
   const step = (by: number) =>
     onChange(Math.min(setting.max, Math.max(setting.min, current + by * setting.step)));
   return (
-    <span className="flex h-7 items-center rounded-row border border-line text-[12.5px] text-ink">
+    <span className="flex h-7 items-center rounded-row border border-line text-[12.5px] text-ink in-data-touch:h-11">
       <IconButton
         label={`Decrease ${setting.label}`}
+        className="in-data-touch:size-11"
         disabled={disabled || current <= setting.min}
         onClick={() => step(-1)}
       >
@@ -216,6 +222,7 @@ export function StepperControl({
       </span>
       <IconButton
         label={`Increase ${setting.label}`}
+        className="in-data-touch:size-11"
         disabled={disabled || current >= setting.max}
         onClick={() => step(1)}
       >
