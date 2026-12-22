@@ -107,18 +107,39 @@ function splitBlocks(preamble: string): Line[] {
 }
 
 const OPENS =
-  /^!(if|ifdef|ifndef|while|foreach|procedure|function|definelong|startsub)\b|^<style>/i;
+  /^(!((unquoted|final|export)\s+)*(procedure|function)|!(if|ifdef|ifndef|while|foreach|definelong|startsub)|<style>)(?![a-z])/i;
 const CLOSES =
   /^(!(endif|endwhile|endfor|endprocedure|endfunction|enddefinelong|endsub)\b|<\/style>|\})/i;
 
-/** Tells, line by line, whether a line is top level: not in braces, a comment or a conditional. */
+/**
+ * First line of a multi-line piece of diagram text; the one-line forms (`title X`, `note left : x`,
+ * `note "x" as N`) open nothing.
+ */
+const TEXT_OPENS = [
+  /^(title|caption)$/i,
+  /^((left|right|center)\s+)?(header|footer)$/i,
+  /^legend(\s+(top|bottom|left|right|center))*$/i,
+  // A single colon starts a one-line note's text; `A::member` does not.
+  /^[hr]?note\b(?!.*(?<!:):(?!:))(?!.*")/i,
+];
+const textEnd = (line: string) => {
+  const kind = /\b(title|caption|header|footer|legend|[hr]?note)\b/i.exec(line)?.[1];
+  return new RegExp(`^end\\s*${kind}$`, "i");
+};
+
+/** Tells, line by line, whether a line is top level: not in braces, a comment, text or a conditional. */
 function topLevelTracker(): (text: string) => boolean {
   let depth = 0;
   let comment = false;
+  let until: RegExp | undefined;
   return (text) => {
     const line = text.trim();
     if (comment) {
       comment = !line.includes("'/");
+      return false;
+    }
+    if (until) {
+      if (until.test(line)) until = undefined;
       return false;
     }
     if (line.startsWith("/'")) {
@@ -126,6 +147,10 @@ function topLevelTracker(): (text: string) => boolean {
       return false;
     }
     if (line.startsWith("'")) return false;
+    if (TEXT_OPENS.some((r) => r.test(line))) {
+      until = textEnd(line);
+      return false;
+    }
     const top = depth === 0;
     if (CLOSES.test(line)) depth = Math.max(0, depth - 1);
     // A one-line `!function f() !return x` has no body to close.

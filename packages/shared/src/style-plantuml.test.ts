@@ -186,6 +186,17 @@ describe("parsePreamble", () => {
     "!if (1 == 1)\nskinparam shadowing false\n!endif",
     "!procedure $p()\nskinparam shadowing false\n!endprocedure",
     "/' note\nskinparam shadowing false\n'/",
+    "!unquoted procedure $p()\nskinparam shadowing false\n!endprocedure",
+    "!final function $f()\nskinparam shadowing false\n!endfunction",
+    "legend\nskinparam shadowing false\nendlegend",
+    "legend top left\n{\nskinparam shadowing false\nend legend",
+    "title\nskinparam shadowing false\nend title",
+    "left header\nskinparam shadowing false\nendheader",
+    "footer\nskinparam shadowing false\nend footer",
+    "caption\nskinparam shadowing false\nend caption",
+    "note as N\nskinparam shadowing false\nend note",
+    "note left of A::b\nskinparam shadowing false\nendnote",
+    "rnote over a\nskinparam shadowing false\nendrnote",
   ])("leaves %j as kept text", (text) => {
     expect(parsePreamble(text)).toEqual({ style: {}, kept: text });
   });
@@ -195,6 +206,21 @@ describe("parsePreamble", () => {
     expect(parsePreamble(`${nested}\nskinparam shadowing true`)).toEqual({
       style: { shadows: true },
       kept: nested,
+    });
+  });
+
+  it.each([
+    "legend right\n!if x\nendlegend",
+    "title\n{\nend title",
+    "title One line",
+    "header One line",
+    "right footer One line",
+    "note left of a : one line",
+    'note "one line" as N',
+  ])("adopts after %j", (before) => {
+    expect(parsePreamble(`${before}\nskinparam shadowing true`)).toEqual({
+      style: { shadows: true },
+      kept: before,
     });
   });
 
