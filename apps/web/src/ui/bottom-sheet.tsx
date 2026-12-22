@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 import { useReturnFocus } from "./dialog";
+import { Icon } from "./icon";
+import { IconButton } from "./primitives";
 
 /** A height: up to 1 it is a fraction of the visible viewport, above 1 it is pixels. */
 export type SnapPoint = number;
@@ -37,6 +39,11 @@ export type BottomSheetProps = {
   modal?: boolean;
   children: ReactNode;
 };
+
+/** The usual height of a sheet: most of the screen. */
+export const SHEET_HEIGHT: SnapPoint = 0.68;
+/** For a list in a modal sheet: the usual height, or the whole screen. */
+export const SHEET_SNAP_POINTS: SnapPoint[] = [SHEET_HEIGHT, 1];
 
 /** Dragging this far below the lowest snap point (at most) closes a modal sheet. */
 const CLOSE_DISTANCE = 80;
@@ -238,5 +245,33 @@ function Sheet({
         {children}
       </div>
     </DialogPrimitive.Content>
+  );
+}
+
+/** The title row of a sheet, with its close button. */
+export function SheetHeader({
+  title,
+  subtitle,
+  onClose,
+  closeLabel = "Close",
+}: {
+  title: string;
+  subtitle?: ReactNode;
+  onClose: () => void;
+  closeLabel?: string;
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b border-line pb-2 pl-4 pr-2">
+      <div className="min-w-0">
+        {/* The sheet's own `title` already names it for screen readers. */}
+        <div aria-hidden="true" className="text-base font-semibold text-ink">
+          {title}
+        </div>
+        {subtitle && <div className="text-[12.5px] text-muted">{subtitle}</div>}
+      </div>
+      <IconButton label={closeLabel} className="ml-auto size-11 shrink-0" onClick={onClose}>
+        <Icon name="x" size={14} />
+      </IconButton>
+    </div>
   );
 }

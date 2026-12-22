@@ -31,7 +31,7 @@ import { CustomizePanel } from "./customize-panel";
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { ElementPopover } from "./element-popover";
 import { locateElement, readColors, writeColors } from "./element-source";
-import { HistoryPanel } from "./history-panel";
+import { HistoryPanel, HistorySheet } from "./history-panel";
 import { type DiagramElement, InlineDiagram } from "./inline-diagram";
 import { onLiveChange } from "./live";
 import { PanZoom } from "./pan-zoom";
@@ -693,8 +693,10 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     </div>
   );
 
-  const codeSheet = mobile && panel === null;
+  // The Customize panel needs the code sheet's room; History is a modal sheet over it.
+  const codeSheet = mobile && panel !== "customize";
   const customizeSheet = mobile && !short && panel === "customize";
+  const historySheet = mobile && panel === "history";
   const sheetCovers = codeSheet ? covered : customizeSheet ? customizeCovered : 0;
   const notices = (
     <>
@@ -770,7 +772,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
           onSave={(name) => saveAsTheme(diagram.format, name)}
         />
       )}
-      {!(codeSheet && snap === FULL) && notices}
+      {!historySheet && !(codeSheet && snap === FULL) && notices}
       <div
         className={`flex min-h-0 flex-1 gap-4 max-md:gap-3 max-md:overflow-y-auto ${
           short && panel === "customize" ? "" : "max-md:flex-col"
@@ -875,7 +877,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             onSheetHeight={mobile && !short ? setCustomizeCovered : undefined}
           />
         )}
-        {panel === "history" && (
+        {panel === "history" && !mobile && (
           <HistoryPanel
             diagramId={id}
             currentVersion={diagram.version}
@@ -893,6 +895,17 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             if (snap !== FULL) setCovered(px);
           }}
           saveState={<SaveState status={status} live={false} />}
+          notices={notices}
+        />
+      )}
+      {/* After the code sheet, so it is the layer on top. */}
+      {historySheet && (
+        <HistorySheet
+          diagramId={id}
+          currentVersion={diagram.version}
+          onRestore={(v) => void restore(v)}
+          onClose={() => setPanel(null)}
+          saveState={<SaveState status={status} />}
           notices={notices}
         />
       )}

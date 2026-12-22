@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { listRevisions } from "./api";
-import { Badge, Card } from "./ui";
+import { Badge, BottomSheet, Card, SHEET_SNAP_POINTS, SheetHeader } from "./ui";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, {
@@ -13,16 +14,51 @@ const when = (iso: string) =>
 
 const row = "flex h-[52px] items-center gap-2.5 border-t border-line px-4 first:border-t-0";
 
-/** Past versions of a diagram, newest first. Restoring is a normal save, done by the parent. */
-export function HistoryPanel({
-  diagramId,
-  currentVersion,
-  onRestore,
-}: {
+type HistoryProps = {
   diagramId: string;
   currentVersion: number;
   onRestore: (version: number) => void;
+};
+
+/** The desktop card beside the preview. */
+export function HistoryPanel(props: HistoryProps) {
+  return (
+    <Card label="History" className="w-72 shrink-0 overflow-auto">
+      <HistoryList {...props} />
+    </Card>
+  );
+}
+
+/** The phone's modal sheet: the same list, with 44 px tap targets. */
+export function HistorySheet({
+  onClose,
+  saveState,
+  notices,
+  ...props
+}: HistoryProps & {
+  onClose: () => void;
+  saveState: ReactNode;
+  /** The page's own are under the scrim, so a conflict is shown here. */
+  notices: ReactNode;
 }) {
+  return (
+    <BottomSheet
+      open
+      title="History"
+      snapPoints={SHEET_SNAP_POINTS}
+      onOpenChange={(open) => !open && onClose()}
+    >
+      <SheetHeader title="History" subtitle={saveState} onClose={onClose} />
+      <div className="shrink-0 px-3">{notices}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto [&_li_button]:min-h-11 [&_li_button]:px-2">
+        <HistoryList {...props} />
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Past versions of a diagram, newest first. Restoring is a normal save, done by the parent. */
+function HistoryList({ diagramId, currentVersion, onRestore }: HistoryProps) {
   const { data, isPending, isError } = useQuery({
     queryKey: ["revisions", diagramId, currentVersion],
     queryFn: () => listRevisions(diagramId),
@@ -30,10 +66,7 @@ export function HistoryPanel({
   const current = data?.find((r) => r.version === currentVersion);
   const earlier = data?.filter((r) => r.version !== currentVersion) ?? [];
   return (
-    <Card
-      label="History"
-      className="w-72 shrink-0 overflow-auto max-md:order-first max-md:max-h-[40dvh] max-md:w-full"
-    >
+    <>
       <div className={row}>
         <div className="leading-snug">
           <div className="text-[13.5px] font-semibold">v{currentVersion}</div>
@@ -72,6 +105,6 @@ export function HistoryPanel({
           </li>
         ))}
       </ul>
-    </Card>
+    </>
   );
 }
