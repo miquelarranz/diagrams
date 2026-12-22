@@ -39,6 +39,49 @@ export function libraryStoreContract(
       expect(await store.countDiagramsUsingTheme(a, "none")).toBe(0);
     });
 
+    describe("style", () => {
+      const style = { background: "#101010", fontSize: 18, shadows: true };
+
+      it("is empty when a diagram is created without one", async () => {
+        const d = await store.createDiagram(a, diagramInput());
+        expect(d.style).toEqual({});
+        expect((await store.getDiagram(a, d.id))?.style).toEqual({});
+        expect((await store.listDiagrams(a))[0]?.style).toEqual({});
+        expect((await store.getRevision(a, d.id, 1))?.style).toEqual({});
+      });
+
+      it("is stored on create and read, listed and found by search", async () => {
+        const d = await store.createDiagram(a, diagramInput({ style }));
+        expect(d.style).toEqual(style);
+        expect((await store.getDiagram(a, d.id))?.style).toEqual(style);
+        expect((await store.listDiagrams(a))[0]?.style).toEqual(style);
+        expect((await store.searchDiagrams(a, "Flow", 10))[0]?.style).toEqual(style);
+        expect((await store.getRevision(a, d.id, 1))?.style).toEqual(style);
+      });
+
+      it("is saved as a new version, kept by other saves and can be cleared", async () => {
+        const d = await store.createDiagram(a, diagramInput());
+        const saved = await store.updateDiagram(a, d.id, { expectedVersion: 1, style });
+        expect(saved.status === "ok" && saved.diagram).toMatchObject({ version: 2, style });
+        const other = await store.updateDiagram(a, d.id, { expectedVersion: 2, title: "T" });
+        expect(other.status === "ok" && other.diagram.style).toEqual(style);
+        const cleared = await store.updateDiagram(a, d.id, { expectedVersion: 3, style: {} });
+        expect(cleared.status === "ok" && cleared.diagram.style).toEqual({});
+        expect((await store.getRevision(a, d.id, 1))?.style).toEqual({});
+        expect((await store.getRevision(a, d.id, 2))?.style).toEqual(style);
+        expect((await store.getRevision(a, d.id, 4))?.style).toEqual({});
+      });
+
+      it("is not changed by a stale save or a move", async () => {
+        const d = await store.createDiagram(a, diagramInput({ style }));
+        await store.updateDiagram(a, d.id, { expectedVersion: 1, source: "v2" });
+        const stale = await store.updateDiagram(a, d.id, { expectedVersion: 1, style: {} });
+        expect(stale).toEqual({ status: "conflict", currentVersion: 2 });
+        expect((await store.moveDiagram(a, d.id, null))?.style).toEqual(style);
+        expect((await store.getDiagram(a, d.id))?.style).toEqual(style);
+      });
+    });
+
     describe("folders", () => {
       it("creates, reads, lists and renames", async () => {
         const root = await store.createFolder(a, { name: "Root", parentId: null });

@@ -4,6 +4,7 @@ import type {
   Folder,
   Revision,
   RevisionSummary,
+  Style,
   UpdateDiagramInput,
 } from "@diagrams/shared";
 
@@ -50,6 +51,8 @@ export interface LibraryStore {
       folderId: string | null;
       format: Diagram["format"];
       themeId: string | null;
+      /** Absent means empty. */
+      style?: Style;
     },
   ): Promise<Diagram>;
   /** Applies the save only when `expectedVersion` is current; bumps the version, writes a revision. */

@@ -203,3 +203,58 @@ describe("search", () => {
     expect((await ada("GET", `/search?q=${"a".repeat(201)}`)).status).toBe(422);
   });
 });
+
+describe("diagram style", () => {
+  const style = { background: "#101010", fontSize: 18 };
+  const invalid = [
+    ["bad color", { background: "red" }],
+    ["unknown key", { nope: 1 }],
+    ["out of range", { fontSize: 99 }],
+    ["not an object", null],
+  ] as const;
+
+  it("is empty by default and saved with a new version", async () => {
+    const ada = await setup();
+    const d = (await ada("POST", "/diagrams", { title: "d" })).body;
+    expect(d.style).toEqual({});
+    const saved = await ada("PUT", `/diagrams/${d.id}`, { expectedVersion: 1, style });
+    expect(saved.body).toMatchObject({ version: 2, style });
+    expect((await ada("GET", "/diagrams")).body[0].style).toEqual(style);
+    const stale = await ada("PUT", `/diagrams/${d.id}`, { expectedVersion: 1, style: {} });
+    expect(stale.status).toBe(409);
+    expect((await ada("GET", `/diagrams/${d.id}`)).body.style).toEqual(style);
+  });
+
+  it("comes back with source and theme when a version is restored", async () => {
+    const ada = await setup();
+    const d = (await ada("POST", "/diagrams", { title: "d", source: SRC, style, themeId: "plain" }))
+      .body;
+    await ada("PUT", `/diagrams/${d.id}`, {
+      expectedVersion: 1,
+      source: "changed",
+      style: {},
+      themeId: null,
+    });
+    expect((await ada("GET", `/diagrams/${d.id}/revisions/1`)).body.style).toEqual(style);
+    const restored = await ada("POST", `/diagrams/${d.id}/revisions/1/restore`, {
+      expectedVersion: 2,
+    });
+    expect(restored.body).toMatchObject({ version: 3, source: SRC, themeId: "plain", style });
+  });
+
+  it.each(invalid)("400s an invalid style (%s) and saves nothing", async (_, bad) => {
+    const ada = await setup();
+    const created = await ada("POST", "/diagrams", { title: "bad", style: bad });
+    expect(created.status).toBe(400);
+    expect((await ada("GET", "/diagrams")).body).toEqual([]);
+
+    const d = (await ada("POST", "/diagrams", { title: "d", style })).body;
+    const saved = await ada("PUT", `/diagrams/${d.id}`, {
+      expectedVersion: 1,
+      source: "lost",
+      style: bad,
+    });
+    expect(saved.status).toBe(400);
+    expect((await ada("GET", `/diagrams/${d.id}`)).body).toEqual(d);
+  });
+});

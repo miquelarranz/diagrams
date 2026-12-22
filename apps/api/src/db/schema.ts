@@ -1,10 +1,12 @@
 // Every table gets a user_id (see CLAUDE.md).
+import type { Style } from "@diagrams/shared";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
   index,
   integer,
+  json,
   pgTable,
   text,
   timestamp,
@@ -92,6 +94,7 @@ export const diagrams = pgTable(
     format: text("format").notNull().default("plantuml"),
     version: integer("version").notNull().default(1),
     themeId: text("theme_id"),
+    style: json("style").$type<Style>().notNull().default({}),
     ...timestamps,
   },
   (t) => [index("diagrams_user_folder_idx").on(t.userId, t.folderId)],
@@ -111,6 +114,7 @@ export const diagramRevisions = pgTable(
     title: text("title").notNull(),
     source: text("source").notNull(),
     themeId: text("theme_id"),
+    style: json("style").$type<Style>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("diagram_revisions_diagram_version").on(t.diagramId, t.version)],

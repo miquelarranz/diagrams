@@ -234,6 +234,7 @@ export function createLibraryService(
         title: rev.title,
         source: rev.source,
         themeId,
+        style: rev.style ?? {},
       });
     },
   };

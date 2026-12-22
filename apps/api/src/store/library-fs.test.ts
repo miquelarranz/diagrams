@@ -68,6 +68,22 @@ describe("filesystem library store", () => {
     expect(again).toEqual(d);
   });
 
+  it("reads an index and history written before diagrams had a style", async () => {
+    const { root, owner } = await make();
+    const d = await createFsLibraryStore(root, owner).createDiagram(owner, input());
+    for (const file of ["index.json", `history/${d.id}/1.json`]) {
+      const full = path.join(root, ".diagrams", file);
+      const text = await readFile(full, "utf8");
+      await writeFile(
+        full,
+        JSON.stringify(JSON.parse(text, (k, v) => (k === "style" ? undefined : v))),
+      );
+    }
+    const store = createFsLibraryStore(root, owner);
+    expect((await store.getDiagram(owner, d.id))?.style).toEqual({});
+    expect((await store.getRevision(owner, d.id, 1))?.style).toEqual({});
+  });
+
   it("treats an edit made outside the app as a new version", async () => {
     const { root, owner } = await make();
     const store = createFsLibraryStore(root, owner);

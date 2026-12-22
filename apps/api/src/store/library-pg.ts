@@ -21,6 +21,7 @@ const toSummary = (r: typeof diagrams.$inferSelect): DiagramSummary => ({
   format: r.format as Diagram["format"],
   version: r.version,
   themeId: r.themeId,
+  style: r.style,
   createdAt: iso(r.createdAt),
   updatedAt: iso(r.updatedAt),
 });
@@ -45,6 +46,7 @@ export function createPgLibraryStore(db: Db): LibraryStore {
       title: d.title,
       source: d.source,
       themeId: d.themeId,
+      style: d.style,
     });
     await tx
       .delete(diagramRevisions)
@@ -163,6 +165,7 @@ export function createPgLibraryStore(db: Db): LibraryStore {
             ...(input.title !== undefined && { title: input.title }),
             ...(input.source !== undefined && { source: input.source }),
             ...(input.themeId !== undefined && { themeId: input.themeId }),
+            ...(input.style !== undefined && { style: input.style }),
             version: sql`${diagrams.version} + 1`,
             updatedAt: new Date(),
           })
@@ -237,6 +240,7 @@ export function createPgLibraryStore(db: Db): LibraryStore {
             title: r.title,
             source: r.source,
             themeId: r.themeId,
+            style: r.style,
             createdAt: iso(r.createdAt),
           }
         : null;
