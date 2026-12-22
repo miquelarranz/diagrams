@@ -56,21 +56,21 @@ Open <http://localhost:8080>. Port 8080 clashes with the dev PlantUML container,
 
 There is no seed command. Create data through the app:
 
-- In the library tree, use "New from template" (component, sequence, flow) to get a rendering diagram at once.
+- In the sidebar, use **New → From template** (component, sequence, flow) to get a rendering diagram at once.
 - Or write a file: `printf '@startuml\nAlice -> Bob: hi\n@enduml\n' > /tmp/diagrams-data/hello.puml`. In local mode the app picks it up while running.
-- Or import a zip of `.puml` files with the import button in the header (hosted and local).
+- Or import a zip of `.puml` files with **Import diagrams…** in the account menu (the gear in local mode, your avatar when hosted).
 - MCP: `claude mcp add --transport http diagrams http://localhost:3000/mcp` (dev) or `:8080/mcp` (Docker); `npx @modelcontextprotocol/inspector` also works.
 
 ## What to look at
 
 - Editor: type in the left pane; the preview refreshes after about 400 ms, saves after 800 ms. A render error keeps the last good preview.
 - Live updates: edit a `.puml` file on disk (local mode); the open editor updates, or shows the conflict banner if you have unsaved edits.
-- Search: Ctrl/Cmd+K. Themes, history and share dialogs are in the editor and header (share links only in hosted mode).
+- Search: Ctrl/Cmd+K. The theme menu, History and Share are in the editor's header (share links only in hosted mode). Pages: `/d/:id`, `/themes/:id`, `/templates/:id`, `/settings`.
 - API directly: `curl http://localhost:3000/health`; with `AUTH_MODE=none`, `curl http://localhost:3000/diagrams`.
 
 ## Browser and screenshots
 
-Drive the web app at <http://localhost:5173> (dev) or <http://localhost:8080> (Docker) with the Chrome DevTools tools or Claude in Chrome: navigate, take a snapshot, then a screenshot of the editor with a diagram open and the preview rendered. Check the browser console for errors and the network tab for failed `/api` calls. Look at light and dark mode (theme toggle in the header). No Playwright or screenshot script is set up in the repo.
+Drive the web app at <http://localhost:5173> (dev) or <http://localhost:8080> (Docker) with the Chrome DevTools tools or Claude in Chrome: navigate, take a snapshot, then a screenshot of the editor with a diagram open and the preview rendered. Check the browser console for errors and the network tab for failed `/api` calls. Look at light and dark mode (**Dark mode** in the account menu). No Playwright or screenshot script is set up in the repo.
 
 ## Clean up
 
