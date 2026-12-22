@@ -70,7 +70,7 @@ function StyleCard({
   return (
     <Card label="Style" className="min-h-0">
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 border-b border-line px-4">
+        <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 border-b border-line px-4 max-md:h-auto max-md:flex-wrap max-md:py-2">
           <Segmented
             label="Style editor"
             value={tab}
@@ -208,8 +208,8 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
   const state = save.isPending ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="flex shrink-0 items-center gap-3.5">
+    <div className="flex h-full min-h-0 flex-col gap-4 max-md:h-auto">
+      <div className="flex shrink-0 items-center gap-3.5 max-md:flex-wrap">
         <h2 className="truncate text-lg font-semibold text-ink">{theme.name}</h2>
         <Badge tone="accent">Theme</Badge>
         {!readOnly && (
@@ -245,8 +245,8 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
       )}
 
       <Collapsible open={detailsOpen} onOpenChange={setDetailsOpen} className="shrink-0">
-        <div className="flex items-end gap-5 rounded-card border border-line bg-card px-4 py-3.5 shadow-card">
-          <CollapsibleContent className="flex flex-1 items-end gap-5">
+        <div className="flex items-end gap-5 max-md:flex-wrap rounded-card border border-line bg-card px-4 py-3.5 shadow-card">
+          <CollapsibleContent className="flex flex-1 items-end gap-5 max-md:basis-full max-md:flex-col max-md:items-stretch max-md:gap-3">
             {!readOnly && (
               <div className="w-60">
                 <Field label="Name">
@@ -301,7 +301,7 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,470px)_minmax(300px,1fr)] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,470px)_minmax(300px,1fr)] gap-4 max-md:flex-none max-md:grid-cols-1 max-md:auto-rows-[60dvh]">
         <StyleCard
           preamble={readOnly ? theme.preamble : preamble}
           onChange={setPreamble}

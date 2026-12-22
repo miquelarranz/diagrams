@@ -34,7 +34,7 @@ export function CustomizePanel({
   return (
     <Card
       label="Customize"
-      className="w-80 shrink-0"
+      className="w-80 shrink-0 max-md:order-first max-md:h-[60dvh] max-md:w-full"
       actions={
         <IconButton label="Close Customize" className="-my-1.5" onClick={onClose}>
           <Icon name="x" size={14} />

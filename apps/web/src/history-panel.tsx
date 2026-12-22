@@ -30,7 +30,10 @@ export function HistoryPanel({
   const current = data?.find((r) => r.version === currentVersion);
   const earlier = data?.filter((r) => r.version !== currentVersion) ?? [];
   return (
-    <Card label="History" className="w-72 shrink-0 overflow-auto">
+    <Card
+      label="History"
+      className="w-72 shrink-0 overflow-auto max-md:order-first max-md:max-h-[40dvh] max-md:w-full"
+    >
       <div className={row}>
         <div className="leading-snug">
           <div className="text-[13.5px] font-semibold">v{currentVersion}</div>

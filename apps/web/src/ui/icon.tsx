@@ -2,6 +2,7 @@ import type { SVGProps } from "react";
 
 // Paths from the redesign spec, "Appendix: icons" (16x16 viewBox).
 const PATHS = {
+  menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
   chev: <path d="M6 4l4 4-4 4" />,
   chevd: <path d="M4 6l4 4 4-4" />,
   folder: <path d="M2 4.5a1 1 0 011-1h3l1.5 1.5H13a1 1 0 011 1V12a1 1 0 01-1 1H3a1 1 0 01-1-1z" />,
