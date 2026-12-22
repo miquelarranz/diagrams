@@ -37,9 +37,10 @@ const KEYWORDS =
   "component|interface|actor|agent|artifact|boundary|card|circle|class|cloud|collections|control|database|entity|file|folder|frame|hexagon|label|node|object|package|participant|person|queue|rectangle|stack|storage|usecase";
 const REF = String.raw`(?:"[^"]*"|\[[^\]]*\]|\(\)\s*(?:"[^"]*"|[^\s#{\[<"]+)|[^\s#{\[<"()]+)`;
 const COLOR = String.raw`#[^\s{\[]+`;
+const LINK = String.raw`\[\[.*?\]\]`;
 /** A whole line that declares one element: keyword, name, `as`, stereotypes, color, body opener. */
 const DECLARATION = new RegExp(
-  String.raw`^\s*(?:(${KEYWORDS})\s+)?(${REF})(?:\s+as\s+(${REF}))?(?:\s*<<.*?>>|\s+\$\w+|\s+${COLOR})*\s*(?:\{\s*\}?|\[)?\s*$`,
+  String.raw`^\s*(?:(${KEYWORDS})\s+)?(${REF})(?:\s+as\s+(${REF}))?(?:\s*<<.*?>>|\s*${LINK}|\s+\$\w+|\s+${COLOR})*\s*(?:\{\s*\}?|\[)?\s*$`,
   "i",
 );
 const BARE = /^[^"[(]/;
@@ -74,12 +75,45 @@ const namesOf = (name: string) => {
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** PlantUML names an unnamed note `GMN<n>`; the SVG draws it like any other element. */
+export const isNote = (name: string) => /(^|\.)GMN\d+$/.test(name);
+
 function mentions(line: string, name: string): boolean {
-  if (line.trim().startsWith("'")) return false;
   return namesOf(name).some((n) => new RegExp(`(?<!\\w)${escapeRegExp(n)}(?!\\w)`).test(line));
 }
 
 const split = (source: string) => source.split(/\r?\n/);
+
+/**
+ * The lines with their comments blanked out: nothing may be found or written inside one. Each line
+ * keeps its length, so a position in it is the same in the source.
+ */
+function withoutComments(lines: string[]): string[] {
+  let block = false;
+  return lines.map((line) => {
+    if (!block && line.trim().startsWith("'")) return " ".repeat(line.length);
+    let out = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const pair = line.slice(i, i + 2);
+      if (block) {
+        if (pair === "'/") {
+          block = false;
+          out += "  ";
+          i++;
+        } else out += " ";
+      } else if (!quoted && pair === "/'") {
+        block = true;
+        out += "  ";
+        i++;
+      } else {
+        if (line[i] === '"') quoted = !quoted;
+        out += line[i];
+      }
+    }
+    return out;
+  });
+}
 
 /**
  * The line of the rendered source that the SVG's number points at. PlantUML counts from the
@@ -88,22 +122,27 @@ const split = (source: string) => source.split(/\r?\n/);
  */
 function renderedLine({ name, sourceLine, rendered }: ElementRef): string | undefined {
   if (sourceLine === undefined) return undefined;
-  const lines = split(rendered);
+  const raw = split(rendered);
+  const lines = withoutComments(raw);
   const start = lines.findIndex((l) => /^\s*@start\w+/i.test(l));
   let blank = 0;
   while (lines[start + 1 + blank]?.trim() === "") blank++;
-  const wrapped = start > 0 && lines.slice(0, start).some((l) => l.trim() !== "");
+  const wrapped = start > 0 && raw.slice(0, start).some((l) => l.trim() !== "");
   return (wrapped ? [sourceLine - 1] : [start + sourceLine, start + sourceLine + blank])
     .map((i) => lines[i])
     .find((l) => l !== undefined && mentions(l, name));
 }
 
 export function locateElement(source: string, ref: ElementRef): Located {
+  if (isNote(ref.name)) return { kind: "unsupported" };
   const hint = renderedLine(ref);
   if (hint === undefined) return { kind: "missing" };
-  const lines = split(source);
+  const lines = withoutComments(split(source));
   const names = namesOf(ref.name);
-  for (const [line, text] of lines.entries()) {
+  const reported = lines.indexOf(hint);
+  // The reported line first: it wins when it declares the element itself.
+  for (const [line, text] of [[reported, hint] as const, ...lines.entries()]) {
+    if (line === -1) continue;
     const declared = declarationOf(text);
     if (!declared || !names.includes(declared.code)) continue;
     if (!declared.component) return { kind: "unsupported" };
@@ -115,7 +154,7 @@ export function locateElement(source: string, ref: ElementRef): Located {
       name: declared.code,
     };
   }
-  const line = lines.indexOf(hint);
+  const line = reported;
   if (line === -1) return { kind: "missing" };
   for (const name of names.toReversed()) {
     const isInterface = new RegExp(`\\(\\)\\s*"?${escapeRegExp(name)}(?!\\w)`).test(hint);
@@ -128,7 +167,9 @@ export function locateElement(source: string, ref: ElementRef): Located {
 
 /** The color token of a declaration line, outside its quoted, bracketed and stereotype parts. */
 function colorToken(line: string): { start: number; end: number } | null {
-  const masked = line.replace(/"[^"]*"|\[[^\]]*\]|<<.*?>>/g, (m) => "_".repeat(m.length));
+  const masked = line.replace(/"[^"]*"|\[\[.*?\]\]|\[[^\]]*\]|<<.*?>>/g, (m) =>
+    "_".repeat(m.length),
+  );
   const m = new RegExp(`\\s+(${COLOR})`).exec(masked);
   if (!m?.[1] || m[1].startsWith("##")) return null;
   return { start: m.index, end: m.index + m[0].length };
@@ -151,23 +192,24 @@ function parseToken(token: string) {
 }
 
 export function readColors(source: string, at: Component): ElementColors {
-  const line = split(source)[at.line];
+  const line = withoutComments(split(source))[at.line];
   if (!at.declared || line === undefined) return {};
   const token = colorToken(line);
   return token ? parseToken(line.slice(token.start, token.end)).colors : {};
 }
 
-function withColors(line: string, { fill, line: border, text }: ElementColors): string {
-  const found = colorToken(line);
-  const other = found ? parseToken(line.slice(found.start, found.end)).other : [];
+/** `code` is `line` with its comments blanked: the color goes before a trailing one. */
+function withColors(line: string, code: string, { fill, line: border, text }: ElementColors) {
+  const found = colorToken(code);
+  const other = found ? parseToken(code.slice(found.start, found.end)).other : [];
   const parts = [fill, border && `line:${border}`, text && `text:${text}`, ...other].filter(
     Boolean,
   );
   const token = parts.length === 0 ? "" : ` #${parts.join(";")}`;
   if (found) return line.slice(0, found.start) + token + line.slice(found.end);
-  const opener = /\s*(\{\s*\}?|\[)?\s*$/.exec(line) as RegExpExecArray;
+  const opener = /\s*(\{\s*\}?|\[)?\s*$/.exec(code) as RegExpExecArray;
   // `[name]` ends in a bracket that is not a body opener.
-  const at = opener[1] === "[" || opener[1]?.startsWith("{") ? opener.index : line.trimEnd().length;
+  const at = opener[1] === "[" || opener[1]?.startsWith("{") ? opener.index : code.trimEnd().length;
   return line.slice(0, at) + token + line.slice(at);
 }
 
@@ -181,15 +223,16 @@ export function writeColors(source: string, at: Component, colors: ElementColors
     if (empty) return source;
     const indent = /^\s*/.exec(line)?.[0] ?? "";
     const declaration = at.interface ? `() "${at.name}"` : `[${at.name}]`;
-    lines.splice(at.line + 1, 0, withColors(indent + declaration, colors));
+    lines.splice(at.line + 1, 0, withColors(indent + declaration, indent + declaration, colors));
     return lines.join(eol);
   }
-  const next = withColors(line, colors);
+  const code = withoutComments(lines);
+  const next = withColors(line, code[at.line] ?? "", colors);
   // A line that only named an element the source already had was there for the color.
   const redundant =
     empty &&
     /^\s*(\[[^\]]*\]|\(\)\s*("[^"]*"|\S+))\s*$/.test(next) &&
-    lines.slice(0, at.line).some((l) => mentions(l, at.name));
+    code.slice(0, at.line).some((l) => mentions(l, at.name));
   if (redundant) lines.splice(at.line, 1);
   else lines[at.line] = next;
   return lines.join(eol);

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isNote } from "./element-source";
 import { sanitizeSvg } from "./sanitize-svg";
 
 /** A component-like element of the rendered diagram, as the SVG describes it. */
@@ -24,6 +25,9 @@ const nameOf = (g: Element) =>
   "";
 
 const GROUPS = "g.entity, g.cluster, g.participant";
+
+/** Notes are drawn as entities too, but have nothing to style here. */
+const styleable = (g: Element) => g.matches("g.entity") && !isNote(nameOf(g));
 
 function read(g: Element): DiagramElement {
   const line = g.getAttribute("data-source-line");
@@ -66,7 +70,7 @@ export function InlineDiagram({ svg, fit, selected, onSelect, onUnsupported, chi
       root.setAttribute("preserveAspectRatio", "xMidYMid meet");
       root.style.display = "block";
     }
-    for (const g of el.querySelectorAll("g.entity")) {
+    for (const g of [...el.querySelectorAll("g.entity")].filter(styleable)) {
       g.setAttribute("tabindex", "0");
       g.setAttribute("role", "button");
       g.setAttribute("aria-label", `Style ${read(g).label}`);
@@ -115,7 +119,7 @@ export function InlineDiagram({ svg, fit, selected, onSelect, onUnsupported, chi
   const pick = (target: Element) => {
     const el = host.current as Element;
     const group = target.closest(GROUPS);
-    if (group?.matches("g.entity")) return onSelect(read(group));
+    if (group && styleable(group)) return onSelect(read(group));
     onSelect(null);
     // Some diagram types (activity) name nothing: there a click on a shape is all we know.
     const unnamed =
@@ -131,7 +135,7 @@ export function InlineDiagram({ svg, fit, selected, onSelect, onUnsupported, chi
       onClick={(e) => host.current?.contains(e.target as Node) && pick(e.target as Element)}
       onKeyDown={(e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
-        if (!(e.target as Element).matches("g.entity")) return;
+        if (!(e.target as Element).matches("g.entity[role=button]")) return;
         e.preventDefault();
         pick(e.target as Element);
       }}

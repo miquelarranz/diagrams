@@ -8,7 +8,7 @@ vi.mock("./source-editor", async () => (await import("./test-source-editor")).mo
 const SOURCE = "@startuml\n[Web app] --> [API]\ndatabase Orders\n@enduml";
 const entity = (name: string, line?: number) =>
   `<g class="entity" data-qualified-name="${name}"${line === undefined ? "" : ` data-source-line="${line}"`}><rect/><text>${name}</text></g>`;
-const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect data-testid="background"/>${entity("Web app", 1)}${entity("API", 1)}${entity("Orders", 2)}${entity("Ghost")}</svg>`;
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect data-testid="background"/>${entity("Web app", 1)}${entity("API", 1)}${entity("Orders", 2)}${entity("Ghost")}<g class="entity" data-qualified-name="GMN8" data-source-line="1"><path/><text>hello</text></g></svg>`;
 
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
 let saved: { source: string; style?: unknown }[] = [];
@@ -130,6 +130,15 @@ describe("click to style", () => {
     await mount();
     await open("Orders");
     expect(popover("Orders")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close Customize" })).toBeInTheDocument();
+  });
+
+  it("treats a note as unsupported: not a button, and a click opens Customize", async () => {
+    await mount();
+    expect(screen.queryByRole("button", { name: "Style hello" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("hello"));
+    await flush();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close Customize" })).toBeInTheDocument();
   });
 

@@ -120,3 +120,40 @@ describe("writeColors", () => {
     );
   });
 });
+
+describe("notes, comments and links", () => {
+  it("does not support a note", () => {
+    const source = uml("[API] as api", "note right of api : hello", 'note "f" as N1');
+    expect(locate(source, "GMN2", 2).kind).toBe("unsupported");
+    expect(locate(source, "P.GMN12", 2).kind).toBe("unsupported");
+    expect(locate(source, "N1", 3).kind).toBe("unsupported");
+  });
+
+  it("never writes into a commented-out line", () => {
+    const source = uml("/' old", "component A", "'/", "component A");
+    expect(paint(source, "A", 4, BLUE)).toBe(
+      uml("/' old", "component A", "'/", "component A #DCE8FF"),
+    );
+  });
+
+  it("writes on the reported line when two lines declare the element", () => {
+    expect(paint(uml("component A", "[A]"), "A", 2, BLUE)).toBe(uml("component A", "[A] #DCE8FF"));
+  });
+
+  it("puts the color before a trailing comment, which PlantUML requires", () => {
+    expect(paint(uml("component A /' c '/"), "A", 1, BLUE)).toBe(
+      uml("component A #DCE8FF /' c '/"),
+    );
+    expect(paint(uml("/' c '/ [A] {", "}"), "A", 1, BLUE)).toBe(uml("/' c '/ [A] #DCE8FF {", "}"));
+  });
+
+  it.each([
+    ["component A [[http://example.com]]", "A"],
+    ["[B] as b <<s>> [[http://example.com/#x{tip} label]]", "b"],
+    ["component A [[http://example.com]] {", "A"],
+  ])("recognises a declaration with a link and puts the color after it: %s", (line, name) => {
+    const painted = paint(uml(line), name, 1, BLUE);
+    expect(painted).toBe(uml(line.replace(/( \{)?$/, " #DCE8FF$1")));
+    expect(paint(painted, name, 1, {})).toBe(uml(line));
+  });
+});
