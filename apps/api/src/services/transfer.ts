@@ -12,6 +12,7 @@ import {
   THEMES,
 } from "@diagrams/shared";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { insertPreamble, preambleIndex } from "../render/preamble";
 import type { LibraryService } from "./library";
 
 export const MAX_ZIP_BYTES = 10 * 1024 * 1024;
@@ -32,43 +33,41 @@ export class TransferError extends Error {
 
 const THEME_LINE = /^!theme\s+(\S+)\s*$/;
 
-/** The line the preamble goes after when rendering. */
-const START_LINE = /^\s*@start\w+/;
+const STARTUML = /^\s*@startuml\b/;
 
 /**
  * The source with its preamble written in, so the file renders the same elsewhere: `!theme <id>`,
- * then the marked style block, right after `@startuml` (at the top of a source that has none).
+ * then the marked style block. A styled source gets them where rendering puts them; a theme alone
+ * is only written after `@startuml`.
  */
 export function withDiagramPreamble(
   source: string,
   themeId: string | null,
   style: Style = {},
 ): string {
-  const lines = source.split("\n");
-  const start = lines.findIndex((l) => START_LINE.test(l));
+  const block = styleToBlock(style);
   const head: string[] = [];
+  const lines = source.split("\n");
+  const opening = lines[preambleIndex(lines) - 1] ?? "";
   // Only built-in themes are PlantUML names; a custom theme id means nothing outside this app.
   const builtin = THEMES.some((t) => t.id === themeId);
-  if (builtin && !/^\s*!theme\b/m.test(source) && /^\s*@startuml\b/.test(lines[start] ?? "")) {
+  if (builtin && !/^\s*!theme\b/m.test(source) && (block !== "" || STARTUML.test(opening))) {
     head.push(`!theme ${themeId}`);
   }
-  const block = styleToBlock(style);
   if (block !== "") head.push(...block.split("\n"));
-  if (head.length === 0) return source;
-  lines.splice(start + 1, 0, ...head);
-  return lines.join("\n");
+  return head.length === 0 ? source : insertPreamble(source, head);
 }
 
-/** Pulls the `!theme` line out and returns it as the theme id. */
+/** Pulls the `!theme` line of `withDiagramPreamble` out and returns it as the theme id. */
 export function splitThemePreamble(source: string): { source: string; themeId: string | null } {
   const lines = source.split("\n");
-  const start = lines.findIndex((l) => /^\s*@startuml\b/.test(l));
-  const next = lines[start + 1];
-  const m = start === -1 || next === undefined ? null : THEME_LINE.exec(next.trim());
-  const themeId = m?.[1];
+  const at = preambleIndex(lines);
+  // Elsewhere than after `@startuml`, the line is ours only when the style block follows it.
+  const ours = STARTUML.test(lines[at - 1] ?? "") || lines[at + 1]?.trim() === STYLE_BLOCK_START;
+  const themeId = ours ? THEME_LINE.exec(lines[at]?.trim() ?? "")?.[1] : undefined;
   // An unknown name stays in the source as the file's own `!theme` line.
   if (!themeId || !THEMES.some((t) => t.id === themeId)) return { source, themeId: null };
-  lines.splice(start + 1, 1);
+  lines.splice(at, 1);
   return { source: lines.join("\n"), themeId };
 }
 
@@ -78,7 +77,7 @@ export function splitThemePreamble(source: string): { source: string; themeId: s
  */
 export function splitStyleBlock(source: string): { source: string; style: Style } {
   const lines = source.split("\n");
-  const at = lines.findIndex((l) => START_LINE.test(l)) + 1;
+  const at = preambleIndex(lines);
   const end = lines.findIndex((l, i) => i > at && l.trim() === STYLE_BLOCK_END);
   if (lines[at]?.trim() !== STYLE_BLOCK_START || end === -1) return { source, style: {} };
   const block = lines.slice(at, end + 1).map((l) => l.trim());

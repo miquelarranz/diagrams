@@ -241,6 +241,22 @@ describe("diagram styles in the zip", () => {
     expect(back).toMatchObject({ source: "A -> B", style: STYLE });
   });
 
+  it.each([
+    ["' c\n@startuml\nA -> B\n@enduml", "blueprint"],
+    ["@startmindmap\n* a\n@endmindmap", "blueprint"],
+    ["A -> B", "blueprint"],
+    ["!theme blueprint\nA -> B", undefined],
+  ])("round-trips a styled source not opening with @startuml: %j (%s)", async (source, themeId) => {
+    const { back } = await roundTrip({ source, themeId, style: STYLE });
+    expect(back).toMatchObject({ source, style: STYLE, themeId: themeId ?? null });
+  });
+
+  it("leaves the theme line of an unstyled source without @startuml where it is", async () => {
+    const source = "!theme blueprint\nA -> B";
+    const { back } = await roundTrip({ source });
+    expect(back).toMatchObject({ source, style: {}, themeId: null });
+  });
+
   it("leaves a block it cannot turn into a style in the source", async () => {
     const source = [
       "@startuml",

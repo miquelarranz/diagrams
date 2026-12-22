@@ -1,4 +1,5 @@
 import { styleToBlock } from "@diagrams/shared";
+import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { libraryTestApp } from "./test-app";
 
@@ -82,5 +83,32 @@ describe("a diagram's style when rendering", () => {
     await t.renderBody({ themeId: t.theme.id, style: STYLE });
     expect(await t.shareImage(d.id)).toBe(200);
     expect(t.sent).toEqual([styled, styled]);
+  });
+
+  describe.each([
+    ["a comment before @startuml", "' c\n@startuml\nA -> B\n@enduml"],
+    ["no @startuml", "A -> B"],
+  ])("a source with %s", (_, source) => {
+    it.each([null, "blueprint"])(
+      "is rendered and shared as its export is written (theme %s)",
+      async (themeId) => {
+        const t = await setup();
+        const d = (await t.ada("POST", "/diagrams", { title: "D", source, themeId, style: STYLE }))
+          .body;
+        await t.renderBody({ source, themeId: themeId ?? undefined, style: STYLE });
+        await t.shareImage(d.id);
+        const res = await t.app.request("/export.zip", { headers: { cookie: t.cookie("ada") } });
+        const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+        const exported = strFromU8(files["D.puml"] as Uint8Array);
+        expect(exported).toContain(styleToBlock(STYLE));
+        expect(t.sent).toEqual([exported, exported]);
+      },
+    );
+
+    it("renders as before with a theme and no style", async () => {
+      const t = await setup();
+      await t.renderBody({ source, themeId: t.theme.id });
+      expect(t.sent).toEqual([source]);
+    });
   });
 });
