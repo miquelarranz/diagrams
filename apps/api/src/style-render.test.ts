@@ -1,4 +1,4 @@
-import { styleToBlock } from "@diagrams/shared";
+import { buildPreamble, styleToBlock, THEMES } from "@diagrams/shared";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { libraryTestApp } from "./test-app";
@@ -110,5 +110,29 @@ describe("a diagram's style when rendering", () => {
       await t.renderBody({ source, themeId: t.theme.id });
       expect(t.sent).toEqual([source]);
     });
+  });
+});
+
+describe("a theme saved from a diagram's style", () => {
+  const sources = [SRC, "' c\n@startuml\nA -> B\n@enduml", "A -> B"];
+
+  it.each([
+    ["a custom theme", "custom"],
+    ["a built-in theme", "blueprint"],
+    ["no theme", null],
+  ])("renders each source as %s plus the style did", async (_, base) => {
+    const t = await setup();
+    const themeId = base === "custom" ? t.theme.id : base;
+    const text = base === "custom" ? THEME : (THEMES.find((x) => x.id === base)?.preamble ?? "");
+    const saved = (
+      await t.ada("POST", "/themes", { name: "Saved", preamble: buildPreamble(STYLE, text) })
+    ).body;
+    for (const source of sources) {
+      await t.renderBody({ source, themeId: themeId ?? undefined, style: STYLE });
+      await t.renderBody({ source, themeId: saved.id, style: {} });
+      const [before, after] = t.sent.slice(-2);
+      expect(before).toContain(styleToBlock(STYLE));
+      expect(after).toBe(before);
+    }
   });
 });

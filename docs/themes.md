@@ -12,6 +12,8 @@ A theme can only be set on diagrams of its own format (422 otherwise).
 
 In the web app, the editor's theme menu picks a diagram's theme. The sidebar's **Themes** section lists built-in and own themes and has **New theme**; each opens `/themes/:id` (`/themes/new` creates one). Built-in themes are read-only there and can be duplicated.
 
+In a diagram's Customize panel, **Save as theme…** turns the diagram's changes into a new theme (the current theme's text plus the changes), sets the diagram to it and clears the changes, so it looks the same. The name must be new (ignoring case; the web app checks this, the API does not).
+
 ## Templates
 
 A template is a starter diagram: a name, a format, the title a new diagram gets, and its source. Built-in starters (`component`, `sequence`, `flow`; `builtin: true`) are always listed first and cannot be changed. To customise one, create your own template with the same content.

@@ -1,4 +1,12 @@
-import { type Diagram, parsePreamble, type Style, type Theme } from "@diagrams/shared";
+import {
+  buildPreamble,
+  type Diagram,
+  MAX_PREAMBLE_LENGTH,
+  parsePreamble,
+  type Style,
+  type Theme,
+} from "@diagrams/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -9,12 +17,21 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { ApiError, getDiagram, listThemes, renderSvg, restoreRevision, saveDiagram } from "./api";
+import {
+  ApiError,
+  createTheme,
+  getDiagram,
+  listThemes,
+  renderSvg,
+  restoreRevision,
+  saveDiagram,
+} from "./api";
 import { CustomizePanel } from "./customize-panel";
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { HistoryPanel } from "./history-panel";
 import { onLiveChange } from "./live";
 import { PreviewToolbar } from "./preview-toolbar";
+import { SaveThemeDialog } from "./save-theme-dialog";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
 import { Button, Card, Icon, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
@@ -160,6 +177,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   /** The one card open beside the preview. */
   const [panel, setPanel] = useState<"customize" | "history" | null>(null);
   const [showShare, setShowShare] = useState(false);
+  const [showSaveTheme, setShowSaveTheme] = useState(false);
+  const queryClient = useQueryClient();
   const shell = useContext(EditorShellContext);
   const [themes, setThemes] = useState<Theme[]>([]);
   // The diagram's own theme as the editor sees it; `themeDirty` marks a change not saved yet.
@@ -391,6 +410,37 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     queueSave();
   };
 
+  /**
+   * Makes a theme of the current theme's text plus this diagram's changes, then moves the diagram
+   * to it with no changes of its own: the same preamble, so it renders the same.
+   */
+  const saveAsTheme = async (format: Diagram["format"], name: string) => {
+    // Read again: the theme may have been edited, or the name taken, since the editor opened.
+    const all = await listThemes();
+    if (all.some((t) => t.name.trim().toLowerCase() === name.toLowerCase())) {
+      throw new Error("A theme with this name already exists");
+    }
+    const current = themeOf(all, format, theme.current);
+    const preamble = buildPreamble(styleRef.current ?? {}, current?.preamble ?? "");
+    if (preamble.length > MAX_PREAMBLE_LENGTH) {
+      throw new Error(
+        `The theme would be too long (max ${MAX_PREAMBLE_LENGTH.toLocaleString("en-US")} characters)`,
+      );
+    }
+    const created = await createTheme({ name, format, preamble, isDefault: false });
+    setThemes([...all, created]);
+    void queryClient.invalidateQueries({ queryKey: ["themes"] });
+    styleRef.current = {};
+    styleDirty.current = true;
+    setStyle({});
+    onThemeChange(created.id);
+    // Save at once: leaving now would keep the diagram on its old theme.
+    if (!conflict.current) {
+      clearTimeout(saveTimer.current);
+      void save();
+    }
+  };
+
   const reload = () =>
     getDiagram(id)
       .then(apply)
@@ -489,6 +539,12 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         <div className="flex h-[60px] shrink-0 items-center">{header}</div>
       )}
       {showShare && <ShareDialog diagramId={id} onClose={() => setShowShare(false)} />}
+      {showSaveTheme && (
+        <SaveThemeDialog
+          onClose={() => setShowSaveTheme(false)}
+          onSave={(name) => saveAsTheme(diagram.format, name)}
+        />
+      )}
       {removed && (
         <div
           role="alert"
@@ -560,7 +616,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             onChange={onStyleChange}
             blocked={renderError}
             onRetry={() => render(latest.current)}
-            disabled={removed}
+            onSaveAsTheme={() => setShowSaveTheme(true)}
+            disabled={removed || status === "conflict"}
             onClose={() => setPanel(null)}
           />
         )}

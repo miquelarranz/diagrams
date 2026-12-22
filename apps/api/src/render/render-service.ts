@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { buildPreamble, type RenderRequest, styleToBlock } from "@diagrams/shared";
+import { buildPreamble, type RenderRequest, STYLE_BLOCK_START } from "@diagrams/shared";
 import { LruCache } from "./lru-cache";
 import { insertPreamble } from "./preamble";
 import { RenderError, type Renderer, type RenderResult } from "./renderer";
@@ -69,8 +69,9 @@ export class RenderService {
     }
     // The one place the final preamble is put together: theme text, then the diagram's style.
     preamble = buildPreamble(req.style ?? {}, preamble);
-    // A style always applies; a theme alone only to a source that opens with `@start...`.
-    const styled = styleToBlock(req.style ?? {}) !== "";
+    // A style block (the diagram's, or one saved in the theme) always applies; other theme text
+    // only to a source that opens with `@start...`.
+    const styled = preamble.split("\n").some((l) => l.trim() === STYLE_BLOCK_START);
     const text = styled
       ? insertPreamble(req.source, preamble.split("\n"))
       : withPreamble(preamble, req.source);

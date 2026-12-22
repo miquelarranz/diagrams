@@ -21,12 +21,18 @@ export function Dialog({
   description?: string;
   children: ReactNode;
 }) {
+  // Without a Trigger Radix has nowhere to return focus; remember the opener ourselves.
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={scrim} />
         <DialogPrimitive.Content
           className={panel}
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement as HTMLElement | null;
+          }}
+          onCloseAutoFocus={() => opener.current?.focus()}
           {...(description ? {} : { "aria-describedby": undefined })}
         >
           <DialogPrimitive.Title className="text-base font-semibold text-ink">
