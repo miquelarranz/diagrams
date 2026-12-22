@@ -94,8 +94,7 @@ export function CodeSheet({
       )}
       {snap === FULL && <div className="shrink-0 px-3">{notices}</div>}
       {/* Always mounted: Edit focuses it at once, and its undo history survives collapsing. */}
-      {/* 16 px: iOS zooms the whole page when a smaller field takes focus. */}
-      <div hidden={peek} className="min-h-0 flex-1 border-t border-line [&>div]:text-base">
+      <div hidden={peek} className="min-h-0 flex-1 border-t border-line">
         <SourceEditor ref={editor} value={source} onChange={onChange} />
       </div>
     </BottomSheet>
