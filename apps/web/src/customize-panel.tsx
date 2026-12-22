@@ -12,6 +12,7 @@ interface Props {
   /** Why the preview cannot render; no change is applied meanwhile. */
   blocked: string | null;
   onRetry: () => void;
+  onSaveAsTheme: () => void;
   disabled?: boolean;
   onClose: () => void;
 }
@@ -24,6 +25,7 @@ export function CustomizePanel({
   onChange,
   blocked,
   onRetry,
+  onSaveAsTheme,
   disabled,
   onClose,
 }: Props) {
@@ -64,7 +66,7 @@ export function CustomizePanel({
         <div className="min-h-0 flex-1 overflow-auto">
           <StylePanel style={style} base={base} onChange={onChange} disabled={off} />
         </div>
-        <div className="flex h-[54px] shrink-0 items-center gap-3 border-t border-line bg-sidebar px-4 text-[12.5px] text-muted">
+        <div className="flex h-[54px] shrink-0 items-center gap-2 whitespace-nowrap border-t border-line bg-sidebar px-3 text-[12.5px] text-muted">
           <span>{count === 0 ? "No changes" : `${count} change${count === 1 ? "" : "s"}`}</span>
           <button
             type="button"
@@ -75,6 +77,13 @@ export function CustomizePanel({
             <Icon name="reset" size={14} />
             Reset all
           </button>
+          <Button
+            className="ml-auto px-2 py-1"
+            disabled={off || count === 0}
+            onClick={onSaveAsTheme}
+          >
+            Save as theme…
+          </Button>
         </div>
       </div>
     </Card>

@@ -1,3 +1,4 @@
+import { buildPreamble, MAX_PREAMBLE_LENGTH } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,7 +33,7 @@ function mockFetch(handler: Handler) {
   const fn = vi.fn((url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
     return (
-      (url.endsWith("/themes") ? json(200, themes) : null) ??
+      (url.endsWith("/themes") && (init?.method ?? "GET") === "GET" ? json(200, themes) : null) ??
       handler(init?.method ?? "GET", url, body) ??
       (url.includes("/revisions") ? json(200, []) : json(404, { error: "not_found" }))
     );
@@ -663,6 +664,136 @@ describe("DiagramEditor", () => {
       expect(field("Accent")).toHaveValue("#0F766E");
       await settle();
       expect(api.puts()).toEqual([]);
+    });
+
+    describe("Save as theme", () => {
+      const saveAs = () => screen.getByRole("button", { name: "Save as theme…" });
+      const dialog = () => screen.queryByRole("dialog", { name: "Save as theme" });
+      const submit = async (name: string) => {
+        fireEvent.change(screen.getByRole("textbox", { name: "Theme name" }), {
+          target: { value: name },
+        });
+        await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save theme" })));
+        await flush(0);
+      };
+      /** `server` plus a themes endpoint that records and keeps what is created. */
+      const themeServer = (start: Record<string, unknown> = {}) => {
+        const api = server(start);
+        const created: Record<string, unknown>[] = [];
+        const inner = globalThis.fetch;
+        const state = { fail: false };
+        vi.stubGlobal(
+          "fetch",
+          vi.fn((url: string, init?: RequestInit) => {
+            if (!url.endsWith("/themes") || init?.method !== "POST") return inner(url, init);
+            if (state.fail) return json(422, { error: "invalid_request", message: "nope" });
+            const body = JSON.parse(init.body as string);
+            created.push(body);
+            const made = { ...body, id: "new", builtin: false };
+            themes = [...themes, made];
+            return json(201, made);
+          }),
+        );
+        return { ...api, created, themeState: state };
+      };
+      const openDialog = async () => {
+        mount();
+        await flush(0);
+        await open();
+        fireEvent.click(saveAs());
+        await flush(0);
+      };
+
+      it("is disabled with no changes", async () => {
+        themeServer();
+        mount();
+        await flush(0);
+        await open();
+        expect(saveAs()).toBeDisabled();
+      });
+
+      it("creates a theme from the theme's text plus the changes, uses it and clears them", async () => {
+        themes = [theme("t1", "Day", "skinparam backgroundColor #EEEEEE", true)];
+        const api = themeServer({ style: { accent: "#0F766E" } });
+        await openDialog();
+        await submit("  Teal day ");
+        expect(api.created).toEqual([
+          {
+            name: "Teal day",
+            format: "plantuml",
+            preamble: buildPreamble({ accent: "#0F766E" }, "skinparam backgroundColor #EEEEEE"),
+            isDefault: false,
+          },
+        ]);
+        expect(dialog()).toBeNull();
+        expect(api.puts()).toEqual([
+          { expectedVersion: 1, source: "a", themeId: "new", style: {} },
+        ]);
+        expect(api.renders().at(-1)).toMatchObject({ themeId: "new", style: {} });
+        expect(screen.getByText("No changes")).toBeInTheDocument();
+        expect(screen.getByText("Teal day", { selector: "b" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /^Theme/ })).toHaveTextContent("Teal day");
+        expect(customize()).toHaveTextContent(/^Customize$/);
+        expect(screen.getByText("Saved")).toBeInTheDocument();
+        expect(saveAs()).toBeDisabled();
+      });
+
+      it("builds on the theme as it is on the server now", async () => {
+        themes = [theme("t1", "Day", "skinparam backgroundColor #EEEEEE", true)];
+        const api = themeServer({ style: { accent: "#0F766E" } });
+        await openDialog();
+        themes = [theme("t1", "Day", "skinparam backgroundColor #DDDDDD", true)];
+        await submit("Mine");
+        expect(api.created[0]?.preamble).toBe(
+          buildPreamble({ accent: "#0F766E" }, "skinparam backgroundColor #DDDDDD"),
+        );
+      });
+
+      it.each([
+        ["   ", "Name is required"],
+        ["x".repeat(101), "Name is too long (max 100 characters)"],
+        [" day ", "A theme with this name already exists"],
+      ])("refuses the name %j and creates nothing", async (name, message) => {
+        themes = [theme("t1", "Day", "")];
+        const api = themeServer({ style: { accent: "#0F766E" } });
+        await openDialog();
+        await submit(name);
+        expect(screen.getByRole("alert")).toHaveTextContent(message);
+        expect(dialog()).not.toBeNull();
+        expect(api.created).toEqual([]);
+        expect(api.puts()).toEqual([]);
+      });
+
+      it("refuses a theme that would be too long", async () => {
+        themes = [theme("t1", "Day", "'".repeat(MAX_PREAMBLE_LENGTH), true)];
+        const api = themeServer({ style: { accent: "#0F766E" } });
+        await openDialog();
+        await submit("Mine");
+        expect(screen.getByRole("alert")).toHaveTextContent("too long");
+        expect(api.created).toEqual([]);
+      });
+
+      it("keeps the changes when creating fails, and nothing changes on Cancel", async () => {
+        const api = themeServer({ style: { accent: "#0F766E" } });
+        api.themeState.fail = true;
+        await openDialog();
+        await submit("Mine");
+        expect(screen.getByRole("alert")).toHaveTextContent("nope");
+        await act(async () => fireEvent.click(screen.getByRole("button", { name: "Cancel" })));
+        expect(dialog()).toBeNull();
+        expect(screen.getByText("1 change")).toBeInTheDocument();
+        await settle();
+        expect(api.puts()).toEqual([]);
+      });
+
+      it("is disabled while the preview is blocked", async () => {
+        const api = themeServer({ style: { accent: "#0F766E" } });
+        api.state.renderFails = true;
+        mount();
+        await flush(0);
+        await open();
+        expect(saveAs()).toBeDisabled();
+      });
     });
   });
 });
