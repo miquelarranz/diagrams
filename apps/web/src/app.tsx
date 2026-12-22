@@ -18,8 +18,9 @@ import { SharedPage } from "./shared-page";
 import { NewTemplate, TemplatePage } from "./template-page";
 import { useTheme } from "./theme";
 import { NewThemePage, ThemePage } from "./theme-page";
-import { ConfirmDialog, ToastHost } from "./ui";
+import { ConfirmDialog, Drawer, Icon, IconButton, ToastHost } from "./ui";
 import { UnsavedContext } from "./unsaved";
+import { useIsMobile } from "./use-mobile";
 
 type Session = { status: "loading" } | { status: "out" } | { status: "in"; username: string };
 
@@ -113,19 +114,45 @@ function Shell({
   const setSelectedId = (id: string | null) => navigate(id ? `/d/${encodeURIComponent(id)}` : "/");
   const [searchOpen, setSearchOpen] = useState(false);
   const [creating, setCreating] = useState<Creating | null>(null);
+  // Below 768 px the sidebar lives in a drawer.
+  const mobile = useIsMobile();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  // Here, not in the tree: the drawer unmounts it on every close.
+  const collapsed = useState<Set<string>>(() => new Set());
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    setCreating(null);
+  }, []);
+  useEffect(() => {
+    if (!mobile) setDrawerOpen(false);
+  }, [mobile]);
+  /** Leaving from the drawer (or anywhere) closes it. */
+  const goTo = (path: string) => {
+    closeDrawer();
+    navigate(path);
+  };
   const [templateError, setTemplateError] = useState<string | null>(null);
   const fromTemplate = async (t: Template) => {
     setTemplateError(null);
     try {
       const d = await createDiagram(t.title, null, t.source);
       await qc.invalidateQueries({ queryKey: ["diagrams"] });
+      closeDrawer();
       setSelectedId(d.id);
     } catch (e) {
       setTemplateError(e instanceof Error ? e.message : "Could not create the diagram.");
     }
   };
   const emptyState = (
-    <EmptyState onNewDiagram={() => setCreating("diagram")} onTemplate={fromTemplate} />
+    <EmptyState
+      onNewDiagram={() => {
+        setCreating("diagram");
+        // The name is typed in the tree, which on a phone is in the drawer.
+        if (mobile) setDrawerOpen(true);
+      }}
+      onTemplate={fromTemplate}
+    />
   );
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const editorShell = useMemo(
@@ -136,14 +163,68 @@ function Shell({
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearchOpen((o) => !o);
+        closeDrawer();
+        // After the drawer has gone: its focus trap would pull focus out of the search field.
+        setTimeout(() => setSearchOpen((o) => !o), 0);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [closeDrawer]);
+  const account = (row: boolean) => (
+    <AccountMenu
+      row={row}
+      username={username}
+      local={local}
+      dark={dark}
+      onToggleDark={toggle}
+      onSettings={() => {
+        closeDrawer();
+        onSettings();
+      }}
+      onSignOut={onSignOut}
+    />
+  );
+  const logo = (
+    <h1 className="px-[14px] pb-2.5 pt-3.5">
+      <Logo />
+    </h1>
+  );
+  const library = (
+    <>
+      <NewMenu
+        onCreate={setCreating}
+        onTemplate={fromTemplate}
+        onManageTemplates={() => goTo("/templates")}
+        onSearch={() => {
+          closeDrawer();
+          // After the drawer has gone: its focus trap would pull focus out of the search field.
+          setTimeout(() => setSearchOpen(true), 0);
+        }}
+      />
+      {templateError && (
+        <p role="alert" className="px-3 pb-1 text-sm text-danger">
+          {templateError}
+        </p>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto max-md:min-h-40">
+        <LibraryTree
+          selectedId={selectedId}
+          onSelect={(id) => {
+            // `null` follows a delete: stay in the drawer then.
+            if (id) closeDrawer();
+            setSelectedId(id);
+          }}
+          creating={creating}
+          onCreatingDone={() => setCreating(null)}
+          collapsedState={collapsed}
+        />
+      </div>
+      <Docks onNavigate={goTo} />
+    </>
+  );
   return (
-    <div className="flex h-screen bg-canvas">
+    <div className="flex h-screen bg-canvas max-md:h-dvh">
       <ConfirmDialog
         open={pending !== null}
         onOpenChange={(o) => !o && setPending(null)}
@@ -157,47 +238,52 @@ function Shell({
         }}
       />
       <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} onSelect={setSelectedId} />
-      <nav
-        aria-label="Library"
-        className="flex w-[272px] shrink-0 flex-col border-r border-line bg-sidebar"
-      >
-        <h1 className="px-[14px] pb-2.5 pt-3.5">
-          <Logo />
-        </h1>
-        <NewMenu
-          onCreate={setCreating}
-          onTemplate={fromTemplate}
-          onManageTemplates={() => navigate("/templates")}
-          onSearch={() => setSearchOpen(true)}
-        />
-        {templateError && (
-          <p role="alert" className="px-3 pb-1 text-sm text-danger">
-            {templateError}
-          </p>
-        )}
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <LibraryTree
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            creating={creating}
-            onCreatingDone={() => setCreating(null)}
-          />
-        </div>
-        <Docks onNavigate={navigate} />
-      </nav>
+      {!mobile && (
+        <nav
+          aria-label="Library"
+          className="flex w-[272px] shrink-0 flex-col border-r border-line bg-sidebar"
+        >
+          {logo}
+          {library}
+        </nav>
+      )}
+      {mobile && (
+        <Drawer
+          open={drawerOpen}
+          onOpenChange={(o) => (o ? setDrawerOpen(true) : closeDrawer())}
+          title="Library"
+          returnFocus={menuButton}
+        >
+          <nav aria-label="Library" className="flex min-h-full flex-1 flex-col">
+            <div className="flex items-center justify-between pr-1.5">
+              {logo}
+              <IconButton label="Close menu" className="size-11" onClick={closeDrawer}>
+                <Icon name="x" />
+              </IconButton>
+            </div>
+            {library}
+            <div className="shrink-0 border-t border-line">{account(true)}</div>
+          </nav>
+        </Drawer>
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[60px] shrink-0 items-center gap-3 px-6">
+        <header className="flex h-[60px] shrink-0 items-center gap-3 px-6 max-md:gap-1.5 max-md:pl-1.5 max-md:pr-2.5">
+          {mobile && (
+            <IconButton
+              ref={menuButton}
+              label="Open menu"
+              aria-haspopup="dialog"
+              aria-expanded={drawerOpen}
+              className="size-11 shrink-0"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Icon name="menu" size={20} />
+            </IconButton>
+          )}
           <div ref={setHeaderSlot} className="flex min-w-0 flex-1 items-center" />
-          <AccountMenu
-            username={username}
-            local={local}
-            dark={dark}
-            onToggleDark={toggle}
-            onSettings={onSettings}
-            onSignOut={onSignOut}
-          />
+          {!mobile && account(false)}
         </header>
-        <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6">
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6 max-md:px-3 max-md:pb-3">
           <UnsavedContext.Provider value={setDirty}>
             <Switch>
               <Route path="/settings">

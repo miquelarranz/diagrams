@@ -39,7 +39,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (username: string) => vo
             {(id) => (
               <input
                 id={id}
-                className={inputClass}
+                className={`${inputClass} max-md:min-h-11 max-md:text-base`}
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -51,7 +51,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (username: string) => vo
             {(id) => (
               <input
                 id={id}
-                className={inputClass}
+                className={`${inputClass} max-md:min-h-11 max-md:text-base`}
                 type="password"
                 autoComplete="current-password"
                 value={password}
@@ -65,13 +65,21 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (username: string) => vo
               {error}
             </p>
           )}
-          <Button type="submit" variant="primary" disabled={busy} className="mt-1.5 h-10">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={busy}
+            className="mt-1.5 h-10 max-md:h-11"
+          >
             Sign in
           </Button>
         </form>
         <p className="mt-3.5 text-center text-[13px] text-muted">
           No account?{" "}
-          <a href={REQUEST_ACCESS_HREF} className="font-semibold text-accent-fg">
+          <a
+            href={REQUEST_ACCESS_HREF}
+            className="font-semibold text-accent-fg max-md:inline-block max-md:py-3"
+          >
             {REQUEST_ACCESS}
           </a>
         </p>

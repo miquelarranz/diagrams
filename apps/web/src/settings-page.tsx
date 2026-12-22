@@ -115,19 +115,22 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="flex gap-7 pt-1">
-      <nav aria-label="Settings" className="flex w-[180px] shrink-0 flex-col gap-0.5 pt-1">
+    <div className="flex gap-7 pt-1 max-md:flex-col max-md:gap-3">
+      <nav
+        aria-label="Settings"
+        className="flex w-[180px] shrink-0 flex-col gap-0.5 pt-1 max-md:w-full max-md:flex-row max-md:flex-wrap"
+      >
         {SECTIONS.map((s) => (
           <a
             key={s.id}
             href={`#${s.id}`}
-            className="flex h-[34px] items-center rounded-button px-3 text-[13.5px] font-medium text-ink-2 hover:bg-hover"
+            className="flex h-[34px] items-center rounded-button px-3 text-[13.5px] font-medium text-ink-2 hover:bg-hover max-md:h-11"
           >
             {s.label}
           </a>
         ))}
       </nav>
-      <div className="flex max-w-[760px] flex-1 flex-col gap-4">
+      <div className="flex max-w-[760px] flex-1 flex-col gap-4 max-md:min-w-0">
         <h1 className="sr-only">Settings</h1>
         {error && (
           <p role="alert" className="text-sm text-danger">
@@ -136,20 +139,20 @@ export function SettingsPage() {
         )}
 
         <SectionCard id="tokens" title="Access tokens">
-          <p className="mt-1 text-[13px] leading-normal text-muted">
+          <p className="mt-1 text-[13px] leading-normal text-muted max-md:break-words">
             Use a token as{" "}
             <code className="rounded bg-canvas px-1.5 py-px">Authorization: Bearer ...</code>{" "}
             against{" "}
             <code className="rounded bg-canvas px-1.5 py-px">{`${location.origin}/mcp`}</code>. A
             token can only use the MCP tools.
           </p>
-          <form onSubmit={create} className="mt-3.5 flex items-end gap-2.5">
-            <div className="w-[300px]">
+          <form onSubmit={create} className="mt-3.5 flex items-end gap-2.5 max-md:flex-wrap">
+            <div className="w-[300px] max-md:w-full">
               <Field label="Token name">
                 {(id) => (
                   <input
                     id={id}
-                    className={inputClass}
+                    className={`${inputClass} max-md:min-h-11 max-md:text-base`}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
@@ -158,18 +161,18 @@ export function SettingsPage() {
                 )}
               </Field>
             </div>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" className="max-md:min-h-11">
               Create token
             </Button>
           </form>
           {secret && (
-            <div className="mt-3 flex items-center gap-2.5 rounded-button border border-accent bg-accent-soft px-3 py-2.5 text-[13px]">
+            <div className="mt-3 flex items-center gap-2.5 max-md:flex-wrap rounded-button border border-accent bg-accent-soft px-3 py-2.5 text-[13px]">
               <span className="text-accent-fg">
                 <Icon name="check" size={15} />
               </span>
               <span>Copy it now, it is shown once:</span>
-              <code className="break-all text-ink">{secret}</code>
-              <Button className="ml-auto" onClick={() => void copy()}>
+              <code className="break-all text-ink max-md:min-w-0">{secret}</code>
+              <Button className="ml-auto max-md:min-h-11" onClick={() => void copy()}>
                 {copied ? "Copied" : "Copy"}
               </Button>
             </div>
@@ -191,6 +194,7 @@ export function SettingsPage() {
                 action={
                   !t.revokedAt && (
                     <Button
+                      className="max-md:min-h-11"
                       aria-label={`Revoke ${t.name}`}
                       onClick={() => setPending({ kind: "token", item: t })}
                     >
@@ -216,6 +220,7 @@ export function SettingsPage() {
                 detail={`connected since ${g.issuedAt.slice(0, 10)}`}
                 action={
                   <Button
+                    className="max-md:min-h-11"
                     aria-label={`Disconnect ${g.clientName}`}
                     onClick={() => setPending({ kind: "grant", item: g })}
                   >
@@ -234,6 +239,7 @@ export function SettingsPage() {
           <div className="mt-3.5">
             <Segmented
               label="Appearance"
+              itemClassName="max-md:min-h-11 max-md:px-4"
               value={preference}
               onValueChange={(v) => setPreference(v as "light" | "dark" | "system")}
               options={[

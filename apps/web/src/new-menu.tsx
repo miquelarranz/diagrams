@@ -42,7 +42,7 @@ export function NewMenu({
         // Every action moves focus on (inline name field, new page): do not hand it back.
         onCloseAutoFocus={(e) => e.preventDefault()}
         trigger={
-          <Button className="h-[34px] flex-1 justify-start gap-2 px-3 text-[13.5px] font-semibold">
+          <Button className="h-[34px] flex-1 justify-start gap-2 px-3 text-[13.5px] font-semibold max-md:h-11 max-md:text-[15px]">
             <Icon name="plus" />
             New
             <Icon name="chevd" size={14} className="ml-auto text-muted" />
@@ -69,7 +69,7 @@ export function NewMenu({
       </Menu>
       <IconButton
         label="Search"
-        className="size-[34px] border border-line bg-card"
+        className="size-[34px] border border-line bg-card max-md:size-11"
         onClick={onSearch}
       >
         <Icon name="search" />
@@ -96,14 +96,14 @@ export function EmptyState({
         Pick one from the library, or start a new one. Drag diagrams onto folders to organise them.
       </p>
       <div className="flex gap-2">
-        <Button variant="primary" onClick={onNewDiagram}>
+        <Button variant="primary" className="max-md:min-h-11" onClick={onNewDiagram}>
           <Icon name="plus" />
           New diagram
         </Button>
         <Menu
           align="start"
           trigger={
-            <Button>
+            <Button className="max-md:min-h-11">
               <Icon name="tpl" />
               From template
             </Button>
@@ -125,8 +125,11 @@ export function TemplatesSection() {
       <ul className="flex max-w-md flex-col gap-1.5">
         {(templates.data ?? []).map((t) => (
           <li key={t.id} className="flex items-center gap-2 text-sm text-ink">
-            <Icon name="tpl" className="text-muted" />
-            <Link href={`/templates/${encodeURIComponent(t.id)}`} className="hover:underline">
+            <Icon name="tpl" className="shrink-0 text-muted" />
+            <Link
+              href={`/templates/${encodeURIComponent(t.id)}`}
+              className="min-w-0 wrap-anywhere hover:underline max-md:flex max-md:min-h-11 max-md:items-center"
+            >
               {t.name}
             </Link>
           </li>

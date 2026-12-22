@@ -3,7 +3,7 @@ import * as LabelPrimitive from "@radix-ui/react-label";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from "react";
 import { useId } from "react";
 
 const cx = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -43,7 +43,10 @@ export function IconButton({
   className,
   children,
   ...rest
-}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & { label: string }) {
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & {
+  label: string;
+  ref?: Ref<HTMLButtonElement>;
+}) {
   return (
     <button
       type="button"
@@ -179,11 +182,13 @@ export function Segmented({
   onValueChange,
   options,
   label,
+  itemClassName,
 }: {
   value: string;
   onValueChange: (value: string) => void;
   options: SegmentedOption[];
   label: string;
+  itemClassName?: string;
 }) {
   return (
     <ToggleGroup.Root
@@ -201,6 +206,7 @@ export function Segmented({
           className={cx(
             "rounded-row px-2.5 py-1 text-xs font-medium text-muted data-[state=on]:bg-card data-[state=on]:text-ink data-[state=on]:shadow-card",
             focusRing,
+            itemClassName,
           )}
         >
           {o.label}

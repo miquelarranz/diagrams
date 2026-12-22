@@ -37,7 +37,8 @@ import { PreviewToolbar } from "./preview-toolbar";
 import { SaveThemeDialog } from "./save-theme-dialog";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
-import { Button, Card, Icon, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
+import { Button, Card, Icon, IconButton, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
+import { useIsMobile } from "./use-mobile";
 
 export const RENDER_DELAY_MS = 400;
 export const SAVE_DELAY_MS = 800;
@@ -110,20 +111,16 @@ function themeOf(themes: Theme[], format: Diagram["format"], themeId: string | n
   return ofFormat.find((t) => t.id === themeId) ?? ofFormat.find((t) => t.isDefault);
 }
 
-/** "Default" (the user's default theme by name, or None), the built-in themes, then the user's own. */
-function ThemeMenu({
-  themes,
-  format,
-  themeId,
-  onChange,
-  onEdit,
-}: {
+type ThemeChoice = {
   themes: Theme[];
   format: Diagram["format"];
   themeId: string | null;
   onChange: (value: string) => void;
   onEdit: () => void;
-}) {
+};
+
+/** "Default" (the user's default theme by name, or None), the built-in themes, then the user's own. */
+function ThemeItems({ themes, format, themeId, onChange, onEdit }: ThemeChoice) {
   const ofFormat = themes.filter((t) => t.format === format);
   const builtin = ofFormat.filter((t) => t.builtin);
   const own = ofFormat.filter((t) => !t.builtin);
@@ -141,15 +138,7 @@ function ThemeMenu({
     </MenuCheckItem>
   );
   return (
-    <Menu
-      trigger={
-        <Button className="h-8 gap-2 px-3 font-medium">
-          <span className="text-muted">Theme</span>
-          <span className="font-semibold">{current ? current.name : "Default"}</span>
-          <Icon name="chevd" size={13} />
-        </Button>
-      }
-    >
+    <>
       <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
         Theme for this diagram
       </div>
@@ -160,6 +149,23 @@ function ThemeMenu({
       <MenuItem icon={<Icon name="gear" size={14} />} onSelect={onEdit}>
         Edit themes…
       </MenuItem>
+    </>
+  );
+}
+
+function ThemeMenu(props: ThemeChoice) {
+  const current = props.themes.find((t) => t.format === props.format && t.id === props.themeId);
+  return (
+    <Menu
+      trigger={
+        <Button className="h-8 gap-2 px-3 font-medium">
+          <span className="text-muted">Theme</span>
+          <span className="font-semibold">{current ? current.name : "Default"}</span>
+          <Icon name="chevd" size={13} />
+        </Button>
+      }
+    >
+      <ThemeItems {...props} />
     </Menu>
   );
 }
@@ -186,6 +192,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [showSaveTheme, setShowSaveTheme] = useState(false);
   const queryClient = useQueryClient();
   const shell = useContext(EditorShellContext);
+  const mobile = useIsMobile();
   const [themes, setThemes] = useState<Theme[]>([]);
   // The diagram's own theme as the editor sees it; `themeDirty` marks a change not saved yet.
   const [themeId, setThemeId] = useState<string | null>(null);
@@ -503,18 +510,59 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     }
   };
 
-  const header: ReactNode = (
+  const themeChoice: ThemeChoice = {
+    themes,
+    format: diagram.format,
+    themeId,
+    onChange: onThemeChange,
+    onEdit: shell.onEditThemes,
+  };
+
+  const mobileHeader: ReactNode = (
+    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate text-base font-semibold tracking-tight text-ink">
+          {diagram.title}
+        </h2>
+        <SaveState status={status} />
+      </div>
+      {!shell.local && (
+        <IconButton
+          label="Share"
+          className="size-11 shrink-0 rounded-button !bg-accent !text-white"
+          onClick={() => setShowShare(true)}
+        >
+          <Icon name="share" />
+        </IconButton>
+      )}
+      <Menu
+        trigger={
+          <IconButton label="More actions" className="size-11 shrink-0 border border-line bg-card">
+            <Icon name="dots" size={20} />
+          </IconButton>
+        }
+      >
+        <MenuItem icon={<Icon name="drop" size={14} />} onSelect={() => toggle("customize")}>
+          {panel === "customize" ? "Close Customize" : "Customize"}
+          {changes > 0 && <span className="ml-auto pl-4 text-xs text-muted">{changes}</span>}
+        </MenuItem>
+        <MenuItem icon={<Icon name="hist" size={14} />} onSelect={() => toggle("history")}>
+          {panel === "history" ? "Close History" : "History"}
+        </MenuItem>
+        <MenuSeparator />
+        <ThemeItems {...themeChoice} />
+      </Menu>
+    </div>
+  );
+
+  const header: ReactNode = mobile ? (
+    mobileHeader
+  ) : (
     <div className="flex min-w-0 flex-1 items-center gap-3.5">
       <h2 className="truncate text-lg font-semibold tracking-tight text-ink">{diagram.title}</h2>
       <SaveState status={status} />
       <div className="ml-auto flex items-center gap-2">
-        <ThemeMenu
-          themes={themes}
-          format={diagram.format}
-          themeId={themeId}
-          onChange={onThemeChange}
-          onEdit={shell.onEditThemes}
-        />
+        <ThemeMenu {...themeChoice} />
         <Button
           className={`h-8 px-3 font-medium ${panel === "customize" ? "!border-accent !bg-accent-soft !text-accent-fg" : ""}`}
           aria-pressed={panel === "customize"}
@@ -575,23 +623,23 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       {status === "conflict" && !removed && (
         <div
           role="alert"
-          className="mb-3 flex items-center gap-3 rounded-row border border-danger bg-card px-3 py-2 text-[13px] text-ink"
+          className="mb-3 flex items-center gap-3 max-md:flex-wrap rounded-row border border-danger bg-card px-3 py-2 text-[13px] text-ink"
         >
           <span>This diagram was changed elsewhere.</span>
           <Button onClick={() => void reload()}>Reload theirs</Button>
           <Button onClick={() => void keepMine()}>Keep mine</Button>
         </div>
       )}
-      <div className="flex min-h-0 flex-1 gap-4">
+      <div className="flex min-h-0 flex-1 gap-4 max-md:flex-col max-md:gap-3 max-md:overflow-y-auto">
         <Card
           label="Source"
-          className={`min-w-0 ${panel === "customize" ? "w-[300px]" : "flex-1"}`}
+          className={`min-w-0 max-md:h-[40dvh] max-md:w-full max-md:flex-none ${panel === "customize" ? "w-[300px]" : "flex-1"}`}
         >
           <SourceEditor value={source} onChange={onChange} />
         </Card>
         <Card
           label="Preview"
-          className="min-w-0 flex-[1.05]"
+          className="min-w-0 flex-[1.05] max-md:h-[55dvh] max-md:flex-none"
           actions={
             <div className="ml-auto flex items-center gap-3">
               {preview && panel === null && (

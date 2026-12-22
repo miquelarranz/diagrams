@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Icon } from "./icon";
 
 const itemClass =
-  "flex cursor-default items-center gap-2 rounded-row px-2.5 py-1.5 text-[13px] text-ink outline-none data-[highlighted]:bg-canvas data-[disabled]:opacity-50 data-[variant=danger]:text-danger";
+  "flex cursor-default items-center gap-2 rounded-row px-2.5 py-1.5 text-[13px] text-ink outline-none data-[highlighted]:bg-canvas data-[disabled]:opacity-50 data-[variant=danger]:text-danger max-md:min-h-11";
 
 /** Dropdown menu. `trigger` must be a single focusable element (a Button or IconButton). */
 export function Menu({
@@ -26,7 +26,7 @@ export function Menu({
           align={align}
           sideOffset={6}
           onCloseAutoFocus={onCloseAutoFocus}
-          className="z-50 min-w-48 rounded-menu border border-line bg-card p-1.5 shadow-menu"
+          className="z-50 min-w-48 rounded-menu border border-line bg-card p-1.5 shadow-menu max-md:max-h-(--radix-dropdown-menu-content-available-height) max-md:overflow-y-auto"
         >
           {children}
         </Dropdown.Content>

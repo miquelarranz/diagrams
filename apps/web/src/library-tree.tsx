@@ -1,6 +1,13 @@
 import type { DiagramSummary, Folder } from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type DragEvent, type FormEvent, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type DragEvent,
+  type FormEvent,
+  type SetStateAction,
+  useRef,
+  useState,
+} from "react";
 import * as api from "./api";
 import type { Creating } from "./new-menu";
 import { buildTree, isInside, type TreeNode } from "./tree";
@@ -15,27 +22,35 @@ const INDENT = 22;
 const padFor = (depth: number) => depth * INDENT + 8;
 
 const rowClass =
-  "group relative flex h-8 items-center gap-1 rounded-row pr-1.5 text-[13.5px] text-ink hover:bg-hover";
+  "group relative flex h-8 items-center gap-1 rounded-row pr-1.5 text-[13.5px] text-ink hover:bg-hover max-md:h-11 max-md:pr-0 max-md:text-[15px]";
 // Actions appear on hover, and stay reachable for keyboard users (focus) and while a menu is open.
+// Touch has no hover: on a phone they are always shown, at tap-target size.
 const actionClass =
-  "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100";
+  "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 max-md:size-11 max-md:shrink-0 max-md:opacity-100";
+// 16 px text keeps phones from zooming into a focused field.
+const fieldClass =
+  "h-6 w-full rounded-row border border-accent-fg bg-card px-1.5 text-[13.5px] text-ink outline-none max-md:h-9 max-md:text-base";
 
 export function LibraryTree({
   selectedId,
   onSelect,
   creating = null,
   onCreatingDone = () => {},
+  collapsedState,
 }: {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   /** A diagram or folder being named at the top level (from the New menu). */
   creating?: Creating | null;
   onCreatingDone?: () => void;
+  /** Collapsed folder ids, when the owner wants them to outlive the tree (the mobile drawer). */
+  collapsedState?: [Set<string>, Dispatch<SetStateAction<Set<string>>>];
 }) {
   const qc = useQueryClient();
   const folders = useQuery({ queryKey: ["folders"], queryFn: api.listFolders });
   const diagrams = useQuery({ queryKey: ["diagrams"], queryFn: api.listDiagrams });
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const ownCollapsed = useState<Set<string>>(new Set());
+  const [collapsed, setCollapsed] = collapsedState ?? ownCollapsed;
   const [editing, setEditing] = useState<Editing | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,7 +86,7 @@ export function LibraryTree({
         <p className="text-danger">Could not load your diagrams: {message}</p>
         <button
           type="button"
-          className="mt-2 underline text-accent-fg"
+          className="mt-2 underline text-accent-fg max-md:min-h-11"
           onClick={() => {
             void folders.refetch();
             void diagrams.refetch();
@@ -175,7 +190,7 @@ export function LibraryTree({
         onFocus={(e) => e.currentTarget.select()}
         onBlur={() => setEditing(null)}
         onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
-        className="h-6 w-full rounded-row border border-accent-fg bg-card px-1.5 text-[13.5px] text-ink outline-none"
+        className={fieldClass}
       />
     </form>
   );
@@ -219,7 +234,10 @@ export function LibraryTree({
   }
 
   const rootNewRow = (what: Creating) => (
-    <li className="flex h-8 items-center gap-1 pr-1.5" style={{ paddingLeft: padFor(0) }}>
+    <li
+      className="flex h-8 items-center gap-1 pr-1.5 max-md:h-11"
+      style={{ paddingLeft: padFor(0) }}
+    >
       <span className="w-4" />
       <Icon
         name={what === "folder" ? "folder" : "diagram"}
@@ -233,7 +251,7 @@ export function LibraryTree({
           autoFocus
           onBlur={onCreatingDone}
           onKeyDown={(e) => e.key === "Escape" && onCreatingDone()}
-          className="h-6 w-full rounded-row border border-accent-fg bg-card px-1.5 text-[13.5px] text-ink outline-none"
+          className={fieldClass}
         />
       </form>
     </li>
@@ -242,7 +260,10 @@ export function LibraryTree({
   const newRow = (parentId: string, depth: number) => {
     if (editing?.kind !== "new" || editing.parentId !== parentId) return null;
     return (
-      <li className="flex h-8 items-center gap-1 pr-1.5" style={{ paddingLeft: padFor(depth) }}>
+      <li
+        className="flex h-8 items-center gap-1 pr-1.5 max-md:h-11"
+        style={{ paddingLeft: padFor(depth) }}
+      >
         <span className="w-4" />
         <Icon name="diagram" className="shrink-0 text-accent-fg" />
         {editForm(editing, "", "New diagram name")}
@@ -277,7 +298,7 @@ export function LibraryTree({
             <>
               <button
                 type="button"
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-row text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-fg"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-row text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-fg max-md:self-stretch"
                 aria-current={selected ? "true" : undefined}
                 onClick={() => onSelect(d.id)}
               >
@@ -321,7 +342,7 @@ export function LibraryTree({
             type="button"
             aria-label={`${open ? "Collapse" : "Expand"} ${f.name}`}
             aria-expanded={open}
-            className="flex size-4 shrink-0 items-center justify-center rounded text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent-fg"
+            className="flex size-4 shrink-0 items-center justify-center rounded text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent-fg max-md:-mx-3.5 max-md:size-11"
             onClick={toggle}
           >
             <Icon name={open ? "chevd" : "chev"} size={14} />
@@ -336,7 +357,7 @@ export function LibraryTree({
               <button
                 type="button"
                 tabIndex={-1}
-                className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
+                className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none max-md:self-stretch"
                 onClick={toggle}
               >
                 <Icon name="folder" className="shrink-0 text-folder" />
