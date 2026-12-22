@@ -11,9 +11,38 @@ Also: `docs/` (these pages), `Dockerfile` and `docker-compose*.yml` (the one ima
 
 ## The web app
 
+The app has two layouts. The line between them is **768 px**: below it is the phone layout, from 768 px up the desktop layout (`apps/web/src/use-mobile.ts`, the same line as Tailwind's `max-md:`). One exception: on a short touch screen (at most 500 px high, so a phone held sideways) the diagram editor keeps its phone editor (diagram, code sheet and bottom sheets), while the shell around it stays desktop.
+
+### Desktop (768 px and up)
+
 The sidebar holds the **New** menu (diagram, folder, from template, manage templates), search (Ctrl/Cmd+K), the library tree and the collapsible **Themes** and **Templates** sections. Hover or focus a folder in the tree for `+` (new diagram in it) and `⋯` (rename, delete); a diagram has `⋯`. Drag and drop moves items.
 
-The header of an open diagram has its title, save state, theme menu, **History** and **Share** (hosted only). The account menu at the right has dark mode, import and export, and on a hosted install also settings and sign out. The preview's toolbar has Fit, SVG and PNG.
+The header of an open diagram has its title, save state, theme menu, **History** and **Share** (hosted only). The account menu at the right has dark mode, import and export, and on a hosted install also settings and sign out. The preview's toolbar has Fit, SVG and PNG. The source and the preview sit side by side, and Customize and History open as a card beside them.
+
+### Phone (below 768 px)
+
+**Drawer.** The sidebar is replaced by a drawer, opened from the menu button in the header. It holds New, search, the library tree, the Themes and Templates sections and the account row. A choice made in it closes it.
+
+**Header.** An open diagram shows its title over the save state, Share (hosted only) and a **More actions** menu with Customize, History, themes and the SVG and PNG downloads.
+
+**Editor.** The diagram fills the editor: drag to pan, pinch to zoom, Fit to go back. Theme, Customize, History and Fit float on it. The source is in the **code sheet**, a sheet at the bottom that leaves the diagram usable. Its handle moves it between three heights:
+
+- **Peek:** the first line of the source and an **Edit** button.
+- **Half:** the source editor under the diagram. Edit opens it here; while the editor is focused on a touch screen, a row of symbol keys sits under the text.
+- **Full:** the source only, with any conflict or deleted notice.
+
+| Peek | Half |
+| --- | --- |
+| ![The phone editor with the code sheet at peek](screenshots/editor-phone-peek.png) | ![The phone editor with the code sheet half open](screenshots/editor-phone-half.png) |
+
+**Bottom sheets.** The editor's other panels also slide up from the bottom:
+
+- **Customize** takes the code sheet's place, at two heights (never full), and leaves the diagram visible above it. On a phone held sideways it is a card beside the diagram instead.
+- **History** and **Share** open over a dimmed page; Escape, a tap outside or a swipe down closes them.
+
+**Other pages.** The theme and template editors stack: the sample or preview on top, Details as a collapsed row, then the controls or source, with Save (or Duplicate) and a More actions menu in the header. Search is full screen.
+
+### Routes
 
 | Route | Page |
 | --- | --- |
