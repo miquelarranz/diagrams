@@ -7,6 +7,20 @@ const scrim = "fixed inset-0 z-50 bg-ink/40";
 const panel =
   "fixed left-1/2 top-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-dialog border border-line bg-card p-5 shadow-dialog";
 
+/**
+ * Without a Trigger Radix has nowhere to return focus; remember the opener ourselves.
+ * Call `remember` on open auto focus and `restore` on close auto focus.
+ */
+export function useReturnFocus() {
+  const opener = useRef<HTMLElement | null>(null);
+  return {
+    remember: () => {
+      opener.current = document.activeElement as HTMLElement | null;
+    },
+    restore: () => opener.current?.focus(),
+  };
+}
+
 /** Modal dialog with a scrim. Focus is trapped, Esc closes, focus returns to the opener. */
 export function Dialog({
   open,
@@ -21,18 +35,15 @@ export function Dialog({
   description?: string;
   children: ReactNode;
 }) {
-  // Without a Trigger Radix has nowhere to return focus; remember the opener ourselves.
-  const opener = useRef<HTMLElement | null>(null);
+  const returnFocus = useReturnFocus();
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={scrim} />
         <DialogPrimitive.Content
           className={panel}
-          onOpenAutoFocus={() => {
-            opener.current = document.activeElement as HTMLElement | null;
-          }}
-          onCloseAutoFocus={() => opener.current?.focus()}
+          onOpenAutoFocus={returnFocus.remember}
+          onCloseAutoFocus={returnFocus.restore}
           {...(description ? {} : { "aria-describedby": undefined })}
         >
           <DialogPrimitive.Title className="text-base font-semibold text-ink">
@@ -68,18 +79,15 @@ export function ConfirmDialog({
   onConfirm: () => void;
   danger?: boolean;
 }) {
-  // Without a Trigger Radix has nowhere to return focus; remember the opener ourselves.
-  const opener = useRef<HTMLElement | null>(null);
+  const returnFocus = useReturnFocus();
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={scrim} />
         <AlertDialog.Content
           className={panel}
-          onOpenAutoFocus={() => {
-            opener.current = document.activeElement as HTMLElement | null;
-          }}
-          onCloseAutoFocus={() => opener.current?.focus()}
+          onOpenAutoFocus={returnFocus.remember}
+          onCloseAutoFocus={returnFocus.restore}
         >
           <AlertDialog.Title className="text-base font-semibold text-ink">
             {title}
