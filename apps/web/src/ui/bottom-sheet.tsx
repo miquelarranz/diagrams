@@ -3,6 +3,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -118,13 +119,15 @@ function Sheet({
     onSnapChange?.(index);
   };
 
-  // The keyboard shrinks the sheet: keep the field being typed in on screen.
-  useEffect(() => {
+  // The keyboard shrinks the sheet: keep the field being typed in on screen. Scroll right away
+  // (there may be no transition) and again when the sheet has reached its new height.
+  const revealFocused = useCallback(() => {
     const focused = document.activeElement;
     if (isTextField(focused) && content.current?.contains(focused)) {
       focused?.scrollIntoView({ block: "nearest" });
     }
-  }, [viewport.height]);
+  }, []);
+  useEffect(revealFocused, [viewport.height]);
 
   const draggedTo = (y: number) => {
     const start = drag.current;
@@ -181,6 +184,10 @@ function Sheet({
         dragHeight === null ? "transition-[height] duration-200 motion-reduce:transition-none" : ""
       }`}
       style={{ bottom: viewport.bottom, height: dragHeight ?? height }}
+      onTransitionEnd={(event) => {
+        if (event.target === event.currentTarget && event.propertyName === "height")
+          revealFocused();
+      }}
       onOpenAutoFocus={(event) => {
         returnFocus.remember();
         // A non-modal sheet must not steal focus from the page (or pop the keyboard).

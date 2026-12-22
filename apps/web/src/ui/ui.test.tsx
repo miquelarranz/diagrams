@@ -499,4 +499,19 @@ describe("BottomSheet", () => {
     openKeyboard(500);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   });
+
+  it("scrolls to the focused field again once the sheet reaches its new height", async () => {
+    const { user, sheet } = await openSheet();
+    const input = screen.getByRole("textbox", { name: "Sheet input" });
+    await user.click(input);
+    openKeyboard(500);
+    // Until the height transition ends the sheet is still tall, so an early scroll does nothing.
+    const scrollIntoView = vi.fn();
+    input.scrollIntoView = scrollIntoView;
+    fireEvent.transitionEnd(input, { propertyName: "height" });
+    fireEvent.transitionEnd(sheet, { propertyName: "opacity" });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    fireEvent.transitionEnd(sheet, { propertyName: "height" });
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
 });
