@@ -28,7 +28,10 @@ import {
 } from "./api";
 import { CustomizePanel } from "./customize-panel";
 import { clearDraft, readDraft, writeDraft } from "./draft";
+import { ElementPopover } from "./element-popover";
+import { locateElement, readColors, writeColors } from "./element-source";
 import { HistoryPanel } from "./history-panel";
+import { type DiagramElement, InlineDiagram } from "./inline-diagram";
 import { onLiveChange } from "./live";
 import { PreviewToolbar } from "./preview-toolbar";
 import { SaveThemeDialog } from "./save-theme-dialog";
@@ -169,8 +172,11 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [removed, setRemoved] = useState(false);
   const [source, setSource] = useState("");
   const [status, setStatus] = useState<Status>("saved");
-  const [preview, setPreview] = useState<string | null>(null);
-  /** The SVG behind `preview`; what the download buttons save. */
+  /** The last good SVG and the source it was rendered from. */
+  const [preview, setPreview] = useState<{ svg: string; source: string } | null>(null);
+  /** The component clicked in the preview. */
+  const [selected, setSelected] = useState<DiagramElement | null>(null);
+  /** The same SVG as a file; what the download buttons save. */
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
   const [fit, setFit] = useState(true);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -211,13 +217,12 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       return;
     }
     renderSvg(text, ctl.signal, { themeId: theme.current, style: styleRef.current })
-      .then((blob) => {
+      .then(async (blob) => {
+        const svg = await blob.text();
+        if (ctl.signal.aborted) return;
         setRenderError(null);
         setPreviewBlob(blob);
-        setPreview((old) => {
-          if (old) URL.revokeObjectURL(old);
-          return URL.createObjectURL(blob);
-        });
+        setPreview({ svg, source: text });
       })
       .catch((err) => {
         if (ctl.signal.aborted) return;
@@ -365,12 +370,6 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     };
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
-
   const onChange = (text: string) => {
     if (text === latest.current) return;
     latest.current = text;
@@ -483,6 +482,26 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const applied = themeOf(themes, diagram.format, themeId);
   const changes = Object.keys(style).length;
   const toggle = (name: "customize" | "history") => setPanel((p) => (p === name ? null : name));
+  const themeStyle = () => (applied ? parsePreamble(applied.preamble).style : {});
+  const locked = removed || status === "conflict";
+  // Looked up in the text as it is now, so an edit never drops what was typed since the render.
+  const located =
+    selected && preview
+      ? locateElement(source, {
+          name: selected.name,
+          sourceLine: selected.sourceLine,
+          rendered: preview.source,
+        })
+      : null;
+  const onElement = (element: DiagramElement | null) => {
+    setSelected(element);
+    if (!element || !preview) return;
+    const found = locateElement(latest.current, { ...element, rendered: preview.source });
+    if (found.kind === "unsupported") {
+      setSelected(null);
+      setPanel("customize");
+    }
+  };
 
   const header: ReactNode = (
     <div className="flex min-w-0 flex-1 items-center gap-3.5">
@@ -574,13 +593,18 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
           label="Preview"
           className="min-w-0 flex-[1.05]"
           actions={
-            <PreviewToolbar
-              title={diagram.title}
-              // After a render error the shown image is out of date: never offer it.
-              svg={renderError ? null : previewBlob}
-              fit={fit}
-              onFit={() => setFit((f) => !f)}
-            />
+            <div className="ml-auto flex items-center gap-3">
+              {preview && panel === null && (
+                <span className="text-[12px] text-muted">Click an element to style it</span>
+              )}
+              <PreviewToolbar
+                title={diagram.title}
+                // After a render error the shown image is out of date: never offer it.
+                svg={renderError ? null : previewBlob}
+                fit={fit}
+                onFit={() => setFit((f) => !f)}
+              />
+            </div>
           }
         >
           <div className="flex h-full flex-col overflow-auto">
@@ -589,19 +613,47 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
                 {renderError}
               </p>
             )}
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the popover */}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: clicking the background closes it */}
             <div
               className="flex flex-1 items-center justify-center p-4"
+              onClick={(e) => e.target === e.currentTarget && setSelected(null)}
               style={{
                 backgroundImage: "radial-gradient(var(--line) 1px, transparent 1px)",
                 backgroundSize: "18px 18px",
               }}
             >
               {preview ? (
-                <img
-                  src={preview}
-                  alt="Rendered diagram"
-                  className={`rounded-row bg-paper ${fit ? "max-w-full" : "max-w-none"}`}
-                />
+                <InlineDiagram
+                  svg={preview.svg}
+                  fit={fit}
+                  selected={selected?.name ?? null}
+                  onSelect={onElement}
+                  onUnsupported={() => setPanel("customize")}
+                >
+                  {(frame) =>
+                    selected &&
+                    located &&
+                    located.kind !== "unsupported" && (
+                      <ElementPopover
+                        key={selected.name}
+                        frame={frame}
+                        label={selected.label}
+                        isInterface={located.kind === "component" && located.interface}
+                        colors={located.kind === "component" ? readColors(source, located) : null}
+                        onColors={(colors) => {
+                          if (located.kind !== "component") return;
+                          onChange(writeColors(latest.current, located, colors));
+                        }}
+                        style={style}
+                        base={themeStyle()}
+                        onStyle={onStyleChange}
+                        disabled={locked || renderError !== null}
+                        onClose={() => setSelected(null)}
+                      />
+                    )
+                  }
+                </InlineDiagram>
               ) : (
                 !renderError && <p className="text-muted">Nothing to render yet.</p>
               )}
@@ -611,13 +663,13 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         {panel === "customize" && (
           <CustomizePanel
             themeName={applied?.name}
-            base={applied ? parsePreamble(applied.preamble).style : {}}
+            base={themeStyle()}
             style={style}
             onChange={onStyleChange}
             blocked={renderError}
             onRetry={() => render(latest.current)}
             onSaveAsTheme={() => setShowSaveTheme(true)}
-            disabled={removed || status === "conflict"}
+            disabled={locked}
             onClose={() => setPanel(null)}
           />
         )}

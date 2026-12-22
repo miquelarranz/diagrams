@@ -76,13 +76,14 @@ export class RenderService {
       ? insertPreamble(req.source, preamble.split("\n"))
       : withPreamble(preamble, req.source);
 
+    const added = text === req.source ? 0 : preamble.split("\n").length;
     const key = createHash("sha256").update(`${req.format}\0${req.output}\0${text}`).digest("hex");
     const hit = this.cache.get(key);
-    if (hit) return hit;
+    if (hit) return withSourceLines(hit, added);
 
     const result = await this.withTimeout((signal) => renderer.render(text, req.output, signal));
     this.cache.set(key, result);
-    return result;
+    return withSourceLines(result, added);
   }
 
   private async withTimeout<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -100,6 +101,21 @@ export class RenderService {
       clearTimeout(timer);
     }
   }
+}
+
+/**
+ * PlantUML marks each SVG element with its line in the text it rendered. The web app finds elements
+ * in the source as written, so the `added` preamble lines are taken off again. A line inside the
+ * preamble has no place in the source, so its mark goes.
+ */
+function withSourceLines(result: RenderResult, added: number): RenderResult {
+  if (added === 0 || result.contentType !== "image/svg+xml") return result;
+  const svg = new TextDecoder()
+    .decode(result.body)
+    .replace(/ data-source-line="(\d+)"/g, (_, n) =>
+      Number(n) > added ? ` data-source-line="${Number(n) - added}"` : "",
+    );
+  return { ...result, body: new TextEncoder().encode(svg) };
 }
 
 /** Inserts the preamble right after `@startuml` so it applies to the diagram. */

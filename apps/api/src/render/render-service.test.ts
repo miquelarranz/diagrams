@@ -128,3 +128,36 @@ describe("RenderService", () => {
     });
   });
 });
+
+describe("RenderService source lines", () => {
+  const svgWith = (...lines: number[]) =>
+    fakeRenderer(async () => ({
+      body: new TextEncoder().encode(
+        `<svg>${lines.map((n) => `<g data-source-line="${n}"/>`).join("")}</svg>`,
+      ),
+      contentType: "image/svg+xml",
+    }));
+  const text = async (s: RenderService, preamble?: string) =>
+    new TextDecoder().decode((await s.render(req, { preamble })).body);
+
+  it("counts them in the source as written, not with the preamble", async () => {
+    const s = service(svgWith(3, 4));
+    expect(await text(s, "skinparam a 1\nskinparam b 2")).toBe(
+      '<svg><g data-source-line="1"/><g data-source-line="2"/></svg>',
+    );
+  });
+
+  it("drops the line of an element the preamble declares", async () => {
+    const s = service(svgWith(1));
+    expect(await text(s, "component T\nskinparam a 1")).toBe("<svg><g/></svg>");
+  });
+
+  it("leaves them alone without a preamble, also when the same text was cached with one", async () => {
+    const r = svgWith(2);
+    const s = service(r);
+    await s.render(req, { preamble: "skinparam a 1" });
+    const same = { ...req, source: "@startuml\nskinparam a 1\nA->B\n@enduml" };
+    expect(new TextDecoder().decode((await s.render(same)).body)).toContain('data-source-line="2"');
+    expect(r.render).toHaveBeenCalledTimes(1);
+  });
+});
