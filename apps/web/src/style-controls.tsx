@@ -16,28 +16,67 @@ interface ControlProps<S, V> {
   disabled?: boolean;
 }
 
+/**
+ * For a row whose value sits on top of another one (a theme): a changed row has a dot and a reset
+ * arrow after its control, an unchanged one says where its greyed value comes from.
+ */
+export interface Layer {
+  changed: boolean;
+  tag: "Theme" | "Default";
+}
+
 /** One setting: its name, its control and, when it is set, a way to unset it. */
 export function StyleRow({
   label,
   onReset,
   error,
+  layer,
+  disabled,
   children,
 }: {
   label: string;
   onReset?: () => void;
   error?: string | null;
+  layer?: Layer;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="px-4">
+    <div className="px-4" data-setting-row>
       <div className="flex h-[34px] items-center gap-2">
-        <span className="flex-1 whitespace-nowrap text-[13px] text-ink-2">{label}</span>
-        {onReset && (
+        {layer && (
+          <span
+            aria-hidden="true"
+            className={`size-1.5 shrink-0 rounded-full ${layer.changed ? "bg-accent" : ""}`}
+          />
+        )}
+        <span
+          className={`flex-1 whitespace-nowrap text-[13px] ${layer?.changed ? "font-semibold text-ink" : "text-ink-2"}`}
+        >
+          {label}
+        </span>
+        {!layer && onReset && !disabled && (
           <IconButton label={`Reset ${label}`} title="Unset" onClick={onReset}>
             <Icon name="x" size={12} />
           </IconButton>
         )}
         {children}
+        {layer &&
+          (layer.changed ? (
+            <span className="flex w-[34px] shrink-0 justify-end">
+              <IconButton
+                label={`Reset ${label}`}
+                title="Reset"
+                onClick={onReset}
+                disabled={disabled}
+                className="disabled:opacity-50"
+              >
+                <Icon name="reset" size={14} />
+              </IconButton>
+            </span>
+          ) : (
+            <span className="w-[34px] shrink-0 text-right text-[11px] text-muted">{layer.tag}</span>
+          ))}
       </div>
       {error && (
         <p role="alert" className="pb-1 text-right text-xs text-danger">
@@ -63,7 +102,8 @@ export function ColorRow({
   onChange,
   onReset,
   disabled,
-}: ControlProps<Of<"color">, string> & { onReset: () => void }) {
+  layer,
+}: ControlProps<Of<"color">, string> & { onReset: () => void; layer?: Layer }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [left, setLeft] = useState(false);
   const [seen, setSeen] = useState(value);
@@ -92,11 +132,13 @@ export function ColorRow({
     <StyleRow
       label={setting.label}
       error={error}
-      onReset={value === undefined || disabled ? undefined : onReset}
+      onReset={value === undefined ? undefined : onReset}
+      layer={layer}
+      disabled={disabled}
     >
       <span
         className="relative size-[22px] shrink-0 rounded-[6px] border border-line"
-        style={{ background: value }}
+        style={{ background: value ?? (layer && setting.default) }}
       >
         <input
           type="color"
@@ -112,7 +154,7 @@ export function ColorRow({
         aria-label={setting.label}
         aria-invalid={!!error}
         spellCheck={false}
-        placeholder="Default"
+        placeholder={layer ? setting.default : "Default"}
         className="w-[76px] rounded-row border border-transparent bg-card px-1.5 py-1 font-mono text-xs text-ink-2 placeholder:text-muted hover:border-line focus-visible:outline-2 focus-visible:outline-accent aria-[invalid=true]:border-danger"
         value={draft ?? value ?? ""}
         disabled={disabled}
@@ -129,12 +171,14 @@ export function FontControl({
   value,
   onChange,
   disabled,
-}: ControlProps<Of<"font">, string>) {
+  layered,
+}: ControlProps<Of<"font">, string> & { layered?: boolean }) {
   return (
-    <fieldset disabled={disabled} className="w-44">
+    <fieldset disabled={disabled} className={layered ? "w-36" : "w-44"}>
       <Select
         label={setting.label}
-        placeholder="Default"
+        compact={layered}
+        placeholder={layered ? setting.default : "Default"}
         value={value ?? ""}
         onValueChange={onChange}
       >

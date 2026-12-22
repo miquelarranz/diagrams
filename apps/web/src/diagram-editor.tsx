@@ -1,4 +1,4 @@
-import type { Diagram, Theme } from "@diagrams/shared";
+import { type Diagram, parsePreamble, type Style, type Theme } from "@diagrams/shared";
 import {
   createContext,
   type ReactNode,
@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ApiError, getDiagram, listThemes, renderSvg, restoreRevision, saveDiagram } from "./api";
+import { CustomizePanel } from "./customize-panel";
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { HistoryPanel } from "./history-panel";
 import { onLiveChange } from "./live";
@@ -83,6 +84,12 @@ function SaveState({ status }: { status: Status }) {
 
 const DEFAULT_THEME = "default";
 
+/** The theme that styles a diagram: its own, else the user's default for its format. */
+function themeOf(themes: Theme[], format: Diagram["format"], themeId: string | null) {
+  const ofFormat = themes.filter((t) => t.format === format);
+  return ofFormat.find((t) => t.id === themeId) ?? ofFormat.find((t) => t.isDefault);
+}
+
 /** "Default" (the user's default theme by name, or None), the built-in themes, then the user's own. */
 function ThemeMenu({
   themes,
@@ -150,7 +157,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
   const [fit, setFit] = useState(true);
   const [renderError, setRenderError] = useState<string | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
+  /** The one card open beside the preview. */
+  const [panel, setPanel] = useState<"customize" | "history" | null>(null);
   const [showShare, setShowShare] = useState(false);
   const shell = useContext(EditorShellContext);
   const [themes, setThemes] = useState<Theme[]>([]);
@@ -158,8 +166,10 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [themeId, setThemeId] = useState<string | null>(null);
   const theme = useRef<string | null>(null);
   const themeDirty = useRef(false);
-  /** The diagram's own style, as last read from the server. */
-  const style = useRef<Diagram["style"]>(undefined);
+  // The diagram's own style as the editor sees it; `styleDirty` marks a change not saved yet.
+  const [style, setStyle] = useState<Style>({});
+  const styleRef = useRef<Diagram["style"]>(undefined);
+  const styleDirty = useRef(false);
 
   const version = useRef(0);
   const latest = useRef("");
@@ -181,7 +191,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       setPreviewBlob(null);
       return;
     }
-    renderSvg(text, ctl.signal, { themeId: theme.current, style: style.current })
+    renderSvg(text, ctl.signal, { themeId: theme.current, style: styleRef.current })
       .then((blob) => {
         setRenderError(null);
         setPreviewBlob(blob);
@@ -205,13 +215,21 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     try {
       const withTheme = themeDirty.current;
       const sentTheme = theme.current;
-      const saved = await saveDiagram(id, version.current, text, withTheme ? sentTheme : undefined);
+      const sentStyle = styleDirty.current ? styleRef.current : undefined;
+      const saved = await saveDiagram(
+        id,
+        version.current,
+        text,
+        withTheme ? sentTheme : undefined,
+        sentStyle,
+      );
       version.current = saved.version;
       base.current = text;
       setDiagram(saved);
       saving.current = false;
       if (withTheme && theme.current === sentTheme) themeDirty.current = false;
-      if (latest.current === text && !themeDirty.current) {
+      if (styleRef.current === sentStyle) styleDirty.current = false;
+      if (latest.current === text && !themeDirty.current && !styleDirty.current) {
         clearDraft(id);
         setStatus("saved");
       } else {
@@ -235,9 +253,11 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       base.current = d.source;
       latest.current = d.source;
       theme.current = d.themeId;
-      style.current = d.style;
+      styleRef.current = d.style;
       themeDirty.current = false;
+      styleDirty.current = false;
       setThemeId(d.themeId);
+      setStyle(d.style ?? {});
       setDiagram(d);
       setSource(d.source);
       clearDraft(id);
@@ -255,8 +275,9 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         if (!live) return;
         version.current = d.version;
         theme.current = d.themeId;
-        style.current = d.style;
+        styleRef.current = d.style;
         setThemeId(d.themeId);
+        setStyle(d.style ?? {});
         base.current = d.source;
         setDiagram(d);
         const draft = readDraft(id);
@@ -301,7 +322,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         getDiagram(id)
           .then((server) => {
             if (server.version <= version.current) return;
-            if (latest.current === base.current) {
+            const clean = !themeDirty.current && !styleDirty.current;
+            if (latest.current === base.current && clean) {
               apply(server);
             } else {
               clearTimeout(saveTimer.current);
@@ -337,6 +359,11 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     writeDraft(id, text);
     clearTimeout(renderTimer.current);
     renderTimer.current = setTimeout(() => render(text), RENDER_DELAY_MS);
+    queueSave();
+  };
+
+  /** Autosaves after a pause; a pending conflict waits for the user's choice instead. */
+  const queueSave = () => {
     if (conflict.current) return;
     setStatus("unsaved");
     clearTimeout(saveTimer.current);
@@ -351,10 +378,17 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     setThemeId(next);
     clearTimeout(renderTimer.current);
     render(latest.current);
-    if (conflict.current) return;
-    setStatus("unsaved");
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
+    queueSave();
+  };
+
+  /** Replaces the diagram's own style: previewed, then saved, like typing. */
+  const onStyleChange = (next: Style) => {
+    styleRef.current = next;
+    styleDirty.current = true;
+    setStyle(next);
+    clearTimeout(renderTimer.current);
+    renderTimer.current = setTimeout(() => render(latest.current), RENDER_DELAY_MS);
+    queueSave();
   };
 
   const reload = () =>
@@ -367,8 +401,11 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     try {
       const server = await getDiagram(id);
       version.current = server.version;
-      // The save sends no style, so the server's stays: show it.
-      style.current = server.style;
+      // An untouched style is not sent, so the server's stays: show it.
+      if (!styleDirty.current) {
+        styleRef.current = server.style;
+        setStyle(server.style ?? {});
+      }
       render(latest.current);
       conflict.current = false;
       void save();
@@ -393,6 +430,10 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   if (loadError) return <p role="alert">Could not load the diagram.</p>;
   if (!diagram) return null;
 
+  const applied = themeOf(themes, diagram.format, themeId);
+  const changes = Object.keys(style).length;
+  const toggle = (name: "customize" | "history") => setPanel((p) => (p === name ? null : name));
+
   const header: ReactNode = (
     <div className="flex min-w-0 flex-1 items-center gap-3.5">
       <h2 className="truncate text-lg font-semibold tracking-tight text-ink">{diagram.title}</h2>
@@ -406,9 +447,22 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
           onEdit={shell.onEditThemes}
         />
         <Button
+          className={`h-8 px-3 font-medium ${panel === "customize" ? "!border-accent !bg-accent-soft !text-accent-fg" : ""}`}
+          aria-pressed={panel === "customize"}
+          onClick={() => toggle("customize")}
+        >
+          <Icon name="drop" size={14} />
+          Customize
+          {changes > 0 && (
+            <span className="flex h-[17px] min-w-[17px] items-center justify-center rounded-pill bg-accent px-[5px] text-[11px] font-semibold text-white">
+              {changes}
+            </span>
+          )}
+        </Button>
+        <Button
           className="h-8 px-3 font-medium"
-          aria-pressed={showHistory}
-          onClick={() => setShowHistory((s) => !s)}
+          aria-pressed={panel === "history"}
+          onClick={() => toggle("history")}
         >
           <Icon name="hist" size={14} />
           History
@@ -454,7 +508,10 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         </div>
       )}
       <div className="flex min-h-0 flex-1 gap-4">
-        <Card label="Source" className="min-w-0 flex-1">
+        <Card
+          label="Source"
+          className={`min-w-0 ${panel === "customize" ? "w-[300px]" : "flex-1"}`}
+        >
           <SourceEditor value={source} onChange={onChange} />
         </Card>
         <Card
@@ -495,7 +552,19 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             </div>
           </div>
         </Card>
-        {showHistory && (
+        {panel === "customize" && (
+          <CustomizePanel
+            themeName={applied?.name}
+            base={applied ? parsePreamble(applied.preamble).style : {}}
+            style={style}
+            onChange={onStyleChange}
+            blocked={renderError}
+            onRetry={() => render(latest.current)}
+            disabled={removed}
+            onClose={() => setPanel(null)}
+          />
+        )}
+        {panel === "history" && (
           <HistoryPanel
             diagramId={id}
             currentVersion={diagram.version}

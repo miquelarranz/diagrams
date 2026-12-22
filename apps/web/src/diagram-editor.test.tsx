@@ -417,4 +417,252 @@ describe("DiagramEditor", () => {
       expect(screen.getByLabelText("PlantUML source")).toHaveValue("caught up");
     });
   });
+
+  describe("Customize", () => {
+    const theme = (id: string, name: string, preamble: string, isDefault = false) => ({
+      id,
+      name,
+      format: "plantuml",
+      preamble,
+      builtin: false,
+      isDefault,
+    });
+    type Body = { source: string; style?: unknown; themeId?: string | null };
+    /** A diagram that keeps what is saved to it; `state` changes how the server answers. */
+    const server = (start: Record<string, unknown> = {}) => {
+      const state = { conflict: false, renderFails: false };
+      let current: Record<string, unknown> = { ...diagram(1, "a"), style: {}, ...start };
+      const fn = mockFetch((m, url, body) => {
+        if (url.endsWith("/render"))
+          return state.renderFails
+            ? json(422, { error: "invalid_source", message: "Syntax error line 2" })
+            : svg();
+        if (url.endsWith("/diagrams/d1") && m === "GET") return json(200, current);
+        if (m === "PUT") {
+          if (state.conflict) return json(409, { error: "conflict", message: "stale" });
+          current = { ...current, ...(body as Body), version: Number(current.version) + 1 };
+          return json(200, current);
+        }
+        return null;
+      });
+      const bodies = (match: (url: string, method?: string) => boolean) =>
+        fn.mock.calls
+          .filter(([u, i]) => match(String(u), i?.method))
+          .map(([, i]) => JSON.parse(i?.body as string));
+      return {
+        state,
+        change: (next: Record<string, unknown>) => {
+          current = { ...current, ...next };
+        },
+        puts: () => bodies((_, m) => m === "PUT"),
+        renders: () => bodies((u) => u.endsWith("/render")),
+      };
+    };
+    const customize = () => screen.getByRole("button", { name: /^Customize/ });
+    const open = async () => {
+      fireEvent.click(customize());
+      await flush(0);
+    };
+    const field = (name: string) => screen.getByRole("textbox", { name });
+    const setColor = (name: string, value: string) =>
+      fireEvent.change(field(name), { target: { value } });
+    const reset = (name: string) => screen.queryByRole("button", { name: `Reset ${name}` });
+    const row = (name: string) => field(name).closest("[data-setting-row]") as HTMLElement;
+    const settle = async () => {
+      await flush(RENDER_DELAY_MS);
+      await flush(SAVE_DELAY_MS);
+    };
+
+    it("opens from the header button, which counts the changes", async () => {
+      server({ style: { accent: "#0F766E", cornerRadius: 12 } });
+      mount();
+      await flush(0);
+      expect(customize()).toHaveTextContent("2");
+      expect(screen.queryByRole("textbox", { name: "Accent" })).toBeNull();
+      await open();
+      expect(customize()).toHaveAttribute("aria-pressed", "true");
+      for (const name of ["Colors", "Typography", "Shape"])
+        expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Component diagrams/ })).toBeInTheDocument();
+      expect(screen.getByText("2 changes")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close Customize" }));
+      expect(screen.queryByRole("textbox", { name: "Accent" })).toBeNull();
+    });
+
+    it("shows one side panel at a time", async () => {
+      server();
+      mount();
+      await flush(0);
+      await open();
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "History" })));
+      expect(screen.queryByRole("textbox", { name: "Accent" })).toBeNull();
+      await open();
+      expect(screen.getByRole("button", { name: "History" })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+    });
+
+    it("previews and saves a changed value without a Save step", async () => {
+      const api = server();
+      mount();
+      await flush(0);
+      await open();
+      setColor("Accent", "#0f766e");
+      expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+      await flush(RENDER_DELAY_MS);
+      expect(api.renders().at(-1).style).toEqual({ accent: "#0F766E" });
+      expect(api.puts()).toEqual([]);
+      await flush(SAVE_DELAY_MS);
+      expect(api.puts()).toEqual([
+        { expectedVersion: 1, source: "a", style: { accent: "#0F766E" } },
+      ]);
+      expect(screen.getByText("Saved")).toBeInTheDocument();
+      expect(customize()).toHaveTextContent("1");
+      expect(reset("Accent")).toBeInTheDocument();
+    });
+
+    it("greys theme values with a Theme tag and resets a row to it", async () => {
+      themes = [theme("t1", "Brand blue", "skinparam backgroundColor #F4F8FF", true)];
+      const api = server({ style: { background: "#101010", accent: "#0F766E" } });
+      mount();
+      await flush(0);
+      await open();
+      expect(screen.getByText("Brand blue", { selector: "b" })).toBeInTheDocument();
+      expect(field("Background")).toHaveValue("#101010");
+      expect(row("Background")).not.toHaveTextContent("Theme");
+      expect(row("Text")).toHaveTextContent("Default");
+      fireEvent.click(reset("Background") as HTMLElement);
+      expect(field("Background")).toHaveValue("");
+      expect(field("Background")).toHaveAttribute("placeholder", "#F4F8FF");
+      expect(row("Background")).toHaveTextContent("Theme");
+      expect(reset("Background")).toBeNull();
+      await settle();
+      expect(api.puts().at(-1).style).toEqual({ accent: "#0F766E" });
+    });
+
+    it("steps a number from the theme's value", async () => {
+      themes = [theme("t1", "Big", "skinparam defaultFontSize 18", true)];
+      const api = server();
+      mount();
+      await flush(0);
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Increase Size" }));
+      await settle();
+      expect(api.puts().at(-1).style).toEqual({ fontSize: 19 });
+    });
+
+    it("removes every change with Reset all, and the badge goes", async () => {
+      const api = server({ style: { accent: "#0F766E", cornerRadius: 12 } });
+      mount();
+      await flush(0);
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+      expect(customize()).toHaveTextContent(/^Customize$/);
+      expect(screen.getByText("No changes")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Reset all" })).toBeDisabled();
+      await settle();
+      expect(api.puts().at(-1).style).toEqual({});
+      expect(api.renders().at(-1).style).toEqual({});
+    });
+
+    it("keeps changes across a theme switch and shows the new theme's values", async () => {
+      themes = [
+        theme("t1", "Day", "skinparam backgroundColor #EEEEEE", true),
+        theme("t2", "Night", "skinparam backgroundColor #222222"),
+      ];
+      const api = server({ style: { accent: "#0F766E" } });
+      mount();
+      await flush(0);
+      await open();
+      expect(field("Background")).toHaveAttribute("placeholder", "#EEEEEE");
+      await pick("Night");
+      await settle();
+      expect(screen.getByText("Night", { selector: "b" })).toBeInTheDocument();
+      expect(field("Background")).toHaveAttribute("placeholder", "#222222");
+      expect(field("Accent")).toHaveValue("#0F766E");
+      expect(api.renders().at(-1)).toMatchObject({ themeId: "t2", style: { accent: "#0F766E" } });
+    });
+
+    it("tags plain defaults when there is no theme", async () => {
+      server();
+      mount();
+      await flush(0);
+      await open();
+      expect(screen.getByText(/No theme/)).toBeInTheDocument();
+      expect(field("Background")).toHaveAttribute("placeholder", "#FFFFFF");
+      expect(row("Background")).toHaveTextContent("Default");
+      expect(screen.queryByText("Theme", { selector: "[data-setting-row] *" })).toBeNull();
+    });
+
+    it("shows why the preview is blocked and applies no changes", async () => {
+      const api = server({ style: { accent: "#0F766E" } });
+      api.state.renderFails = true;
+      mount();
+      await flush(0);
+      await open();
+      const panel = screen
+        .getByRole("heading", { name: "Customize" })
+        .closest("section") as HTMLElement;
+      expect(panel).toHaveTextContent("Syntax error line 2");
+      expect(field("Accent")).toBeDisabled();
+      expect(reset("Accent")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Increase Size" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Reset all" })).toBeDisabled();
+      api.state.renderFails = false;
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+      await flush(0);
+      expect(field("Accent")).toBeEnabled();
+    });
+
+    it("offers Keep mine on a conflict and saves my style over theirs", async () => {
+      const api = server();
+      mount();
+      await flush(0);
+      await open();
+      api.state.conflict = true;
+      setColor("Accent", "#0F766E");
+      await settle();
+      expect(screen.getByRole("alert")).toHaveTextContent("changed elsewhere");
+      api.state.conflict = false;
+      api.change({ version: 5, style: { background: "#101010" } });
+      await act(async () => fireEvent.click(screen.getByText("Keep mine")));
+      await flush(0);
+      expect(api.puts().at(-1)).toEqual({
+        expectedVersion: 5,
+        source: "a",
+        style: { accent: "#0F766E" },
+      });
+    });
+
+    it("reloads their style from the conflict banner", async () => {
+      const api = server();
+      mount();
+      await flush(0);
+      await open();
+      api.state.conflict = true;
+      setColor("Accent", "#0F766E");
+      await settle();
+      api.state.conflict = false;
+      api.change({ version: 5, style: { accent: "#AA0000" } });
+      await act(async () => fireEvent.click(screen.getByText("Reload theirs")));
+      await flush(0);
+      expect(field("Accent")).toHaveValue("#AA0000");
+    });
+
+    it("does not let an outside update overwrite an unsaved style change", async () => {
+      const api = server();
+      mount();
+      await flush(0);
+      await open();
+      setColor("Accent", "#0F766E");
+      api.change({ version: 2, style: {} });
+      await act(async () => emit({ type: "diagram", action: "updated", id: "d1", version: 2 }));
+      await flush(0);
+      expect(screen.getByRole("alert")).toHaveTextContent("changed elsewhere");
+      expect(field("Accent")).toHaveValue("#0F766E");
+      await settle();
+      expect(api.puts()).toEqual([]);
+    });
+  });
 });

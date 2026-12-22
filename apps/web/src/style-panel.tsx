@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   ColorRow,
   FontControl,
+  type Layer,
   SliderControl,
   StepperControl,
   StyleRow,
@@ -29,22 +30,36 @@ interface Props {
   style: Style;
   onChange: (style: Style) => void;
   disabled?: boolean;
+  /**
+   * The values underneath (a theme's), when `style` sits on top of them: unset rows show them greyed,
+   * tagged "Theme", or "Default" where there is none.
+   */
+  base?: Style;
 }
 
 /** The row for any setting, with the control its type calls for. */
 export function SettingRow({
-  setting,
+  setting: own,
   style,
   onChange,
   disabled,
+  base,
 }: Props & { setting: StyleSetting<Key> }) {
-  const { key } = setting;
+  const { key } = own;
+  // An unset control shows its setting's default, so the value underneath is passed as that.
+  const below = base?.[key];
+  const setting = below === undefined ? own : ({ ...own, default: below } as StyleSetting<Key>);
   const value = style[key];
   const set = (next: unknown) => onChange({ ...style, [key]: next } as Style);
   const reset = () => {
     const { [key]: _, ...rest } = style;
     onChange(rest);
   };
+  const layer: Layer | undefined = base && {
+    changed: value !== undefined,
+    tag: below === undefined ? "Default" : "Theme",
+  };
+  const greyed = layer && !layer.changed ? "opacity-60 grayscale" : "";
   if (setting.type === "color") {
     return (
       <ColorRow
@@ -53,25 +68,40 @@ export function SettingRow({
         onChange={set}
         onReset={reset}
         disabled={disabled}
+        layer={layer}
       />
     );
   }
   const shared = { onChange: set, disabled };
   return (
-    <StyleRow label={setting.label} onReset={value === undefined || disabled ? undefined : reset}>
+    <StyleRow
+      label={setting.label}
+      onReset={value === undefined ? undefined : reset}
+      layer={layer}
+      disabled={disabled}
+    >
       {setting.type === "font" ? (
-        <FontControl {...shared} setting={setting} value={value as string | undefined} />
+        <FontControl
+          {...shared}
+          setting={setting}
+          value={value as string | undefined}
+          layered={!!layer}
+        />
       ) : setting.type === "switch" ? (
-        <SwitchControl {...shared} setting={setting} value={value as boolean | undefined} />
+        <span className={`flex ${greyed}`}>
+          <SwitchControl {...shared} setting={setting} value={value as boolean | undefined} />
+        </span>
       ) : key === "fontSize" ? (
         <StepperControl {...shared} setting={setting} value={value as number | undefined} />
       ) : (
-        <SliderControl
-          {...shared}
-          setting={setting}
-          value={value as number | undefined}
-          unit={key === "cornerRadius" ? "px" : undefined}
-        />
+        <span className={`flex ${greyed}`}>
+          <SliderControl
+            {...shared}
+            setting={setting}
+            value={value as number | undefined}
+            unit={key === "cornerRadius" ? "px" : undefined}
+          />
+        </span>
       )}
     </StyleRow>
   );
@@ -91,10 +121,14 @@ function TypeFoldOut({ title, group, ...props }: Props & (typeof TYPES)[number])
             {count} set
           </span>
         ) : (
-          <span className="ml-2 text-[11.5px] font-normal text-muted">uses the shared values</span>
+          !props.base && (
+            <span className="ml-2 text-[11.5px] font-normal text-muted">
+              uses the shared values
+            </span>
+          )
         )}
       </CollapsibleTrigger>
-      <CollapsibleContent className="pb-1.5 pl-5">
+      <CollapsibleContent className={`pb-1.5 ${props.base ? "" : "pl-5"}`}>
         {settings.map((s) => (
           <SettingRow key={s.key} setting={s} {...props} />
         ))}

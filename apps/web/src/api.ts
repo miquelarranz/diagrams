@@ -204,11 +204,14 @@ export const saveDiagram = (
   source: string,
   /** Only sent when given: a string sets the diagram's own theme, null clears it. */
   themeId?: string | null,
+  /** Only sent when given: replaces the diagram's own style; `{}` removes it. */
+  style?: Style,
 ) =>
   call<Diagram>("PUT", `/diagrams/${id}`, {
     expectedVersion,
     source,
     ...(themeId === undefined ? {} : { themeId }),
+    ...(style === undefined ? {} : { style }),
   });
 export const listRevisions = (id: string) =>
   call<RevisionSummary[]>("GET", `/diagrams/${id}/revisions`);
