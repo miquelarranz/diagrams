@@ -26,6 +26,7 @@ import {
   restoreRevision,
   saveDiagram,
 } from "./api";
+import { CodeSheet, FULL, PEEK } from "./code-sheet";
 import { CustomizePanel } from "./customize-panel";
 import { clearDraft, readDraft, writeDraft } from "./draft";
 import { ElementPopover } from "./element-popover";
@@ -33,12 +34,13 @@ import { locateElement, readColors, writeColors } from "./element-source";
 import { HistoryPanel } from "./history-panel";
 import { type DiagramElement, InlineDiagram } from "./inline-diagram";
 import { onLiveChange } from "./live";
-import { PreviewToolbar } from "./preview-toolbar";
+import { PanZoom } from "./pan-zoom";
+import { PreviewToolbar, useExport } from "./preview-toolbar";
 import { SaveThemeDialog } from "./save-theme-dialog";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
 import { Button, Card, Icon, IconButton, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
-import { useIsMobile } from "./use-mobile";
+import { useSheetEditor } from "./use-mobile";
 
 export const RENDER_DELAY_MS = 400;
 export const SAVE_DELAY_MS = 800;
@@ -76,11 +78,15 @@ const STATUS_STYLE: Record<Status, string> = {
   conflict: "text-danger",
 };
 
-/** The save state: its own colour, icon and words; `output` is a polite live region for screen readers. */
-function SaveState({ status }: { status: Status }) {
+/**
+ * The save state: its own colour, icon and words; `output` is a polite live region for screen
+ * readers (`live` off for a second copy, so it is not announced twice).
+ */
+function SaveState({ status, live = true }: { status: Status; live?: boolean }) {
+  const Tag = live ? "output" : "span";
   return (
-    <output
-      aria-live="polite"
+    <Tag
+      aria-live={live ? "polite" : undefined}
       data-status={status}
       className={`flex items-center gap-1.5 text-[12.5px] font-medium ${STATUS_STYLE[status]}`}
     >
@@ -99,7 +105,7 @@ function SaveState({ status }: { status: Status }) {
         />
       )}
       {LABEL[status]}
-    </output>
+    </Tag>
   );
 }
 
@@ -170,6 +176,68 @@ function ThemeMenu(props: ThemeChoice) {
   );
 }
 
+const toolClass =
+  "pointer-events-auto relative size-11 rounded-button border border-line bg-card shadow-menu aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-fg";
+
+/** The buttons floating over the diagram on a phone. */
+function DiagramTools({
+  theme,
+  changes,
+  panel,
+  onPanel,
+  onFit,
+}: {
+  theme: ThemeChoice;
+  changes: number;
+  panel: "customize" | "history" | null;
+  onPanel: (name: "customize" | "history") => void;
+  onFit: () => void;
+}) {
+  return (
+    <div
+      role="toolbar"
+      aria-label="Diagram tools"
+      aria-orientation="vertical"
+      // A column on the right that wraps leftwards when the diagram area is too short for it.
+      className="pointer-events-none absolute inset-3 flex flex-col flex-wrap-reverse content-start gap-2.5"
+    >
+      <Menu
+        trigger={
+          <IconButton label="Theme" className={toolClass}>
+            <Icon name="drop" size={16} />
+          </IconButton>
+        }
+      >
+        <ThemeItems {...theme} />
+      </Menu>
+      <IconButton
+        label="Customize"
+        className={toolClass}
+        aria-pressed={panel === "customize"}
+        onClick={() => onPanel("customize")}
+      >
+        <Icon name="sliders" size={16} />
+        {changes > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-pill bg-accent px-[5px] text-[11px] font-semibold text-white">
+            {changes}
+          </span>
+        )}
+      </IconButton>
+      <IconButton
+        label="History"
+        className={toolClass}
+        aria-pressed={panel === "history"}
+        onClick={() => onPanel("history")}
+      >
+        <Icon name="hist" size={16} />
+      </IconButton>
+      <IconButton label="Fit" className={toolClass} onClick={onFit}>
+        <Icon name="fit" size={16} />
+      </IconButton>
+    </div>
+  );
+}
+
 /** The editor for one diagram. Mount it with `key={id}` so state resets on switch. */
 export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNode }) {
   const [diagram, setDiagram] = useState<Diagram | null>(null);
@@ -192,7 +260,12 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [showSaveTheme, setShowSaveTheme] = useState(false);
   const queryClient = useQueryClient();
   const shell = useContext(EditorShellContext);
-  const mobile = useIsMobile();
+  const mobile = useSheetEditor();
+  // Phone only. Kept here so that they survive the sheet being put away and the phone rotating.
+  const [snap, setSnap] = useState(PEEK);
+  /** How much of the window's bottom the code sheet covers. */
+  const [covered, setCovered] = useState(0);
+  const [fitRequest, setFitRequest] = useState(0);
   const [themes, setThemes] = useState<Theme[]>([]);
   // The diagram's own theme as the editor sees it; `themeDirty` marks a change not saved yet.
   const [themeId, setThemeId] = useState<string | null>(null);
@@ -482,6 +555,10 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     }
   };
 
+  // After a render error the shown image is out of date: never offer it.
+  const exportable = renderError ? null : previewBlob;
+  const exporter = useExport(diagram?.title ?? "", exportable);
+
   if (missing) return <>{fallback ?? null}</>;
   if (loadError) return <p role="alert">Could not load the diagram.</p>;
   if (!diagram) return null;
@@ -549,6 +626,20 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         <MenuItem icon={<Icon name="hist" size={14} />} onSelect={() => toggle("history")}>
           {panel === "history" ? "Close History" : "History"}
         </MenuItem>
+        <MenuItem
+          icon={<Icon name="down" size={14} />}
+          disabled={!exportable}
+          onSelect={exporter.saveSvg}
+        >
+          Download SVG
+        </MenuItem>
+        <MenuItem
+          icon={<Icon name="down" size={14} />}
+          disabled={!exportable}
+          onSelect={exporter.savePng}
+        >
+          Download PNG
+        </MenuItem>
         <MenuSeparator />
         <ThemeItems {...themeChoice} />
       </Menu>
@@ -598,20 +689,9 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     </div>
   );
 
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      {shell.headerSlot ? (
-        createPortal(header, shell.headerSlot)
-      ) : (
-        <div className="flex h-[60px] shrink-0 items-center">{header}</div>
-      )}
-      {showShare && <ShareDialog diagramId={id} onClose={() => setShowShare(false)} />}
-      {showSaveTheme && (
-        <SaveThemeDialog
-          onClose={() => setShowSaveTheme(false)}
-          onSave={(name) => saveAsTheme(diagram.format, name)}
-        />
-      )}
+  const codeSheet = mobile && panel === null;
+  const notices = (
+    <>
       {removed && (
         <div
           role="alert"
@@ -630,84 +710,145 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
           <Button onClick={() => void keepMine()}>Keep mine</Button>
         </div>
       )}
-      <div className="flex min-h-0 flex-1 gap-4 max-md:flex-col max-md:gap-3 max-md:overflow-y-auto">
-        <Card
-          label="Source"
-          className={`min-w-0 max-md:h-[40dvh] max-md:w-full max-md:flex-none ${panel === "customize" ? "w-[300px]" : "flex-1"}`}
-        >
-          <SourceEditor value={source} onChange={onChange} />
-        </Card>
-        <Card
-          label="Preview"
-          className="min-w-0 flex-[1.05] max-md:h-[55dvh] max-md:flex-none"
-          actions={
-            <div className="ml-auto flex items-center gap-3">
-              {preview && panel === null && (
-                <span className="text-[12px] text-muted">Click an element to style it</span>
-              )}
-              <PreviewToolbar
-                title={diagram.title}
-                // After a render error the shown image is out of date: never offer it.
-                svg={renderError ? null : previewBlob}
-                fit={fit}
-                onFit={() => setFit((f) => !f)}
-              />
-            </div>
-          }
-        >
-          <div className="flex h-full flex-col overflow-auto">
+    </>
+  );
+
+  const diagramView = preview ? (
+    <InlineDiagram
+      svg={preview.svg}
+      // On a phone PanZoom does the fitting.
+      fit={!mobile && fit}
+      selected={selected?.name ?? null}
+      onSelect={onElement}
+      onUnsupported={() => setPanel("customize")}
+    >
+      {(frame) =>
+        selected &&
+        located &&
+        located.kind !== "unsupported" && (
+          <ElementPopover
+            key={selected.name}
+            frame={frame}
+            label={selected.label}
+            isInterface={located.kind === "component" && located.interface}
+            colors={located.kind === "component" ? readColors(source, located) : null}
+            onColors={(colors) => {
+              if (located.kind !== "component") return;
+              onChange(writeColors(latest.current, located, colors));
+            }}
+            style={style}
+            base={themeStyle()}
+            onStyle={onStyleChange}
+            disabled={locked || renderError !== null}
+            onClose={() => setSelected(null)}
+            bottomInset={codeSheet ? covered : 0}
+          />
+        )
+      }
+    </InlineDiagram>
+  ) : (
+    !renderError && <p className="text-muted">Nothing to render yet.</p>
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {shell.headerSlot ? (
+        createPortal(header, shell.headerSlot)
+      ) : (
+        <div className="flex h-[60px] shrink-0 items-center">{header}</div>
+      )}
+      {showShare && <ShareDialog diagramId={id} onClose={() => setShowShare(false)} />}
+      {showSaveTheme && (
+        <SaveThemeDialog
+          onClose={() => setShowSaveTheme(false)}
+          onSave={(name) => saveAsTheme(diagram.format, name)}
+        />
+      )}
+      {!(codeSheet && snap === FULL) && notices}
+      <div
+        className="flex min-h-0 flex-1 gap-4 max-md:flex-col max-md:gap-3 max-md:overflow-y-auto"
+        // The diagram stays above the sheet; at full there is nothing to stay above.
+        style={codeSheet ? { marginBottom: covered } : undefined}
+      >
+        {mobile ? (
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-line bg-card">
             {renderError && (
               <p role="alert" className="border-b border-line px-4 py-2 text-[13px] text-danger">
                 {renderError}
               </p>
             )}
-            {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the popover */}
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: clicking the background closes it */}
-            <div
-              className="flex flex-1 items-center justify-center p-4"
-              onClick={(e) => e.target === e.currentTarget && setSelected(null)}
-              style={{
-                backgroundImage: "radial-gradient(var(--line) 1px, transparent 1px)",
-                backgroundSize: "18px 18px",
-              }}
-            >
-              {preview ? (
-                <InlineDiagram
-                  svg={preview.svg}
-                  fit={fit}
-                  selected={selected?.name ?? null}
-                  onSelect={onElement}
-                  onUnsupported={() => setPanel("customize")}
-                >
-                  {(frame) =>
-                    selected &&
-                    located &&
-                    located.kind !== "unsupported" && (
-                      <ElementPopover
-                        key={selected.name}
-                        frame={frame}
-                        label={selected.label}
-                        isInterface={located.kind === "component" && located.interface}
-                        colors={located.kind === "component" ? readColors(source, located) : null}
-                        onColors={(colors) => {
-                          if (located.kind !== "component") return;
-                          onChange(writeColors(latest.current, located, colors));
-                        }}
-                        style={style}
-                        base={themeStyle()}
-                        onStyle={onStyleChange}
-                        disabled={locked || renderError !== null}
-                        onClose={() => setSelected(null)}
-                      />
-                    )
-                  }
-                </InlineDiagram>
-              ) : (
-                !renderError && <p className="text-muted">Nothing to render yet.</p>
-              )}
+            {exporter.error && (
+              <p role="alert" className="border-b border-line px-4 py-2 text-[13px] text-danger">
+                Could not export PNG
+              </p>
+            )}
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <PanZoom fitRequest={fitRequest} onGesture={() => setSelected(null)}>
+                {diagramView}
+              </PanZoom>
+              <DiagramTools
+                theme={themeChoice}
+                changes={changes}
+                panel={panel}
+                onPanel={toggle}
+                onFit={() => {
+                  setSelected(null);
+                  setFitRequest((n) => n + 1);
+                }}
+              />
             </div>
           </div>
-        </Card>
+        ) : (
+          <>
+            <Card
+              label="Source"
+              className={`min-w-0 max-md:h-[40dvh] max-md:w-full max-md:flex-none ${panel === "customize" ? "w-[300px]" : "flex-1"}`}
+            >
+              <SourceEditor value={source} onChange={onChange} />
+            </Card>
+            <Card
+              label="Preview"
+              className="min-w-0 flex-[1.05] max-md:h-[55dvh] max-md:flex-none"
+              actions={
+                <div className="ml-auto flex items-center gap-3">
+                  {preview && panel === null && (
+                    <span className="text-[12px] text-muted">Click an element to style it</span>
+                  )}
+                  <PreviewToolbar
+                    title={diagram.title}
+                    // After a render error the shown image is out of date: never offer it.
+                    svg={renderError ? null : previewBlob}
+                    fit={fit}
+                    onFit={() => setFit((f) => !f)}
+                  />
+                </div>
+              }
+            >
+              <div className="flex h-full flex-col overflow-auto">
+                {renderError && (
+                  <p
+                    role="alert"
+                    className="border-b border-line px-4 py-2 text-[13px] text-danger"
+                  >
+                    {renderError}
+                  </p>
+                )}
+                {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the popover */}
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: clicking the background closes it */}
+                <div
+                  className="flex flex-1 items-center justify-center p-4"
+                  onClick={(e) => e.target === e.currentTarget && setSelected(null)}
+                  style={{
+                    backgroundImage: "radial-gradient(var(--line) 1px, transparent 1px)",
+                    backgroundSize: "18px 18px",
+                  }}
+                >
+                  {diagramView}
+                </div>
+              </div>
+            </Card>
+          </>
+        )}
         {panel === "customize" && (
           <CustomizePanel
             themeName={applied?.name}
@@ -729,6 +870,19 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
           />
         )}
       </div>
+      {codeSheet && (
+        <CodeSheet
+          source={source}
+          onChange={onChange}
+          snap={snap}
+          onSnapChange={setSnap}
+          onHeightChange={(px) => {
+            if (snap !== FULL) setCovered(px);
+          }}
+          saveState={<SaveState status={status} live={false} />}
+          notices={notices}
+        />
+      )}
     </div>
   );
 }

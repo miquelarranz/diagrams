@@ -57,6 +57,15 @@ const PATHS = {
   x: <path d="M4 4l8 8M12 4l-8 8" />,
   check: <path d="M3.5 8.5l3 3 6-7" />,
   zoom: <path d="M3 8h10" />,
+  sliders: (
+    <>
+      <path d="M3 5h6M12 5h1M3 11h1M7 11h6" />
+      <circle cx="10.5" cy="5" r="1.5" />
+      <circle cx="5.5" cy="11" r="1.5" />
+    </>
+  ),
+  fit: <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />,
+  expand: <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" />,
   code: <path d="M5 4L2 8l3 4M11 4l3 4-3 4M9.3 3.5l-2.6 9" />,
 } as const;
 

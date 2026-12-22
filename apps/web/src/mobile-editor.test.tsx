@@ -1,0 +1,211 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DiagramEditor, RENDER_DELAY_MS, SAVE_DELAY_MS } from "./diagram-editor";
+import { emit } from "./live";
+import { MOBILE_QUERY, SHORT_TOUCH_QUERY } from "./use-mobile";
+
+vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
+
+const SOURCE = "@startuml\n[Web app] --> [API] : checkout\n@enduml\n";
+const diagram = (version: number, source = SOURCE) => ({
+  id: "d1",
+  folderId: null,
+  title: "Orders overview",
+  format: "plantuml",
+  version,
+  themeId: null,
+  createdAt: "",
+  updatedAt: "",
+  source,
+});
+const json = (status: number, body: unknown) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+let renderFails = false;
+let conflict = false;
+const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+  const method = init?.method ?? "GET";
+  if (url.endsWith("/themes")) return json(200, []);
+  if (url.includes("/revisions")) return json(200, []);
+  if (url.endsWith("/render")) {
+    return renderFails
+      ? json(422, { error: "render_error", message: "Syntax error on line 2" })
+      : Promise.resolve(new Response('<svg width="100" height="50"><text>ok</text></svg>'));
+  }
+  if (method !== "GET") {
+    return conflict
+      ? json(409, { error: "conflict" })
+      : json(200, diagram(2, JSON.parse(init?.body as string).source));
+  }
+  return json(200, diagram(1));
+});
+
+/** `portrait` is a phone held upright, `landscape` one held sideways (844 x 390). */
+const media = { portrait: true, landscape: false };
+const listeners = new Set<() => void>();
+const stubMedia = () =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() {
+      return (
+        (query === MOBILE_QUERY && media.portrait) ||
+        (query === SHORT_TOUCH_QUERY && media.landscape)
+      );
+    },
+    addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+  }));
+const rotate = (landscape: boolean) =>
+  act(() => {
+    media.portrait = !landscape;
+    media.landscape = landscape;
+    for (const fn of listeners) fn();
+  });
+
+const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+const sheet = () => screen.getByRole("dialog", { name: "Source" });
+const editor = () => screen.getByRole("textbox", { name: "PlantUML source", hidden: true });
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+async function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DiagramEditor id="d1" />
+    </QueryClientProvider>,
+  );
+  await flush();
+  await flush();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  renderFails = false;
+  conflict = false;
+  media.portrait = true;
+  media.landscape = false;
+  listeners.clear();
+  fetchMock.mockClear();
+  stubMedia();
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("mobile editor", () => {
+  it("shows the diagram with the code sheet peeking at the first line", async () => {
+    await mount();
+    expect(screen.getByRole("group", { name: "Rendered diagram" })).toHaveTextContent("ok");
+    const inside = within(sheet());
+    expect(inside.getByText("[Web app] --> [API] : checkout")).toBeInTheDocument();
+    expect(inside.getByText("PlantUML, 3 lines")).toBeInTheDocument();
+    expect(inside.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(inside.queryByRole("textbox", { name: "PlantUML source" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Preview")).not.toBeInTheDocument();
+  });
+
+  it("opens to half and focuses the editor on Edit, and keeps the text when collapsed", async () => {
+    await mount();
+    press("Edit");
+    expect(editor()).toHaveFocus();
+    expect(within(sheet()).getByRole("slider")).toHaveAttribute("aria-valuenow", "2");
+    fireEvent.change(editor(), { target: { value: "[A] --> [B]" } });
+    press("Collapse source");
+    expect(editor()).not.toHaveFocus();
+    expect(within(sheet()).getByRole("slider")).toHaveAttribute("aria-valuenow", "1");
+    expect(within(sheet()).getByText("PlantUML, 1 line")).toBeInTheDocument();
+    press("Edit");
+    expect(editor()).toHaveValue("[A] --> [B]");
+  });
+
+  it("renders and autosaves what is typed", async () => {
+    await mount();
+    press("Edit");
+    fetchMock.mockClear();
+    fireEvent.change(editor(), { target: { value: "[A] --> [B]" } });
+    await flush(RENDER_DELAY_MS);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/render$/), expect.anything());
+    await flush(SAVE_DELAY_MS);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/diagrams\/d1$/),
+      expect.objectContaining({ method: "PUT" }),
+    );
+  });
+
+  it("shows a render error over the last good diagram", async () => {
+    await mount();
+    press("Edit");
+    renderFails = true;
+    fireEvent.change(editor(), { target: { value: "[A" } });
+    await flush(RENDER_DELAY_MS);
+    expect(screen.getByRole("alert")).toHaveTextContent("Syntax error on line 2");
+    expect(screen.getByRole("group", { name: "Rendered diagram" })).toHaveTextContent("ok");
+  });
+
+  it("shows the conflict notice, inside the sheet when it covers the page", async () => {
+    await mount();
+    press("Edit");
+    conflict = true;
+    fireEvent.change(editor(), { target: { value: "[A] --> [B]" } });
+    await flush(SAVE_DELAY_MS);
+    expect(screen.getByRole("alert")).toHaveTextContent("changed elsewhere");
+    expect(sheet()).not.toContainElement(screen.getByRole("alert"));
+    fireEvent.keyDown(within(sheet()).getByRole("slider"), { key: "End" });
+    expect(within(sheet()).getByRole("alert")).toHaveTextContent("changed elsewhere");
+    expect(screen.getAllByRole("button", { name: "Keep mine" })).toHaveLength(1);
+  });
+
+  it("shows the deleted notice", async () => {
+    await mount();
+    act(() => emit({ type: "diagram", action: "deleted", id: "d1" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("deleted outside the app");
+  });
+
+  it("floats theme, Customize, History and Fit over the diagram", async () => {
+    await mount();
+    const tools = within(screen.getByRole("toolbar", { name: "Diagram tools" }));
+    for (const name of ["Theme", "Customize", "History", "Fit"]) {
+      expect(tools.getByRole("button", { name })).toBeInTheDocument();
+    }
+  });
+
+  it("makes room for History by putting the sheet away, and brings it back", async () => {
+    await mount();
+    press("History");
+    await flush();
+    expect(screen.getByText("No earlier versions yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Source" })).not.toBeInTheDocument();
+    press("History");
+    expect(sheet()).toBeInTheDocument();
+  });
+
+  it("offers the SVG and PNG downloads in the header menu", async () => {
+    await mount();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    expect(screen.getByRole("menuitem", { name: "Download SVG" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Download PNG" })).toBeInTheDocument();
+  });
+
+  it("keeps the open sheet and the text when the phone is rotated", async () => {
+    await mount();
+    press("Edit");
+    fireEvent.change(editor(), { target: { value: "[A] --> [B]" } });
+    rotate(true);
+    expect(within(sheet()).getByRole("slider")).toHaveAttribute("aria-valuenow", "2");
+    expect(editor()).toHaveValue("[A] --> [B]");
+    rotate(false);
+    expect(editor()).toHaveValue("[A] --> [B]");
+  });
+
+  it("keeps the desktop layout on a wide screen", async () => {
+    media.portrait = false;
+    await mount();
+    expect(screen.getByText("Source")).toBeInTheDocument();
+    expect(screen.getByText("Preview")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+  });
+});

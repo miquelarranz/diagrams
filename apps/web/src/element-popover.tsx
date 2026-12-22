@@ -43,6 +43,8 @@ export interface ElementPopoverProps {
   onStyle: (style: Style) => void;
   disabled?: boolean;
   onClose: () => void;
+  /** Height at the bottom of the window that something (the code sheet) covers. */
+  bottomInset?: number;
 }
 
 /** The dashed frame on the selected component and the popover that styles it. */
@@ -57,6 +59,7 @@ export function ElementPopover({
   onStyle,
   disabled,
   onClose,
+  bottomInset = 0,
 }: ElementPopoverProps) {
   const [scope, setScope] = useState<"element" | "all">("element");
   const element = scope === "element";
@@ -108,7 +111,7 @@ export function ElementPopover({
         <Popover.Content
           side="top"
           sideOffset={10}
-          collisionPadding={12}
+          collisionPadding={{ top: 12, right: 12, left: 12, bottom: 12 + bottomInset }}
           aria-label={`Style ${label}`}
           className="z-40 max-h-[var(--radix-popover-content-available-height)] w-[328px] overflow-y-auto overflow-x-hidden rounded-menu border border-line bg-card pt-3.5 pb-2.5 shadow-menu"
           onOpenAutoFocus={(e) => e.preventDefault()}
