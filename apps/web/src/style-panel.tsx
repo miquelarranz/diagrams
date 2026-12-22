@@ -113,7 +113,7 @@ function TypeFoldOut({ title, group, ...props }: Props & (typeof TYPES)[number])
   const count = settings.filter((s) => props.style[s.key] !== undefined).length;
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="flex h-9 w-full items-center gap-2 px-4 text-[13px] font-semibold text-ink-2 focus-visible:outline-2 focus-visible:outline-accent">
+      <CollapsibleTrigger className="flex h-9 in-data-touch:h-11 w-full items-center gap-2 px-4 text-[13px] font-semibold text-ink-2 focus-visible:outline-2 focus-visible:outline-accent">
         <Icon name={open ? "chevd" : "chev"} size={14} className="text-muted" />
         {title}{" "}
         {count > 0 ? (

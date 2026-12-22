@@ -28,12 +28,16 @@ export function useIsMobile(): boolean {
   return useSyncExternalStore(subscribeMobile, () => media(MOBILE_QUERY)?.matches ?? false);
 }
 
-/** Whether the diagram editor shows the diagram first, with the source in a sheet: on any phone. */
-export function useSheetEditor(): boolean {
-  const mobile = useIsMobile();
-  const short = useSyncExternalStore(
+export function useIsShortTouch(): boolean {
+  return useSyncExternalStore(
     subscribeShortTouch,
     () => media(SHORT_TOUCH_QUERY)?.matches ?? false,
   );
+}
+
+/** Whether the diagram editor shows the diagram first, with the source in a sheet: on any phone. */
+export function useSheetEditor(): boolean {
+  const mobile = useIsMobile();
+  const short = useIsShortTouch();
   return mobile || short;
 }

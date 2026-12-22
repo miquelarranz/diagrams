@@ -160,7 +160,7 @@ export function Slider({
     <SliderPrimitive.Root
       value={[value]}
       onValueChange={([next]) => next !== undefined && onValueChange(next)}
-      className="relative flex h-5 w-[104px] shrink-0 touch-none select-none items-center data-[disabled]:opacity-50"
+      className="relative flex h-5 in-data-touch:h-11 w-[104px] shrink-0 touch-none select-none items-center data-[disabled]:opacity-50"
       {...rest}
     >
       <SliderPrimitive.Track className="relative h-1 grow rounded-pill bg-line">
