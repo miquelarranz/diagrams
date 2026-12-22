@@ -200,6 +200,24 @@ describe("mobile editor", () => {
     expect(editor()).toHaveValue("[A] --> [B]");
   });
 
+  // 190 px is what a phone held sideways has left above its keyboard: half of it would put the
+  // editor's symbol keys under the keyboard.
+  it.each([
+    [190, "150px"],
+    [500, "250px"],
+    [130, "130px"],
+  ])("gives the open sheet room for typing in %i px", async (height, expected) => {
+    const viewport = Object.assign(new EventTarget(), { height: 844, offsetTop: 0 });
+    vi.stubGlobal("visualViewport", viewport);
+    await mount();
+    press("Edit");
+    act(() => {
+      viewport.height = height;
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    expect(sheet()).toHaveStyle({ height: expected });
+  });
+
   it("keeps the desktop layout on a wide screen", async () => {
     media.portrait = false;
     await mount();

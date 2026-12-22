@@ -102,6 +102,30 @@ describe("symbol keys", () => {
   });
 });
 
+describe("when the room for the editor changes", () => {
+  it("scrolls the cursor back into view while focused", () => {
+    let resized = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { view } = mount("ab", { touch: false });
+    const scroll = vi.spyOn(EditorView, "scrollIntoView");
+    act(() => resized());
+    expect(scroll).not.toHaveBeenCalled();
+    focus(view);
+    act(() => resized());
+    expect(scroll).toHaveBeenCalledWith(0);
+    scroll.mockRestore();
+  });
+});
+
 describe("typing on touch screens", () => {
   it("is never auto-capitalised, auto-corrected or spellchecked", () => {
     const { content } = mount();

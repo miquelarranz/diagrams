@@ -211,11 +211,16 @@ export function SourceEditor({
     }
   }, [value]);
 
-  // Room has been made for the keys or the keyboard: keep the cursor in what is left.
+  // The keys, the keyboard or the code sheet changed the room there is: keep the cursor in it.
   useEffect(() => {
-    const v = view.current;
-    if (keys && v) v.dispatch({ effects: EditorView.scrollIntoView(v.state.selection.main.head) });
-  }, [keys, covered]);
+    const resize = new ResizeObserver(() => {
+      const v = view.current;
+      if (v?.hasFocus)
+        v.dispatch({ effects: EditorView.scrollIntoView(v.state.selection.main.head) });
+    });
+    resize.observe(host.current as HTMLDivElement);
+    return () => resize.disconnect();
+  }, []);
 
   return (
     // 16 px on touch screens: iOS zooms the whole page when a smaller field takes focus.
