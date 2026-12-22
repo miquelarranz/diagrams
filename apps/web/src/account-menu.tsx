@@ -34,6 +34,7 @@ export function AccountMenu({
   onToggleDark,
   onSettings,
   onSignOut,
+  row = false,
 }: {
   username: string;
   local: boolean;
@@ -41,6 +42,8 @@ export function AccountMenu({
   onToggleDark: () => void;
   onSettings: () => void;
   onSignOut: () => void;
+  /** A full-width row with the username, for the foot of the mobile drawer. */
+  row?: boolean;
 }) {
   const qc = useQueryClient();
   const notify = useToast();
@@ -60,7 +63,17 @@ export function AccountMenu({
     <>
       <Menu
         trigger={
-          local ? (
+          row ? (
+            <button
+              type="button"
+              aria-label="Account menu"
+              className="flex h-[60px] w-full items-center gap-2.5 px-3.5 text-sm font-semibold text-ink hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            >
+              {!local && <Avatar name={username} className="size-[34px]" />}
+              <span className="truncate">{local ? "Settings" : username}</span>
+              <Icon name="gear" size={16} className="ml-auto shrink-0 text-muted" />
+            </button>
+          ) : local ? (
             <IconButton label="Account menu" className="size-[30px]">
               <Icon name="gear" size={16} />
             </IconButton>

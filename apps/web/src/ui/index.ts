@@ -1,6 +1,7 @@
 export * from "./bottom-sheet";
 export * from "./collapsible";
 export * from "./dialog";
+export * from "./drawer";
 export * from "./icon";
 export * from "./menu";
 export * from "./primitives";

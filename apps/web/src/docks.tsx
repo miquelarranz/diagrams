@@ -26,7 +26,7 @@ function useRemembered(key: string): [boolean, (open: boolean) => void] {
 }
 
 const rowClass =
-  "mx-2 my-px flex h-[30px] w-[calc(100%-1rem)] items-center gap-2 rounded-[7px] pl-[22px] pr-2.5 text-left text-[13.5px] text-ink-2 hover:bg-hover";
+  "mx-2 my-px flex h-[30px] w-[calc(100%-1rem)] items-center gap-2 rounded-[7px] pl-[22px] pr-2.5 text-left text-[13.5px] text-ink-2 hover:bg-hover max-md:h-11 max-md:text-[15px]";
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -96,7 +96,7 @@ function Dock({
       onOpenChange={setOpen}
       className={separated ? "border-t border-line" : ""}
     >
-      <CollapsibleTrigger className="flex h-9 w-full items-center gap-2 pl-4 pr-[18px] text-[13px] font-semibold text-ink-2 hover:bg-hover">
+      <CollapsibleTrigger className="flex h-9 w-full items-center gap-2 pl-4 pr-[18px] text-[13px] font-semibold text-ink-2 hover:bg-hover max-md:h-12 max-md:text-sm">
         <Icon name={open ? "chevd" : "chev"} className="text-muted" />
         <Icon name={icon} className="text-muted" />
         {title}

@@ -97,10 +97,14 @@ export function ConfirmDialog({
           </AlertDialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>
-              <Button>Cancel</Button>
+              <Button className="max-md:min-h-11">Cancel</Button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
-              <Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
+              <Button
+                variant={danger ? "danger" : "primary"}
+                className="max-md:min-h-11"
+                onClick={onConfirm}
+              >
                 {confirmLabel}
               </Button>
             </AlertDialog.Action>
