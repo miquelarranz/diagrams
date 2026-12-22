@@ -62,3 +62,7 @@ globalThis.PointerEvent ??= class extends MouseEvent {
     this.pointerId = init.pointerId ?? 0;
   }
 } as typeof PointerEvent;
+
+// jsdom has no layout; CodeMirror measures text ranges.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();

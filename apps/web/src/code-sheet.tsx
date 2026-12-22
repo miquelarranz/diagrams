@@ -2,11 +2,16 @@ import { type ReactNode, useRef } from "react";
 import { flushSync } from "react-dom";
 import { SourceEditor, type SourceEditorHandle } from "./source-editor";
 import { BottomSheet, Icon, IconButton } from "./ui";
+import { useVisualViewport } from "./use-visual-viewport";
 
 /** Handle, label row and one line of source. */
 const PEEK_HEIGHT = 128;
-/** Peek, half and full. */
-const SNAP_POINTS = [PEEK_HEIGHT, 0.5, 1];
+/**
+ * The least that half may be while typing: handle (22), label row (36), one line of source with its
+ * padding (34), symbol keys (44), borders, and room to scroll the cursor into. A phone held sideways has less than twice that left
+ * above its keyboard.
+ */
+const HALF_MIN_HEIGHT = 150;
 export const PEEK = 0;
 export const HALF = 1;
 export const FULL = 2;
@@ -41,6 +46,8 @@ export function CodeSheet({
 }) {
   const editor = useRef<SourceEditorHandle>(null);
   const peek = snap === PEEK;
+  const viewport = useVisualViewport(true);
+  const half = viewport && viewport.height / 2 < HALF_MIN_HEIGHT ? HALF_MIN_HEIGHT : 0.5;
   const edit = () => {
     // Shown and focused within the tap, or iOS will not open the keyboard.
     flushSync(() => onSnapChange(HALF));
@@ -55,7 +62,8 @@ export function CodeSheet({
       open
       modal={false}
       title="Source"
-      snapPoints={SNAP_POINTS}
+      // Peek, half and full.
+      snapPoints={[PEEK_HEIGHT, half, 1]}
       snap={snap}
       onSnapChange={onSnapChange}
       onHeightChange={onHeightChange}
@@ -94,8 +102,7 @@ export function CodeSheet({
       )}
       {snap === FULL && <div className="shrink-0 px-3">{notices}</div>}
       {/* Always mounted: Edit focuses it at once, and its undo history survives collapsing. */}
-      {/* 16 px: iOS zooms the whole page when a smaller field takes focus. */}
-      <div hidden={peek} className="min-h-0 flex-1 border-t border-line [&>div]:text-base">
+      <div hidden={peek} className="min-h-0 flex-1 border-t border-line">
         <SourceEditor ref={editor} value={source} onChange={onChange} />
       </div>
     </BottomSheet>
