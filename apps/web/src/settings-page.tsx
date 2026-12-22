@@ -152,7 +152,7 @@ export function SettingsPage() {
                 {(id) => (
                   <input
                     id={id}
-                    className={inputClass}
+                    className={`${inputClass} max-md:min-h-11 max-md:text-base`}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
@@ -161,7 +161,7 @@ export function SettingsPage() {
                 )}
               </Field>
             </div>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" className="max-md:min-h-11">
               Create token
             </Button>
           </form>
@@ -172,7 +172,7 @@ export function SettingsPage() {
               </span>
               <span>Copy it now, it is shown once:</span>
               <code className="break-all text-ink max-md:min-w-0">{secret}</code>
-              <Button className="ml-auto" onClick={() => void copy()}>
+              <Button className="ml-auto max-md:min-h-11" onClick={() => void copy()}>
                 {copied ? "Copied" : "Copy"}
               </Button>
             </div>
@@ -194,6 +194,7 @@ export function SettingsPage() {
                 action={
                   !t.revokedAt && (
                     <Button
+                      className="max-md:min-h-11"
                       aria-label={`Revoke ${t.name}`}
                       onClick={() => setPending({ kind: "token", item: t })}
                     >
@@ -219,6 +220,7 @@ export function SettingsPage() {
                 detail={`connected since ${g.issuedAt.slice(0, 10)}`}
                 action={
                   <Button
+                    className="max-md:min-h-11"
                     aria-label={`Disconnect ${g.clientName}`}
                     onClick={() => setPending({ kind: "grant", item: g })}
                   >
@@ -237,6 +239,7 @@ export function SettingsPage() {
           <div className="mt-3.5">
             <Segmented
               label="Appearance"
+              itemClassName="max-md:min-h-11 max-md:px-4"
               value={preference}
               onValueChange={(v) => setPreference(v as "light" | "dark" | "system")}
               options={[

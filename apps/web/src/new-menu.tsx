@@ -125,10 +125,10 @@ export function TemplatesSection() {
       <ul className="flex max-w-md flex-col gap-1.5">
         {(templates.data ?? []).map((t) => (
           <li key={t.id} className="flex items-center gap-2 text-sm text-ink">
-            <Icon name="tpl" className="text-muted" />
+            <Icon name="tpl" className="shrink-0 text-muted" />
             <Link
               href={`/templates/${encodeURIComponent(t.id)}`}
-              className="hover:underline max-md:flex max-md:min-h-11 max-md:items-center"
+              className="min-w-0 wrap-anywhere hover:underline max-md:flex max-md:min-h-11 max-md:items-center"
             >
               {t.name}
             </Link>
