@@ -6,6 +6,17 @@
 
 
 
+## Preamble order
+
+The server builds the preamble from, in this order:
+
+1. The theme text: `themeId`, else the user's default theme for the format, else nothing.
+2. The marked style block for `style` (`' visual style start` ... `' visual style end`, see [Visual styles](themes.md#visual-styles)).
+
+It goes into the source after the first `@start...` line, or at the top of a source without one, so the source's own lines come last and win. Theme text without a marked block is only added to a source that opens with `@start...`.
+
+`style` is an object with the settings that are set, for example `{ "background": "#FFFFFF", "cornerRadius": 8 }` (keys and ranges: `packages/shared/src/style.ts`). The web editor sends the diagram's own style so that unsaved changes are previewed. A raw `preamble` replaces the theme and `style` (the theme page's sample uses it). Share link images use the same order with the stored style.
+
 ## Per-user limits
 
 `/render` is rate limited per signed-in user (`RENDER_RATE_PER_MINUTE`, default 30, 0 disables; in memory, fixed one-minute window, `rateLimitByUser` in `apps/api/src/rate-limit.ts`). Past it: 429 `rate_limited` with a `Retry-After` header. One user's traffic never counts against another. Caps live in `apps/api/src/limits.ts` (`LIMIT_MAX_DIAGRAMS`, `RENDER_MAX_SOURCE_BYTES`, `LIMIT_MAX_REVISIONS_PER_DIAGRAM`, `LIMIT_MAX_ACTIVE_SHARE_LINKS`). Caps are enforced in the services (`createLibraryService(store, limits)`, `createShareService({ ..., limits })`), which throw `LimitError`; the library and share handlers answer 422 `{ error: "limit_exceeded", message, limit, max }`, where `limit` names the cap: `maxDiagrams` (on create), `maxSourceBytes` (on create and save), `maxRevisionsPerDiagram` (on save and restore) and `maxActiveShareLinks` (on share create, counted across the user's diagrams). Caps are per user, so one user hitting a cap never affects another.

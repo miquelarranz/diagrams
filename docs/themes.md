@@ -14,6 +14,52 @@ In the web app, the editor's theme menu picks a diagram's theme. The sidebar's *
 
 In a diagram's Customize panel, **Save as theme…** turns the diagram's changes into a new theme (the current theme's text plus the changes), sets the diagram to it and clears the changes, so it looks the same. The name must be new (ignoring case; the web app checks this, the API does not).
 
+## Visual styles
+
+The pickers write ordinary PlantUML, so themes written by hand keep working. There are two layers:
+
+1. **Theme text**: the diagram's theme, else your default theme. Edited on the theme page, in the **Visual** tab (pickers) or the **Code** tab (text). Both edit the same text.
+2. **The diagram's own style**: edited in the editor's **Customize** panel. It applies to that diagram only, is saved with it (not in its source) and sits on top of the theme.
+
+### Which value wins
+
+From weakest to strongest:
+
+1. PlantUML's defaults.
+2. The theme text.
+3. The diagram's own style (so it beats the theme).
+4. Lines in the diagram's source, such as its own `skinparam` or `!theme`.
+5. Colors on one element in the source (`[API] #DCE8FF`).
+
+PlantUML lets a later line win, and the app writes the layers in that order (see [Rendering](rendering.md#preamble-order)). Inside the style block, the settings for one diagram type come after the shared ones, so they win too.
+
+### The marked block
+
+The pickers keep their lines between two marker comments:
+
+```plantuml
+' visual style start
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 8
+' visual style end
+```
+
+**Do not edit between the markers: the form rewrites those lines.** When you change a picker on the theme page, the form reads the block and the plain `skinparam` lines outside it that it recognises, then writes them all as one new block at the end of the text. A value you edited by hand may be normalised, moved or overridden by the new block. A line in the block that the form cannot express is moved above it.
+
+Left as they are (as lines; the block is written after them):
+
+- `skinparam` lines the pickers have no setting for, and values they cannot hold (color names such as `red`).
+- `!theme`, `!include` and other directives, comments, `<style>` blocks, `skinparam ... { }` blocks, and anything inside a conditional, procedure, note, title or legend.
+
+Opening a theme, or editing it in the Code tab, rewrites nothing. Recognised lines move into the block only when you use a picker. The footer of the Visual tab counts the lines the pickers do not show.
+
+### Styling one element
+
+Click a component or interface in the preview to style it:
+
+- **This element** colors are written into the diagram **source**, on the element's line (`[API] #DCE8FF;line:2563EB;text:1E3A8A`). They are part of the diagram, so they are in its history and exports, they beat both layers, and **Reset all** in Customize does not remove them. An element that is only mentioned in a link gets a declaration line added.
+- **All components** changes go to the diagram's own style, as in Customize. **All corners** rounds every shape, not only components.
+
 ## Templates
 
 A template is a starter diagram: a name, a format, the title a new diagram gets, and its source. Built-in starters (`component`, `sequence`, `flow`; `builtin: true`) are always listed first and cannot be changed. To customise one, create your own template with the same content.
