@@ -9,6 +9,7 @@ export function Select({
   placeholder,
   children,
   id,
+  compact,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -17,13 +18,15 @@ export function Select({
   placeholder?: string;
   children: ReactNode;
   id?: string;
+  /** Fits a 34 px row, with the placeholder greyed. */
+  compact?: boolean;
 }) {
   return (
     <SelectPrimitive.Root value={value} onValueChange={onValueChange}>
       <SelectPrimitive.Trigger
         id={id}
         aria-label={label}
-        className="inline-flex w-full items-center justify-between gap-2 rounded-field border border-line bg-card px-3 py-2 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className={`inline-flex w-full items-center justify-between gap-2 border border-line bg-card text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${compact ? "h-7 rounded-row px-2.5 data-[placeholder]:text-muted" : "rounded-field px-3 py-2"}`}
       >
         <SelectPrimitive.Value placeholder={placeholder} />
         <SelectPrimitive.Icon>

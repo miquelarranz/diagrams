@@ -7,6 +7,7 @@ Diagram builder: React web app, Hono API and PlantUML rendering. Licence: MIT (`
 ## Features
 
 - Live editor with an SVG preview, per-diagram history and conflict-safe saves.
+- A Customize panel to restyle one diagram with pickers, on top of its theme.
 - Library of folders and diagrams, search (Ctrl/Cmd+K), starter templates and themes.
 - Zip import and export, and read-only share links (hosted install).
 - MCP server for Claude Code and claude.ai: list, read, create, update and move diagrams.

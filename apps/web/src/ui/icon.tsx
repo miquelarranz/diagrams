@@ -52,6 +52,7 @@ const PATHS = {
   share: (
     <path d="M9.5 3h3.5v3.5M13 3L7.5 8.5M12 9.5V12a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1h2.5" />
   ),
+  reset: <path d="M3.5 6.5h6a3 3 0 010 6H7M3.5 6.5L6 4M3.5 6.5L6 9" />,
   x: <path d="M4 4l8 8M12 4l-8 8" />,
   check: <path d="M3.5 8.5l3 3 6-7" />,
   zoom: <path d="M3 8h10" />,
