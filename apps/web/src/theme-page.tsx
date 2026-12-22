@@ -301,7 +301,7 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,470px)_minmax(0,1fr)] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,470px)_minmax(300px,1fr)] gap-4">
         <StyleCard
           preamble={readOnly ? theme.preamble : preamble}
           onChange={setPreamble}

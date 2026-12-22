@@ -229,7 +229,7 @@ export function Card({
         className,
       )}
     >
-      <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line px-4 py-2.5">
         <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</h2>
         {actions}
       </header>
