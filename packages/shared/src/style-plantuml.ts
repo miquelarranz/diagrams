@@ -130,6 +130,9 @@ const textEnd = (line: string) => {
 /** Tells, line by line, whether a line is top level: not in braces, a comment, text or a conditional. */
 function topLevelTracker(): (text: string) => boolean {
   let depth = 0;
+  // Inside braces or `<style>`, `note`, `title`... are selectors, not the start of a text block.
+  let braces = 0;
+  let style = false;
   let comment = false;
   let until: RegExp | undefined;
   return (text) => {
@@ -147,11 +150,14 @@ function topLevelTracker(): (text: string) => boolean {
       return false;
     }
     if (line.startsWith("'")) return false;
-    if (TEXT_OPENS.some((r) => r.test(line))) {
+    if (!style && braces === 0 && TEXT_OPENS.some((r) => r.test(line))) {
       until = textEnd(line);
       return false;
     }
     const top = depth === 0;
+    if (/^<\/?style>/i.test(line)) style = !/<\/style>/i.test(line);
+    if (line === "}") braces = Math.max(0, braces - 1);
+    else if (line.endsWith("{")) braces++;
     if (CLOSES.test(line)) depth = Math.max(0, depth - 1);
     // A one-line `!function f() !return x` has no body to close.
     else if (line.endsWith("{") || (OPENS.test(line) && !/\s!return\b/.test(line))) depth++;

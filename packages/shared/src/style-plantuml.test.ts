@@ -217,6 +217,9 @@ describe("parsePreamble", () => {
     "right footer One line",
     "note left of a : one line",
     'note "one line" as N',
+    "<style>\nnote {\n  BackgroundColor #FFFFFF\n}\n</style>",
+    "<style>\nnote\n{\n  BackgroundColor #FFFFFF\n}\n</style>",
+    "skinparam {\n  note {\n    BackgroundColor #FFFFFF\n  }\n}",
   ])("adopts after %j", (before) => {
     expect(parsePreamble(`${before}\nskinparam shadowing true`)).toEqual({
       style: { shadows: true },
