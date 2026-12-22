@@ -63,7 +63,7 @@ export function publicShareRoutes(shares: ShareService, render?: RenderService) 
       const { diagram, preamble } = found;
       try {
         const result = await render.render(
-          { source: diagram.source, format: diagram.format, output: "svg" },
+          { source: diagram.source, format: diagram.format, output: "svg", style: diagram.style },
           preamble === undefined ? {} : { preamble },
         );
         // PlantUML SVG can carry links or scripts. It is served as an image only, and the headers

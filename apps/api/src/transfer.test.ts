@@ -1,3 +1,4 @@
+import { styleToBlock } from "@diagrams/shared";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { libraryTestApp } from "./test-app";
@@ -191,5 +192,66 @@ describe("POST /import", () => {
     expect((await bob("GET", "/diagrams")).body).toEqual([]);
     expect((await bob("GET", "/folders")).body).toEqual([]);
     expect((await t.as("ada")("GET", "/diagrams")).body).toHaveLength(1);
+  });
+});
+
+describe("diagram styles in the zip", () => {
+  const STYLE = { accent: "#336699", componentFill: "#ABCDEF", fontSize: 18, shadows: true };
+  const BLOCK = styleToBlock(STYLE);
+
+  async function roundTrip(input: { source: string; themeId?: string; style?: object }) {
+    const t = await setup();
+    await t.as("ada")("POST", "/diagrams", { title: "S", ...input });
+    const { files } = await t.exportZip("ada");
+    const text = strFromU8(files["S.puml"] as Uint8Array);
+    await t.upload("bob", zipSync(files));
+    const bob = t.as("bob");
+    const [summary] = (await bob("GET", "/diagrams")).body as { id: string }[];
+    const back = (await bob("GET", `/diagrams/${summary?.id}`)).body as {
+      source: string;
+      themeId: string | null;
+      style: object;
+    };
+    const again = strFromU8((await t.exportZip("bob")).files["S.puml"] as Uint8Array);
+    expect(again).toBe(text);
+    return { text, back };
+  }
+
+  it("writes the marked block after @startuml and reads it back", async () => {
+    const { text, back } = await roundTrip({ source: SRC, style: STYLE });
+    expect(text).toBe(`@startuml\n${BLOCK}\nA -> B\n@enduml`);
+    expect(back).toMatchObject({ source: SRC, style: STYLE, themeId: null });
+  });
+
+  it("writes the style after the theme line", async () => {
+    const { text, back } = await roundTrip({ source: SRC, themeId: "blueprint", style: STYLE });
+    expect(text).toBe(`@startuml\n!theme blueprint\n${BLOCK}\nA -> B\n@enduml`);
+    expect(back).toMatchObject({ source: SRC, style: STYLE, themeId: "blueprint" });
+  });
+
+  it("keeps the source's own theme line below the style, as when rendering", async () => {
+    const source = "@startuml\n!theme blueprint\nA -> B\n@enduml";
+    const { text, back } = await roundTrip({ source, style: STYLE });
+    expect(text).toBe(`@startuml\n${BLOCK}\n!theme blueprint\nA -> B\n@enduml`);
+    expect(back).toMatchObject({ source, style: STYLE, themeId: null });
+  });
+
+  it("keeps the style of a source without @startuml", async () => {
+    const { back } = await roundTrip({ source: "A -> B", style: STYLE });
+    expect(back).toMatchObject({ source: "A -> B", style: STYLE });
+  });
+
+  it("leaves a block it cannot turn into a style in the source", async () => {
+    const source = [
+      "@startuml",
+      "' visual style start",
+      "skinparam backgroundColor #101010",
+      "skinparam somethingElse 1",
+      "' visual style end",
+      "A -> B",
+      "@enduml",
+    ].join("\n");
+    const { back } = await roundTrip({ source });
+    expect(back).toMatchObject({ source, style: {} });
   });
 });

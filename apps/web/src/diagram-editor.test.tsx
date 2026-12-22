@@ -256,6 +256,22 @@ describe("DiagramEditor", () => {
     expect(JSON.parse(((puts[1]?.[1] ?? {}) as RequestInit).body as string).themeId).toBeNull();
   });
 
+  it("previews with the diagram's own style, so it looks as it will when shared", async () => {
+    const style = { background: "#101010" };
+    const fn = mockFetch((m, url) => {
+      if (url.endsWith("/render")) return svg();
+      if (url.endsWith("/diagrams/d1") && m === "GET")
+        return json(200, { ...diagram(1, "a"), style });
+      return null;
+    });
+    mount();
+    await flush(0);
+    type("a -> b");
+    await flush(RENDER_DELAY_MS);
+    const renders = fn.mock.calls.filter(([u]) => String(u).endsWith("/render"));
+    expect(renders.map(([, i]) => JSON.parse(i?.body as string).style)).toEqual([style, style]);
+  });
+
   it("lists Default (with the user's default by name), built-ins, then own themes of the format", async () => {
     themes = [
       { id: "mine", name: "Mine", format: "plantuml", builtin: false, isDefault: true },
