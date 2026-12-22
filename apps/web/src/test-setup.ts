@@ -53,3 +53,12 @@ Response.prototype.blob = async function (this: Response) {
   const type = this.headers.get("content-type") ?? "";
   return new NodeBlob([await this.arrayBuffer()], { type }) as unknown as Blob;
 };
+
+// jsdom lacks PointerEvent, so fired pointer events would lose `clientY` and `button`.
+globalThis.PointerEvent ??= class extends MouseEvent {
+  readonly pointerId: number;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 0;
+  }
+} as typeof PointerEvent;

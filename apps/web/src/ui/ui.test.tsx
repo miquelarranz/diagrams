@@ -1,10 +1,12 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Avatar,
   Badge,
+  BottomSheet,
+  type BottomSheetProps,
   Button,
   Card,
   Chip,
@@ -278,5 +280,223 @@ describe("Tooltip and static pieces", () => {
     expect(screen.getByRole("heading", { name: "Source" })).toBeInTheDocument();
     expect(screen.getByText("Theme")).toBeInTheDocument();
     expect(screen.getByLabelText("miquel")).toHaveTextContent("M");
+  });
+});
+
+describe("BottomSheet", () => {
+  // jsdom has no visual viewport; a controllable one stands in for the on-screen keyboard.
+  const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
+  beforeEach(() => {
+    viewport.height = 800;
+    viewport.offsetTop = 0;
+    vi.stubGlobal("visualViewport", viewport);
+    vi.stubGlobal("innerHeight", 800);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const openKeyboard = (height: number, offsetTop = 0) =>
+    act(() => {
+      viewport.height = height;
+      viewport.offsetTop = offsetTop;
+      viewport.dispatchEvent(new Event("resize"));
+    });
+
+  function Harness({ onClose, ...props }: Partial<BottomSheetProps> & { onClose?: () => void }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>Open sheet</Button>
+        <input aria-label="Page input" />
+        <BottomSheet
+          title="Customize"
+          snapPoints={[100, 0.5, 1]}
+          defaultSnap={1}
+          {...props}
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) onClose?.();
+          }}
+        >
+          <input aria-label="Sheet input" />
+        </BottomSheet>
+      </>
+    );
+  }
+
+  async function openSheet(props: Parameters<typeof Harness>[0] = {}) {
+    const user = userEvent.setup();
+    render(<Harness {...props} />);
+    const opener = screen.getByRole("button", { name: "Open sheet" });
+    await user.click(opener);
+    const sheet = await screen.findByRole("dialog", { name: "Customize" });
+    const handle = within(sheet).getByRole("slider", { name: "Resize sheet" });
+    return { user, opener, sheet, handle };
+  }
+
+  const drag = (handle: HTMLElement, from: number, to: number) => {
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: from });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: to });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: to });
+  };
+
+  it("opens at the default snap point", async () => {
+    const { sheet } = await openSheet();
+    expect(sheet.style.height).toBe("400px");
+    expect(sheet.style.bottom).toBe("0px");
+  });
+
+  it("follows the pointer and settles on the nearest snap point", async () => {
+    const { sheet, handle } = await openSheet();
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 400 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 300 });
+    expect(sheet.style.height).toBe("500px");
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 300 });
+    expect(sheet.style.height).toBe("400px");
+    drag(handle, 400, 150);
+    expect(sheet.style.height).toBe("800px");
+    drag(handle, 0, 650);
+    expect(sheet.style.height).toBe("100px");
+  });
+
+  it("goes back to its snap point when the drag is cancelled", async () => {
+    const { sheet, handle } = await openSheet();
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 400 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 100 });
+    fireEvent.pointerCancel(handle, { pointerId: 1 });
+    expect(sheet.style.height).toBe("400px");
+  });
+
+  it("moves between snap points with the arrow keys, Home and End", async () => {
+    const onSnapChange = vi.fn();
+    const { user, sheet, handle } = await openSheet({ onSnapChange });
+    handle.focus();
+    await user.keyboard("{ArrowUp}");
+    expect(sheet.style.height).toBe("800px");
+    expect(handle).toHaveAttribute("aria-valuenow", "3");
+    expect(onSnapChange).toHaveBeenLastCalledWith(2);
+    await user.keyboard("{ArrowUp}{ArrowDown}{ArrowDown}");
+    expect(sheet.style.height).toBe("100px");
+    await user.keyboard("{ArrowDown}");
+    expect(sheet.style.height).toBe("100px");
+    await user.keyboard("{End}");
+    expect(sheet.style.height).toBe("800px");
+    await user.keyboard("{Home}");
+    expect(sheet.style.height).toBe("100px");
+  });
+
+  it("orders snap points by height, whatever order they are given in", async () => {
+    const { user, sheet, handle } = await openSheet({ snapPoints: [1, 100, 0.5], defaultSnap: 1 });
+    handle.focus();
+    await user.keyboard("{ArrowUp}");
+    expect(sheet.style.height).toBe("400px");
+  });
+
+  it("can have its snap point controlled by the caller", async () => {
+    const onSnapChange = vi.fn();
+    const { user, sheet, handle } = await openSheet({ snap: 0, onSnapChange });
+    handle.focus();
+    await user.keyboard("{ArrowUp}");
+    expect(onSnapChange).toHaveBeenCalledWith(1);
+    expect(sheet.style.height).toBe("100px");
+  });
+
+  it("modal: takes focus, keeps it, closes with Escape and returns it", async () => {
+    const onClose = vi.fn();
+    const { user, opener, sheet } = await openSheet({ onClose });
+    expect(sheet).toContainElement(document.activeElement as HTMLElement);
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      expect(sheet).toContainElement(document.activeElement as HTMLElement);
+    }
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("modal: dims the page and closes on a scrim tap", async () => {
+    const onClose = vi.fn();
+    await openSheet({ onClose });
+    const scrim = document.querySelector("[data-sheet-scrim]") as HTMLElement;
+    expect(scrim).toHaveClass("bg-scrim");
+    await userEvent.setup({ pointerEventsCheck: 0 }).click(scrim);
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("modal: closes when swiped down below the lowest snap point", async () => {
+    const onClose = vi.fn();
+    const { handle } = await openSheet({ onClose, snapPoints: [0.5, 1], defaultSnap: 0 });
+    drag(handle, 400, 420);
+    expect(onClose).not.toHaveBeenCalled();
+    drag(handle, 400, 600);
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens at the default snap point again after closing", async () => {
+    const { user, opener, handle } = await openSheet();
+    handle.focus();
+    await user.keyboard("{End}{Escape}");
+    await user.click(opener);
+    expect((await screen.findByRole("dialog")).style.height).toBe("400px");
+  });
+
+  it("non-modal: no scrim, the page stays usable and outside taps do not close it", async () => {
+    const onClose = vi.fn();
+    const { user, opener, sheet } = await openSheet({ modal: false, onClose });
+    expect(document.querySelector("[data-sheet-scrim]")).toBeNull();
+    expect(opener).toHaveFocus();
+    const input = screen.getByRole("textbox", { name: "Page input" });
+    await user.click(input);
+    await user.type(input, "hi");
+    expect(input).toHaveValue("hi");
+    expect(sheet).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("non-modal: swiping down stops at the lowest snap point", async () => {
+    const onClose = vi.fn();
+    const { sheet, handle } = await openSheet({ modal: false, onClose });
+    drag(handle, 400, 800);
+    expect(sheet.style.height).toBe("100px");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("non-modal: Escape closes it, but not from a text field", async () => {
+    const onClose = vi.fn();
+    const { user, handle } = await openSheet({ modal: false, onClose });
+    await user.click(screen.getByRole("textbox", { name: "Sheet input" }));
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    handle.focus();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open sheet" })).toHaveFocus());
+  });
+
+  it("stays above the on-screen keyboard", async () => {
+    const { user, sheet, handle } = await openSheet();
+    openKeyboard(500);
+    expect(sheet.style.bottom).toBe("300px");
+    expect(sheet.style.height).toBe("250px");
+    handle.focus();
+    await user.keyboard("{End}");
+    expect(sheet.style.height).toBe("500px");
+    openKeyboard(500, 100);
+    expect(sheet.style.bottom).toBe("200px");
+    openKeyboard(80);
+    expect(sheet.style.height).toBe("80px");
+  });
+
+  it("keeps the focused field in view when the keyboard opens", async () => {
+    const { user } = await openSheet();
+    const input = screen.getByRole("textbox", { name: "Sheet input" });
+    await user.click(input);
+    const scrollIntoView = vi.fn();
+    input.scrollIntoView = scrollIntoView;
+    openKeyboard(500);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   });
 });

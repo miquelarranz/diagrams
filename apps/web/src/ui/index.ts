@@ -1,3 +1,4 @@
+export * from "./bottom-sheet";
 export * from "./collapsible";
 export * from "./dialog";
 export * from "./icon";
