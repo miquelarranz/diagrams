@@ -158,6 +158,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [themeId, setThemeId] = useState<string | null>(null);
   const theme = useRef<string | null>(null);
   const themeDirty = useRef(false);
+  /** The diagram's own style, as last read from the server. */
+  const style = useRef<Diagram["style"]>(undefined);
 
   const version = useRef(0);
   const latest = useRef("");
@@ -179,7 +181,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       setPreviewBlob(null);
       return;
     }
-    renderSvg(text, ctl.signal, { themeId: theme.current })
+    renderSvg(text, ctl.signal, { themeId: theme.current, style: style.current })
       .then((blob) => {
         setRenderError(null);
         setPreviewBlob(blob);
@@ -233,6 +235,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       base.current = d.source;
       latest.current = d.source;
       theme.current = d.themeId;
+      style.current = d.style;
       themeDirty.current = false;
       setThemeId(d.themeId);
       setDiagram(d);
@@ -252,6 +255,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         if (!live) return;
         version.current = d.version;
         theme.current = d.themeId;
+        style.current = d.style;
         setThemeId(d.themeId);
         base.current = d.source;
         setDiagram(d);
@@ -363,6 +367,9 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     try {
       const server = await getDiagram(id);
       version.current = server.version;
+      // The save sends no style, so the server's stays: show it.
+      style.current = server.style;
+      render(latest.current);
       conflict.current = false;
       void save();
     } catch {

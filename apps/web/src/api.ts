@@ -12,6 +12,7 @@ import type {
   RevisionSummary,
   SharedDiagram,
   ShareLink,
+  Style,
   Template,
   Theme,
   UpdateTemplateInput,
@@ -220,8 +221,11 @@ export const restoreRevision = (id: string, version: number, expectedVersion: nu
 export async function renderSvg(
   source: string,
   signal?: AbortSignal,
-  /** `themeId` is the diagram's own theme; without it the default theme applies. `preamble` tries raw text. */
-  style: { themeId?: string | null; preamble?: string } = {},
+  /**
+   * `themeId` is the diagram's own theme; without it the default theme applies. `style` is the
+   * diagram's own style, over the theme. `preamble` tries raw text.
+   */
+  look: { themeId?: string | null; style?: Style; preamble?: string } = {},
 ): Promise<Blob> {
   const res = await fetch("/api/render", {
     method: "POST",
@@ -230,8 +234,9 @@ export async function renderSvg(
     body: JSON.stringify({
       source,
       output: "svg",
-      ...(style.themeId ? { themeId: style.themeId } : {}),
-      ...(style.preamble === undefined ? {} : { preamble: style.preamble }),
+      ...(look.themeId ? { themeId: look.themeId } : {}),
+      ...(look.style ? { style: look.style } : {}),
+      ...(look.preamble === undefined ? {} : { preamble: look.preamble }),
     }),
     signal,
   });

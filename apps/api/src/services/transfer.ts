@@ -4,9 +4,15 @@ import {
   formatForFileName,
   type ImportResult,
   MAX_SOURCE_LENGTH,
+  parsePreamble,
+  STYLE_BLOCK_END,
+  STYLE_BLOCK_START,
+  type Style,
+  styleToBlock,
   THEMES,
 } from "@diagrams/shared";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { insertPreamble, preambleIndex } from "../render/preamble";
 import type { LibraryService } from "./library";
 
 export const MAX_ZIP_BYTES = 10 * 1024 * 1024;
@@ -27,29 +33,58 @@ export class TransferError extends Error {
 
 const THEME_LINE = /^!theme\s+(\S+)\s*$/;
 
-/** The theme preamble: `!theme <id>` right after `@startuml`, so the file renders the same elsewhere. */
-export function withThemePreamble(source: string, themeId: string | null): string {
-  // Only built-in themes are PlantUML names; a custom theme id means nothing outside this app.
-  if (!themeId || !THEMES.some((t) => t.id === themeId) || /^\s*!theme\b/m.test(source))
-    return source;
+const STARTUML = /^\s*@startuml\b/;
+
+/**
+ * The source with its preamble written in, so the file renders the same elsewhere: `!theme <id>`,
+ * then the marked style block. A styled source gets them where rendering puts them; a theme alone
+ * is only written after `@startuml`.
+ */
+export function withDiagramPreamble(
+  source: string,
+  themeId: string | null,
+  style: Style = {},
+): string {
+  const block = styleToBlock(style);
+  const head: string[] = [];
   const lines = source.split("\n");
-  const start = lines.findIndex((l) => /^\s*@startuml\b/.test(l));
-  if (start === -1) return source;
-  lines.splice(start + 1, 0, `!theme ${themeId}`);
-  return lines.join("\n");
+  const opening = lines[preambleIndex(lines) - 1] ?? "";
+  // Only built-in themes are PlantUML names; a custom theme id means nothing outside this app.
+  const builtin = THEMES.some((t) => t.id === themeId);
+  if (builtin && !/^\s*!theme\b/m.test(source) && (block !== "" || STARTUML.test(opening))) {
+    head.push(`!theme ${themeId}`);
+  }
+  if (block !== "") head.push(...block.split("\n"));
+  return head.length === 0 ? source : insertPreamble(source, head);
 }
 
-/** Inverse of `withThemePreamble`: pulls the `!theme` line out and returns it as the theme id. */
+/** Pulls the `!theme` line of `withDiagramPreamble` out and returns it as the theme id. */
 export function splitThemePreamble(source: string): { source: string; themeId: string | null } {
   const lines = source.split("\n");
-  const start = lines.findIndex((l) => /^\s*@startuml\b/.test(l));
-  const next = lines[start + 1];
-  const m = start === -1 || next === undefined ? null : THEME_LINE.exec(next.trim());
-  const themeId = m?.[1];
+  const at = preambleIndex(lines);
+  // Elsewhere than after `@startuml`, the line is ours only when the style block follows it.
+  const ours = STARTUML.test(lines[at - 1] ?? "") || lines[at + 1]?.trim() === STYLE_BLOCK_START;
+  const themeId = ours ? THEME_LINE.exec(lines[at]?.trim() ?? "")?.[1] : undefined;
   // An unknown name stays in the source as the file's own `!theme` line.
   if (!themeId || !THEMES.some((t) => t.id === themeId)) return { source, themeId: null };
-  lines.splice(start + 1, 1);
+  lines.splice(at, 1);
   return { source: lines.join("\n"), themeId };
+}
+
+/**
+ * Pulls the marked style block of `withDiagramPreamble` out (run after `splitThemePreamble`). A
+ * block holding anything a style cannot express stays in the source, so nothing is lost.
+ */
+export function splitStyleBlock(source: string): { source: string; style: Style } {
+  const lines = source.split("\n");
+  const at = preambleIndex(lines);
+  const end = lines.findIndex((l, i) => i > at && l.trim() === STYLE_BLOCK_END);
+  if (lines[at]?.trim() !== STYLE_BLOCK_START || end === -1) return { source, style: {} };
+  const block = lines.slice(at, end + 1).map((l) => l.trim());
+  const { style, kept } = parsePreamble(block.join("\n"));
+  if (kept !== "" || Object.keys(style).length === 0) return { source, style: {} };
+  lines.splice(at, end + 1 - at);
+  return { source: lines.join("\n"), style };
 }
 
 /** A name usable as one path segment: no separators or control characters, never `.` or `..`. */
@@ -109,7 +144,7 @@ export function createTransferService(library: LibraryService) {
         const d = await library.getDiagram(userId, summary.id);
         const ext = `.${FORMAT_EXTENSIONS[d.format]}`;
         const path = unique(`${dirOf(d.folderId)}${safeSegment(d.title)}`, ext);
-        files[path] = strToU8(withThemePreamble(d.source, d.themeId));
+        files[path] = strToU8(withDiagramPreamble(d.source, d.themeId, d.style));
       }
       return zipSync(files);
     },
@@ -215,13 +250,15 @@ export function createTransferService(library: LibraryService) {
           result.diagramsSkipped++;
           continue;
         }
-        const { source, themeId } = splitThemePreamble(strFromU8(p.bytes));
+        const theme = splitThemePreamble(strFromU8(p.bytes));
+        const { source, style } = splitStyleBlock(theme.source);
         await library.createDiagram(userId, {
           title: p.title,
           source,
           folderId: parent,
           format: p.format,
-          themeId,
+          themeId: theme.themeId,
+          style,
         });
         existing.add(dKey);
         result.diagramsCreated++;

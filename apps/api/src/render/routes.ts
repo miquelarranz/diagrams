@@ -43,8 +43,9 @@ export function renderRoutes(
       return c.json(error("invalid_request", message), 400);
     }
     try {
-      // A given preamble wins; else the diagram's own theme; else the user's default for the format.
-      const { themeId, preamble: raw, ...req } = parsed.data;
+      // A given preamble wins over everything. Else the theme text (the diagram's own theme, else
+      // the user's default for the format) with the diagram's style after it.
+      const { themeId, preamble: raw, style, ...req } = parsed.data;
       let result: Awaited<ReturnType<RenderService["render"]>>;
       if (raw !== undefined) {
         result = await service.render(req, { preamble: raw });
@@ -57,9 +58,9 @@ export function renderRoutes(
         if (preamble === null) {
           throw new RenderError("invalid_source", `Unknown theme "${themeId}"`);
         }
-        result = await service.render(req, { preamble });
+        result = await service.render({ ...req, style }, { preamble });
       } else {
-        result = await service.render({ ...req, themeId });
+        result = await service.render({ ...req, themeId, style });
       }
       return c.body(result.body as Uint8Array<ArrayBuffer>, 200, {
         "content-type": result.contentType,

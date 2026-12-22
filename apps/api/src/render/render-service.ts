@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import type { RenderRequest } from "@diagrams/shared";
+import { buildPreamble, type RenderRequest, styleToBlock } from "@diagrams/shared";
 import { LruCache } from "./lru-cache";
+import { insertPreamble } from "./preamble";
 import { RenderError, type Renderer, type RenderResult } from "./renderer";
 
 export interface RenderOptions {
@@ -34,6 +35,7 @@ export class RenderService {
   /**
    * `opts.preamble` is the already-resolved theme text (per user, so the service cannot look it up
    * itself). Without it, `req.themeId` is looked up in the static `themes` option.
+   * `req.style` goes after that theme text, so it wins over the theme.
    */
   async render(req: RenderRequest, opts: { preamble?: string } = {}): Promise<RenderResult> {
     const renderer = this.renderers[req.format];
@@ -65,16 +67,19 @@ export class RenderService {
       }
       preamble = theme;
     }
+    // The one place the final preamble is put together: theme text, then the diagram's style.
+    preamble = buildPreamble(req.style ?? {}, preamble);
+    // A style always applies; a theme alone only to a source that opens with `@start...`.
+    const styled = styleToBlock(req.style ?? {}) !== "";
+    const text = styled
+      ? insertPreamble(req.source, preamble.split("\n"))
+      : withPreamble(preamble, req.source);
 
-    const key = createHash("sha256")
-      .update(`${req.format}\0${req.output}\0${preamble}\0${req.source}`)
-      .digest("hex");
+    const key = createHash("sha256").update(`${req.format}\0${req.output}\0${text}`).digest("hex");
     const hit = this.cache.get(key);
     if (hit) return hit;
 
-    const result = await this.withTimeout((signal) =>
-      renderer.render(withPreamble(preamble, req.source), req.output, signal),
-    );
+    const result = await this.withTimeout((signal) => renderer.render(text, req.output, signal));
     this.cache.set(key, result);
     return result;
   }
