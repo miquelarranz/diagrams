@@ -126,7 +126,7 @@ function renderedLine({ name, sourceLine, rendered }: ElementRef): string | unde
   const lines = withoutComments(raw);
   const start = lines.findIndex((l) => /^\s*@start\w+/i.test(l));
   let blank = 0;
-  while (lines[start + 1 + blank]?.trim() === "") blank++;
+  while (raw[start + 1 + blank]?.trim() === "") blank++;
   const wrapped = start > 0 && raw.slice(0, start).some((l) => l.trim() !== "");
   return (wrapped ? [sourceLine - 1] : [start + sourceLine, start + sourceLine + blank])
     .map((i) => lines[i])

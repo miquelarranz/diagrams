@@ -58,6 +58,15 @@ describe("locateElement", () => {
     expect(locate("@startuml\n\n\n[A]\n@enduml", "A", 1)).toMatchObject({ line: 3 });
   });
 
+  it.each(["' my diagram", "/' header '/"])(
+    "does not count a comment after blank lines as blank: %s",
+    (comment) => {
+      const source = uml("", comment, "[A]", "[B]");
+      expect(locate(source, "A", 2)).toMatchObject({ line: 3 });
+      expect(locate(source, "B", 3)).toMatchObject({ line: 4 });
+    },
+  );
+
   it("counts from the top when something precedes @startuml (the server adds its own)", () => {
     expect(locate("' c\n@startuml\n[A]\n@enduml", "A", 3)).toMatchObject({ line: 2 });
     const source = "' c\n@startuml\n[A] --> [B]\n[B] --> [C]\n@enduml";
