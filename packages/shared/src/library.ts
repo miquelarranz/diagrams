@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { styleSchema } from "./style";
 
 /** Diagram source formats. PlantUML is the only one for now; others will extend this enum. */
 export const diagramFormatSchema = z.enum(["plantuml"]);
@@ -29,6 +30,8 @@ export const diagramSummarySchema = z.object({
   format: diagramFormatSchema,
   version: z.number().int().positive(),
   themeId: z.string().nullable(),
+  /** The diagram's own style settings, over its theme; `{}` when it has none. */
+  style: styleSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -46,6 +49,7 @@ export const createDiagramSchema = z.object({
   folderId: id.nullable().default(null),
   format: diagramFormatSchema.default(DEFAULT_DIAGRAM_FORMAT),
   themeId: z.string().min(1).max(100).nullable().default(null),
+  style: styleSchema.optional(),
 });
 export type CreateDiagramInput = z.infer<typeof createDiagramSchema>;
 
@@ -55,6 +59,7 @@ export const updateDiagramSchema = z.object({
   title: name.optional(),
   source: source.optional(),
   themeId: z.string().min(1).max(100).nullable().optional(),
+  style: styleSchema.optional(),
 });
 export type UpdateDiagramInput = z.infer<typeof updateDiagramSchema>;
 
@@ -70,6 +75,7 @@ export type RevisionSummary = z.infer<typeof revisionSummarySchema>;
 export const revisionSchema = revisionSummarySchema.extend({
   source: z.string(),
   themeId: z.string().nullable(),
+  style: styleSchema.optional(),
 });
 export type Revision = z.infer<typeof revisionSchema>;
 

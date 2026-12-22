@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Diagram, DiagramSummary, Folder, Revision, RevisionSummary } from "@diagrams/shared";
+import type {
+  Diagram,
+  DiagramSummary,
+  Folder,
+  Revision,
+  RevisionSummary,
+  Style,
+} from "@diagrams/shared";
 import { assertSafeName, createMutex, insideOf, META_DIR, vaultFor, writeAtomic } from "./fs-vault";
 import { InvalidNameError, type LibraryStore, MAX_REVISIONS } from "./library";
 
@@ -12,6 +19,8 @@ type DiagramEntry = {
   path: string;
   version: number;
   themeId: string | null;
+  /** Absent in indexes written before diagrams had a style. */
+  style?: Style;
   createdAt: string;
   updatedAt: string;
   /** mtime of the file as we last wrote or saw it; a different one means it was edited outside. */
@@ -29,7 +38,7 @@ const titleOf = (rel: string) => baseOf(rel).slice(0, -EXT.length);
 
 /**
  * Library on a local folder: folders are directories, a diagram is `<folder>/<title>.puml`. Ids,
- * versions and theme ids are kept in `.diagrams/index.json`, history in `.diagrams/history/`.
+ * versions, theme ids and styles are kept in `.diagrams/index.json`, history in `.diagrams/history/`.
  * Files added or edited outside the app are picked up on the next call (an outside edit counts as
  * a new version). Hidden entries and symlinks are ignored; every path stays inside the data folder.
  * `ownerId` is the user whose data is the folder itself (the local user); other ids get a private
@@ -127,6 +136,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
           title: titleOf(rel),
           source: await readFile(abs(c, rel), "utf8"),
           themeId: entry.themeId,
+          style: entry.style ?? {},
           createdAt: now(),
         });
       } else {
@@ -135,6 +145,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
           path: rel,
           version: 1,
           themeId: null,
+          style: {},
           createdAt: st.birthtime.toISOString(),
           updatedAt: st.mtime.toISOString(),
           mtimeMs: st.mtimeMs,
@@ -145,6 +156,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
           title: titleOf(rel),
           source: await readFile(abs(c, rel), "utf8"),
           themeId: null,
+          style: {},
           createdAt: now(),
         });
       }
@@ -203,6 +215,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
     format: "plantuml",
     version: e.version,
     themeId: e.themeId,
+    style: e.style ?? {},
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   });
@@ -333,6 +346,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
           path: rel,
           version: 1,
           themeId: input.themeId,
+          style: input.style ?? {},
           createdAt: t,
           updatedAt: t,
           mtimeMs: 0,
@@ -345,6 +359,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
           title: titleOf(rel),
           source: input.source,
           themeId: e.themeId,
+          style: e.style,
           createdAt: t,
         });
         return toDiagram(c, id, e);
@@ -364,6 +379,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
         }
         const source = input.source ?? (await readFile(abs(c, e.path), "utf8"));
         if (input.themeId !== undefined) e.themeId = input.themeId;
+        if (input.style !== undefined) e.style = input.style;
         e.version += 1;
         await writeSource(c, e, source);
         await writeRevision(c, id, {
@@ -371,6 +387,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
           title: titleOf(e.path),
           source,
           themeId: e.themeId,
+          style: e.style ?? {},
           createdAt: now(),
         });
         return { status: "ok" as const, diagram: await toDiagram(c, id, e) };
@@ -420,7 +437,9 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
 
   async function readRevision(c: Ctx, id: string, version: number): Promise<Revision | null> {
     try {
-      return JSON.parse(await readFile(path.join(historyDir(c, id), `${version}.json`), "utf8"));
+      const file = path.join(historyDir(c, id), `${version}.json`);
+      const rev: Revision = JSON.parse(await readFile(file, "utf8"));
+      return { ...rev, style: rev.style ?? {} };
     } catch {
       return null;
     }

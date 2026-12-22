@@ -1,4 +1,4 @@
-import type { Diagram, Folder } from "@diagrams/shared";
+import type { Diagram, Folder, Style } from "@diagrams/shared";
 import { type LibraryStore, MAX_REVISIONS } from "./library";
 
 type FolderRow = Folder & { userId: string };
@@ -10,6 +10,7 @@ type RevisionRow = {
   title: string;
   source: string;
   themeId: string | null;
+  style: Style;
   createdAt: string;
 };
 
@@ -38,6 +39,7 @@ export function createMemoryLibraryStore(): LibraryStore {
       title: d.title,
       source: d.source,
       themeId: d.themeId,
+      style: d.style ?? {},
       createdAt: now(),
     });
     const mine = revisions.filter((r) => r.diagramId === d.id);
@@ -135,6 +137,7 @@ export function createMemoryLibraryStore(): LibraryStore {
         createdAt: t,
         updatedAt: t,
         ...input,
+        style: { ...input.style },
       };
       diagrams.set(row.id, row);
       writeRevision(row);
@@ -149,6 +152,7 @@ export function createMemoryLibraryStore(): LibraryStore {
       if (input.title !== undefined) d.title = input.title;
       if (input.source !== undefined) d.source = input.source;
       if (input.themeId !== undefined) d.themeId = input.themeId;
+      if (input.style !== undefined) d.style = { ...input.style };
       d.version += 1;
       d.updatedAt = now();
       writeRevision(d);
@@ -186,6 +190,7 @@ export function createMemoryLibraryStore(): LibraryStore {
             title: r.title,
             source: r.source,
             themeId: r.themeId,
+            style: r.style,
             createdAt: r.createdAt,
           }
         : null;

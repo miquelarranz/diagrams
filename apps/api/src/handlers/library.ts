@@ -56,7 +56,7 @@ export function libraryRoutes(library: LibraryService) {
   const badId = (c: Context, ...ids: (string | undefined)[]) =>
     ids.some((id) => !uuid.safeParse(id).success) ? c.json(NOT_FOUND, 404) : null;
 
-  /** Malformed JSON is a 400, a body that fails the schema a 422. */
+  /** Malformed JSON and an invalid `style` are a 400, any other body that fails the schema a 422. */
   const parse = async <S extends z.ZodType>(
     c: Context,
     schema: S,
@@ -72,7 +72,8 @@ export function libraryRoutes(library: LibraryService) {
       const message = parsed.error.issues
         .map((i) => `${i.path.join(".") || "body"}: ${i.message}`)
         .join("; ");
-      return { response: c.json(error("invalid_request", message), 422) };
+      const status = parsed.error.issues.some((i) => i.path[0] === "style") ? 400 : 422;
+      return { response: c.json(error("invalid_request", message), status) };
     }
     return { data: parsed.data };
   };
