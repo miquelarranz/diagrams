@@ -22,12 +22,16 @@ const diagram = (version: number, source = SOURCE) => ({
 const json = (status: number, body: unknown) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 
+let revisions: { version: number; createdAt: string }[] = [];
 let renderFails = false;
 let conflict = false;
 const fetchMock = vi.fn((url: string, init?: RequestInit) => {
   const method = init?.method ?? "GET";
   if (url.endsWith("/themes")) return json(200, []);
-  if (url.includes("/revisions")) return json(200, []);
+  if (url.endsWith("/restore")) {
+    return conflict ? json(409, { error: "conflict" }) : json(200, diagram(3, "[Old] --> [API]"));
+  }
+  if (url.includes("/revisions")) return json(200, revisions);
   if (url.endsWith("/render")) {
     return renderFails
       ? json(422, { error: "render_error", message: "Syntax error on line 2" })
@@ -81,6 +85,7 @@ async function mount() {
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
+  revisions = [];
   renderFails = false;
   conflict = false;
   media.portrait = true;
@@ -172,16 +177,6 @@ describe("mobile editor", () => {
     }
   });
 
-  it("makes room for History by putting the sheet away, and brings it back", async () => {
-    await mount();
-    press("History");
-    await flush();
-    expect(screen.getByText("No earlier versions yet.")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Source" })).not.toBeInTheDocument();
-    press("History");
-    expect(sheet()).toBeInTheDocument();
-  });
-
   describe("Customize sheet", () => {
     const customize = () => screen.getByRole("dialog", { name: "Customize" });
     const open = async () => {
@@ -251,6 +246,17 @@ describe("mobile editor", () => {
       expect(customize()).toBeInTheDocument();
     });
 
+    it("gives way to the History sheet, over the code sheet again", async () => {
+      await open();
+      fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+      fireEvent.click(screen.getByRole("menuitem", { name: "History" }));
+      await flush();
+      expect(screen.getByRole("dialog", { name: "History" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Customize" })).not.toBeInTheDocument();
+      press("Close");
+      expect(sheet()).toBeInTheDocument();
+    });
+
     it("closes back to the code sheet", async () => {
       await open();
       press("Close Customize");
@@ -304,5 +310,78 @@ describe("mobile editor", () => {
     expect(screen.getByText("Preview")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+  });
+});
+
+describe("history sheet", () => {
+  const history = () => screen.getByRole("dialog", { name: "History" });
+  const gone = () =>
+    expect(screen.queryByRole("dialog", { name: "History" })).not.toBeInTheDocument();
+  const open = async () => {
+    revisions = [
+      { version: 1, createdAt: "2026-01-02T10:00:00Z" },
+      { version: 0, createdAt: "2026-01-01T10:00:00Z" },
+    ];
+    await mount();
+    press("History");
+    await flush();
+  };
+
+  it("lists the versions in a sheet over the diagram, keeping the code sheet", async () => {
+    await open();
+    const inside = within(history());
+    expect(inside.getByText("v1")).toBeInTheDocument();
+    expect(inside.getByText("Current")).toBeInTheDocument();
+    expect(inside.getByRole("button", { name: "Restore version 0" })).toBeInTheDocument();
+    expect(screen.getByText("[Web app] --> [API] : checkout")).toBeInTheDocument();
+  });
+
+  it("restores in one tap and stays open", async () => {
+    await open();
+    press("Restore version 0");
+    await flush();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/revisions\/0\/restore$/),
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(history()).toBeInTheDocument();
+    press("Close");
+    expect(editor()).toHaveValue("[Old] --> [API]");
+  });
+
+  it("shows a restore conflict inside the sheet, with its choices", async () => {
+    await open();
+    conflict = true;
+    press("Restore version 0");
+    await flush();
+    const alert = within(history()).getByRole("alert");
+    expect(alert).toHaveTextContent("changed elsewhere");
+    expect(within(alert).getByRole("button", { name: "Keep mine" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Keep mine", hidden: true })).toHaveLength(1);
+  });
+
+  it("closes on Escape", async () => {
+    await open();
+    fireEvent.keyDown(history(), { key: "Escape" });
+    gone();
+    expect(sheet()).toBeInTheDocument();
+  });
+
+  it("closes on swipe down", async () => {
+    await open();
+    const handle = within(history()).getByRole("slider");
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 700 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 700 });
+    gone();
+  });
+
+  it("is a card, not a sheet, on a wide screen", async () => {
+    media.portrait = false;
+    await mount();
+    press("History");
+    await flush();
+    expect(screen.getByText("No earlier versions yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

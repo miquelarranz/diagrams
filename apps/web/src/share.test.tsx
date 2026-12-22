@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { ShareDialog } from "./share-dialog";
+import { MOBILE_QUERY } from "./use-mobile";
 
 const json = (status: number, body?: unknown) =>
   Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }));
@@ -104,5 +105,70 @@ describe("ShareDialog", () => {
     render(<ShareDialog diagramId="d1" onClose={() => {}} />);
     await userEvent.click(await screen.findByRole("button", { name: "Create link" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("could not create");
+  });
+});
+
+describe("ShareDialog on a phone", () => {
+  const link = { token: "tok1", diagramId: "d1", createdAt: "2026-01-01" };
+  const onClose = vi.fn();
+  const sheet = () => screen.getByRole("dialog", { name: "Share" });
+
+  const open = async (links: (typeof link)[] = [link]) => {
+    onClose.mockClear();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === MOBILE_QUERY,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return json(201, link);
+      if (init?.method === "DELETE") return json(204);
+      return json(200, links);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ShareDialog diagramId="d1" onClose={onClose} />);
+    return fetchMock;
+  };
+
+  it("is a bottom sheet where links are created, copied and revoked", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const fetchMock = await open([]);
+    expect(within(sheet()).getByRole("slider")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create link" }));
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/s/tok1`);
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Revoke link" }));
+    await waitFor(() => expect(screen.queryByLabelText("Link")).toBeNull());
+    expect(sheet()).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("closes on Escape, but Escape in the confirmation closes only that", async () => {
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes on swipe down and with the close button", async () => {
+    await open();
+    const handle = within(sheet()).getByRole("slider");
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 700 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 700 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

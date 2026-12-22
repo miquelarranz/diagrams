@@ -1,9 +1,9 @@
 import type { Style } from "@diagrams/shared";
 import { StylePanel } from "./style-panel";
-import { BottomSheet, Button, Card, Icon, IconButton } from "./ui";
+import { BottomSheet, Button, Card, Icon, IconButton, SHEET_HEIGHT, SheetHeader } from "./ui";
 
 /** Low and usual: fractions of the visible screen, never all of it, so the diagram shows above. */
-const SNAP_POINTS = [0.4, 0.68];
+const SNAP_POINTS = [0.4, SHEET_HEIGHT];
 
 interface Props {
   /** The theme that styles the diagram; undefined when there is none. */
@@ -45,15 +45,6 @@ export function CustomizePanel({
     <>
       Based on <b className="font-semibold text-ink">{themeName}</b>
     </>
-  );
-  const close = (
-    <IconButton
-      label="Close Customize"
-      className={sheet ? "ml-auto size-11 shrink-0" : "-my-1.5"}
-      onClick={onClose}
-    >
-      <Icon name="x" size={14} />
-    </IconButton>
   );
   const alert = blocked !== null && (
     <div
@@ -109,17 +100,14 @@ export function CustomizePanel({
         onOpenChange={onClose}
       >
         <div data-touch className="flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 items-center gap-2 border-b border-line pr-2 pb-2 pl-4">
-            <div className="min-w-0">
-              <p aria-hidden="true" className="text-base font-semibold text-ink">
-                Customize
-              </p>
-              <p className="truncate text-[12.5px] text-muted">
-                {basedOn || "No theme"}, this diagram only
-              </p>
-            </div>
-            {close}
-          </div>
+          <SheetHeader
+            title="Customize"
+            subtitle={
+              <span className="block truncate">{basedOn || "No theme"}, this diagram only</span>
+            }
+            closeLabel="Close Customize"
+            onClose={onClose}
+          />
           {alert}
           <div className="min-h-11 flex-1 overflow-auto overscroll-contain">{rows}</div>
           {footer}
@@ -128,7 +116,15 @@ export function CustomizePanel({
     );
   }
   return (
-    <Card label="Customize" className="w-80 shrink-0" actions={close}>
+    <Card
+      label="Customize"
+      className="w-80 shrink-0"
+      actions={
+        <IconButton label="Close Customize" className="-my-1.5" onClick={onClose}>
+          <Icon name="x" size={14} />
+        </IconButton>
+      }
+    >
       <div data-touch={touch || undefined} className="flex h-full min-h-0 flex-col">
         <p className="border-b border-line px-4 py-3 text-[12.5px] leading-snug text-muted">
           {basedOn ? (
