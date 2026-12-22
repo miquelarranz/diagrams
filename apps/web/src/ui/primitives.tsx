@@ -1,5 +1,6 @@
 import * as AvatarPrimitive from "@radix-ui/react-avatar";
 import * as LabelPrimitive from "@radix-ui/react-label";
+import * as SliderPrimitive from "@radix-ui/react-slider";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
@@ -141,6 +142,35 @@ export function Toggle({
   );
 }
 
+/** Single-value slider. */
+export function Slider({
+  label,
+  value,
+  onValueChange,
+  ...rest
+}: Omit<SliderPrimitive.SliderProps, "value" | "onValueChange"> & {
+  label: string;
+  value: number;
+  onValueChange: (value: number) => void;
+}) {
+  return (
+    <SliderPrimitive.Root
+      value={[value]}
+      onValueChange={([next]) => next !== undefined && onValueChange(next)}
+      className="relative flex h-5 w-[104px] shrink-0 touch-none select-none items-center data-[disabled]:opacity-50"
+      {...rest}
+    >
+      <SliderPrimitive.Track className="relative h-1 grow rounded-pill bg-line">
+        <SliderPrimitive.Range className="absolute h-full rounded-pill bg-accent" />
+      </SliderPrimitive.Track>
+      <SliderPrimitive.Thumb
+        aria-label={label}
+        className={cx("block size-3.5 rounded-full border-2 border-accent bg-white", focusRing)}
+      />
+    </SliderPrimitive.Root>
+  );
+}
+
 export type SegmentedOption = { value: string; label: ReactNode; ariaLabel?: string };
 
 /** Single-choice toggle group. Radix reports "" when the active item is clicked again; ignored. */
@@ -199,7 +229,7 @@ export function Card({
         className,
       )}
     >
-      <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line px-4 py-2.5">
         <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</h2>
         {actions}
       </header>

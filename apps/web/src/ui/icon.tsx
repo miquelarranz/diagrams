@@ -55,6 +55,7 @@ const PATHS = {
   x: <path d="M4 4l8 8M12 4l-8 8" />,
   check: <path d="M3.5 8.5l3 3 6-7" />,
   zoom: <path d="M3 8h10" />,
+  code: <path d="M5 4L2 8l3 4M11 4l3 4-3 4M9.3 3.5l-2.6 9" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

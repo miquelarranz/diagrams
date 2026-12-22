@@ -94,7 +94,17 @@ afterEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-const preamble = () => screen.findByLabelText("Theme preamble");
+const preamble = async () => {
+  await userEvent.click(await screen.findByRole("radio", { name: "Code" }));
+  return screen.findByLabelText("Theme preamble");
+};
+const visual = () => userEvent.click(screen.getByRole("radio", { name: "Visual" }));
+const hex = (label: string) => screen.findByRole("textbox", { name: label });
+const lastRender = (calls: Call[]) =>
+  calls.filter((c) => c.url.endsWith("/render")).at(-1)?.body as {
+    source: string;
+    preamble: string;
+  };
 
 describe("theme page", () => {
   it("shows the theme, the used-by count and keeps edits unsaved until Save", async () => {
@@ -166,13 +176,19 @@ describe("theme page", () => {
   it("opens a built-in read-only and duplicates it", async () => {
     const calls = setup("/themes/plain");
     expect(await screen.findByRole("heading", { name: "Plain" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Background" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Shadows" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Increase Size" })).toBeDisabled();
+    expect(screen.getByText("1 line of this theme is only shown in Code")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Code" }));
+    expect(screen.getByText("!theme plain")).toBeInTheDocument();
     expect(screen.queryByLabelText("Theme preamble")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     await waitFor(() =>
-      expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      expect(calls.find((c) => c.method === "POST" && c.url.endsWith("/themes"))?.body).toEqual({
         name: "Plain copy",
         format: "plantuml",
         preamble: "!theme plain",
@@ -231,8 +247,128 @@ describe("theme page", () => {
   it("creates a theme on /themes/new and opens it", async () => {
     const calls = setup("/themes/new");
     await waitFor(() =>
-      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ name: "New theme" }),
+      expect(
+        calls.find((c) => c.method === "POST" && c.url.endsWith("/themes"))?.body,
+      ).toMatchObject({ name: "New theme" }),
     );
     await waitFor(() => expect(window.location.pathname).toBe("/themes/copy"));
+  });
+});
+
+describe("theme page Visual tab", () => {
+  const custom = (text: string) => ({ themes: [{ ...own("a", "Brand blue"), preamble: text }] });
+  const OLD = "' mine\nskinparam backgroundColor #F4F8FF\nskinparam ranksep 80";
+
+  it("is the first tab and shows the values of an older theme without changing it", async () => {
+    setup("/themes/a", custom(OLD));
+    expect(await hex("Background")).toHaveValue("#F4F8FF");
+    expect(screen.getByRole("radio", { name: "Visual" })).toBeChecked();
+    expect(screen.getByRole("status")).toHaveTextContent("Saved");
+    expect(await preamble()).toHaveValue(OLD);
+  });
+
+  it("applies a picker to the sample and saves only on Save, keeping other lines", async () => {
+    const calls = setup("/themes/a", custom(OLD));
+    const input = await hex("Accent");
+    await userEvent.type(input, "#2563eb");
+    expect(screen.getByRole("status")).toHaveTextContent("Unsaved changes");
+    await waitFor(() =>
+      expect(lastRender(calls)?.preamble).toContain("skinparam rectangleBorderColor #2563EB"),
+    );
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    const patch = calls.find((c) => c.method === "PATCH");
+    const saved = (patch?.body as { preamble: string } | undefined)?.preamble ?? "";
+    expect(saved.startsWith("' mine\nskinparam ranksep 80\n' visual style start\n")).toBe(true);
+    expect(saved).toContain("skinparam backgroundColor #F4F8FF");
+  });
+
+  it("never loses text when switching between Visual and Code", async () => {
+    setup("/themes/a", custom(OLD));
+    const text = "skinparam foo bar\n\nsomething odd {\n";
+    fireEvent.change(await preamble(), { target: { value: text } });
+    await visual();
+    expect(await preamble()).toHaveValue(text);
+  });
+
+  it("counts kept lines in the footer and opens Code from it", async () => {
+    setup("/themes/a", custom(OLD));
+    expect(await screen.findByText("2 lines you wrote in Code are kept as they are")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "View in Code" }));
+    expect(screen.getByLabelText("Theme preamble")).toBeInTheDocument();
+  });
+
+  it("has no footer when nothing is kept", async () => {
+    setup("/themes/a", custom("skinparam shadowing false"));
+    await hex("Background");
+    expect(screen.queryByRole("button", { name: "View in Code" })).not.toBeInTheDocument();
+  });
+
+  it("shows an error for an invalid color and does not apply it", async () => {
+    setup("/themes/a", custom(OLD));
+    const input = await hex("Background");
+    await userEvent.clear(input);
+    await userEvent.type(input, "blue");
+    expect(screen.getByRole("alert")).toHaveTextContent("#RRGGBB");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Saved");
+  });
+
+  it("flags an unfinished color when the field is left", async () => {
+    setup("/themes/a", custom(OLD));
+    const input = await hex("Background");
+    await userEvent.clear(input);
+    await userEvent.type(input, "#12");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await userEvent.tab();
+    expect(screen.getByRole("alert")).toHaveTextContent("#RRGGBB");
+    expect(screen.getByRole("status")).toHaveTextContent("Saved");
+  });
+
+  it("changes size, corners and shadows, and resets a setting", async () => {
+    setup("/themes/a", custom(""));
+    await hex("Background");
+    await userEvent.click(screen.getByRole("button", { name: "Increase Size" }));
+    screen.getByRole("slider", { name: "Corners" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(screen.getByRole("switch", { name: "Shadows" }));
+    const code = await preamble();
+    expect(code).toHaveValue(
+      [
+        "' visual style start",
+        "skinparam defaultFontSize 15",
+        "skinparam roundCorner 6",
+        "skinparam shadowing true",
+        "' visual style end",
+      ].join("\n"),
+    );
+    await visual();
+    await userEvent.click(screen.getByRole("button", { name: "Reset Size" }));
+    expect((await preamble()).textContent).not.toContain("defaultFontSize");
+  });
+
+  it("counts the settings each diagram type overrides", async () => {
+    setup(
+      "/themes/a",
+      custom("skinparam componentBackgroundColor #FFFFFF\nskinparam componentBorderColor #000000"),
+    );
+    const component = await screen.findByRole("button", { name: /Component diagrams/ });
+    expect(component).toHaveTextContent("2 set");
+    expect(screen.getByRole("button", { name: /Flow diagrams/ })).toHaveTextContent(
+      "uses the shared values",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Flow diagrams/ }));
+    await userEvent.type(await hex("Activity fill"), "#ffffff");
+    expect(screen.getByRole("button", { name: /Flow diagrams/ })).toHaveTextContent("1 set");
+  });
+
+  it("switches the sample between diagram types", async () => {
+    const calls = setup("/themes/a", custom(""));
+    await waitFor(() => expect(lastRender(calls)?.source).toContain("component "));
+    await userEvent.click(screen.getByRole("radio", { name: "Sequence" }));
+    await waitFor(() => expect(lastRender(calls)?.source).toContain("participant "));
+    await userEvent.click(screen.getByRole("radio", { name: "Flow" }));
+    await waitFor(() => expect(lastRender(calls)?.source).toContain("start\n"));
   });
 });

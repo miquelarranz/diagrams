@@ -34,7 +34,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("Icon", () => {
   it("has the 19 icons of the spec", () => {
-    expect(ICON_NAMES).toHaveLength(19);
+    expect(ICON_NAMES).toHaveLength(20);
   });
 
   it("is hidden from screen readers by default and takes size and stroke width", () => {

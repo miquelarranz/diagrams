@@ -1,0 +1,85 @@
+import { MAX_PREAMBLE_LENGTH } from "@diagrams/shared";
+import { useEffect, useState } from "react";
+import * as api from "./api";
+
+/**
+ * A diagram per type to judge a style on. No `skinparam` or inline colours of their own, so that
+ * everything seen comes from the preamble.
+ */
+export const SAMPLE_SOURCES = {
+  component: `@startuml
+left to right direction
+component "Web app" as UI
+component "API" as API
+component "Worker" as WK
+database "Orders" as DB
+UI --> API : requests
+API --> WK : jobs
+API --> DB
+@enduml
+`,
+  sequence: `@startuml
+actor "User" as U
+participant "Web app" as UI
+participant "API" as A
+U -> UI : checkout
+UI -> A : POST /orders
+alt accepted
+  A --> UI : 201 created
+else rejected
+  A --> UI : 422 invalid
+end
+@enduml
+`,
+  flow: `@startuml
+start
+:Receive order;
+if (In stock?) then (yes)
+  :Ship it;
+else (no)
+  :Back order;
+endif
+stop
+@enduml
+`,
+} as const;
+export type SampleType = keyof typeof SAMPLE_SOURCES;
+export const SAMPLE_DELAY_MS = 400;
+
+/** The sample diagram rendered with the preamble currently typed, after a short pause. */
+export function ThemeSample({ preamble, type }: { preamble: string; type: SampleType }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (preamble.length > MAX_PREAMBLE_LENGTH) return;
+    const ctl = new AbortController();
+    let made: string | null = null;
+    const timer = setTimeout(() => {
+      api
+        .renderSvg(SAMPLE_SOURCES[type], ctl.signal, { preamble })
+        .then((blob) => {
+          made = URL.createObjectURL(blob);
+          setError(null);
+          setUrl(made);
+        })
+        .catch((e) => {
+          if (!ctl.signal.aborted) setError(e instanceof Error ? e.message : "could not render");
+        });
+    }, SAMPLE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [preamble, type]);
+  return (
+    <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 overflow-auto bg-paper p-4">
+      {error && (
+        <p role="alert" className="text-[13px] text-danger">
+          {error}
+        </p>
+      )}
+      {url && <img src={url} alt="Theme sample" className="max-w-full" />}
+    </div>
+  );
+}
