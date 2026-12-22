@@ -3,9 +3,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import * as api from "./api";
+import { MobileHeader } from "./mobile-header";
 import { SourceEditor } from "./source-editor";
-import { Badge, Button, Card, ConfirmDialog, Field, Icon, inputClass } from "./ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  ConfirmDialog,
+  Field,
+  Icon,
+  inputClass,
+  MenuItem,
+} from "./ui";
 import { useUnsavedGuard } from "./unsaved";
+import { useIsMobile } from "./use-mobile";
 
 export const TEMPLATE_RENDER_DELAY_MS = 400;
 export const DUPLICATE_NAME_MESSAGE = "A template with this name already exists";
@@ -121,14 +135,18 @@ function Preview({ source }: { source: string }) {
     };
   }, [url]);
   return (
-    <div className="flex h-full flex-col gap-2 overflow-auto p-4">
+    <div className="flex h-full flex-col gap-2 overflow-auto p-4 max-md:p-2">
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
       {url ? (
-        <img src={url} alt="Rendered template" className="max-w-full self-center bg-paper" />
+        <img
+          src={url}
+          alt="Rendered template"
+          className="max-w-full self-center bg-paper max-md:min-h-0 max-md:object-contain"
+        />
       ) : (
         !error && <p className="text-muted">Nothing to render yet.</p>
       )}
@@ -156,6 +174,9 @@ function TemplateEditor({
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saved, setSaved] = useState(template);
+  const mobile = useIsMobile();
+  // On a phone the details are one row until asked for, or until they hold an error.
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const dirty =
     !readOnly && (name !== saved.name || title !== saved.title || source !== saved.source);
@@ -179,8 +200,10 @@ function TemplateEditor({
       void refresh();
     },
     onError: (e) => {
-      if (isDuplicate(e)) setNameError(DUPLICATE_NAME_MESSAGE);
-      else setProblem(e instanceof Error ? e.message : "Could not save the template.");
+      if (isDuplicate(e)) {
+        setNameError(DUPLICATE_NAME_MESSAGE);
+        setDetailsOpen(true);
+      } else setProblem(e instanceof Error ? e.message : "Could not save the template.");
     },
   });
 
@@ -188,10 +211,12 @@ function TemplateEditor({
     setProblem(null);
     if (!name.trim() || !title.trim()) {
       setProblem("Name and title cannot be empty.");
+      setDetailsOpen(true);
       return;
     }
     if (others.some((n) => n.trim().toLowerCase() === name.trim().toLowerCase())) {
       setNameError(DUPLICATE_NAME_MESSAGE);
+      setDetailsOpen(true);
       return;
     }
     save.mutate();
@@ -234,104 +259,177 @@ function TemplateEditor({
 
   const state = readOnly ? null : save.isPending ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
 
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-4 max-md:h-auto">
-      <div className="flex items-center gap-3 max-md:flex-wrap">
-        <h2 className="text-lg font-semibold max-md:min-w-0 max-md:break-words">{template.name}</h2>
-        <Badge tone="accent">{readOnly ? "Built-in" : "Template"}</Badge>
-        {state && (
-          <output
-            aria-live="polite"
-            data-status={dirty ? "unsaved" : "saved"}
-            className={`flex items-center gap-1 text-[12.5px] font-medium ${dirty ? "text-muted" : "text-success"}`}
-          >
-            {!dirty && !save.isPending && <Icon name="check" size={13} />}
-            {state}
-          </output>
-        )}
-        <div className="ml-auto flex items-center gap-2 max-md:flex-wrap max-md:justify-end">
-          {readOnly ? (
-            <Button disabled={duplicate.isPending} onClick={() => duplicate.mutate()}>
-              Duplicate
-            </Button>
-          ) : (
+  const fields = (
+    <>
+      <div className="w-60 max-md:w-full max-md:shrink-0">
+        <Field label="Name">
+          {(fid) => (
             <>
-              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-                Delete
-              </Button>
-              <Button disabled={!dirty || save.isPending} onClick={onSave}>
-                Save
-              </Button>
+              <input
+                id={fid}
+                className={inputClass}
+                value={name}
+                readOnly={readOnly}
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? `${fid}-err` : undefined}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameError(null);
+                }}
+              />
+              {nameError && (
+                <p id={`${fid}-err`} role="alert" className="text-xs text-danger">
+                  {nameError}
+                </p>
+              )}
             </>
           )}
-          <Button variant="primary" onClick={createFromTemplate}>
-            <Icon name="plus" size={14} />
-            New diagram from this
-          </Button>
-        </div>
+        </Field>
       </div>
+      <div className="w-36 max-md:w-full max-md:shrink-0">
+        <Field label="Format">
+          {(fid) => <input id={fid} className={inputClass} value="PlantUML" readOnly />}
+        </Field>
+      </div>
+      <div className="w-64 max-md:w-full max-md:shrink-0">
+        <Field label="Title of new diagrams">
+          {(fid) => (
+            <input
+              id={fid}
+              className={inputClass}
+              value={title}
+              readOnly={readOnly}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          )}
+        </Field>
+      </div>
+      {readOnly && (
+        <p className="self-end pb-2 text-[12.5px] text-muted">
+          Built-in templates are read-only. Use Duplicate to make your own copy.
+        </p>
+      )}
+    </>
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-4 max-md:gap-2.5">
+      {mobile ? (
+        <MobileHeader
+          title={template.name}
+          status={
+            state ? (
+              <output
+                aria-live="polite"
+                data-status={dirty ? "unsaved" : "saved"}
+                className={`block text-xs font-medium ${dirty ? "text-muted" : "text-success"}`}
+              >
+                {state}
+              </output>
+            ) : (
+              <p className="text-xs text-muted">Built-in template</p>
+            )
+          }
+          action={
+            readOnly ? (
+              <Button
+                className="h-11 shrink-0"
+                disabled={duplicate.isPending}
+                onClick={() => duplicate.mutate()}
+              >
+                Duplicate
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                className="h-11 min-w-[68px] shrink-0"
+                disabled={!dirty || save.isPending}
+                onClick={onSave}
+              >
+                Save
+              </Button>
+            )
+          }
+          menu={
+            <>
+              <MenuItem icon={<Icon name="plus" size={14} />} onSelect={createFromTemplate}>
+                New diagram from this
+              </MenuItem>
+              {!readOnly && (
+                <MenuItem danger onSelect={() => setConfirmDelete(true)}>
+                  Delete
+                </MenuItem>
+              )}
+            </>
+          }
+        />
+      ) : (
+        <div className="flex items-center gap-3">
+          <h2 className="text-lg font-semibold">{template.name}</h2>
+          <Badge tone="accent">{readOnly ? "Built-in" : "Template"}</Badge>
+          {state && (
+            <output
+              aria-live="polite"
+              data-status={dirty ? "unsaved" : "saved"}
+              className={`flex items-center gap-1 text-[12.5px] font-medium ${dirty ? "text-muted" : "text-success"}`}
+            >
+              {!dirty && !save.isPending && <Icon name="check" size={13} />}
+              {state}
+            </output>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            {readOnly ? (
+              <Button disabled={duplicate.isPending} onClick={() => duplicate.mutate()}>
+                Duplicate
+              </Button>
+            ) : (
+              <>
+                <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                  Delete
+                </Button>
+                <Button disabled={!dirty || save.isPending} onClick={onSave}>
+                  Save
+                </Button>
+              </>
+            )}
+            <Button variant="primary" onClick={createFromTemplate}>
+              <Icon name="plus" size={14} />
+              New diagram from this
+            </Button>
+          </div>
+        </div>
+      )}
       {problem && (
         <p role="alert" className="text-sm text-danger">
           {problem}
         </p>
       )}
-      <div className="flex flex-wrap items-start gap-5 rounded-card border border-line bg-card px-4 py-3.5 shadow-card">
-        <div className="w-60">
-          <Field label="Name">
-            {(fid) => (
-              <>
-                <input
-                  id={fid}
-                  className={inputClass}
-                  value={name}
-                  readOnly={readOnly}
-                  aria-invalid={nameError ? true : undefined}
-                  aria-describedby={nameError ? `${fid}-err` : undefined}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setNameError(null);
-                  }}
-                />
-                {nameError && (
-                  <p id={`${fid}-err`} role="alert" className="text-xs text-danger">
-                    {nameError}
-                  </p>
-                )}
-              </>
-            )}
-          </Field>
+      {mobile ? (
+        <Collapsible
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+          className="order-2 shrink-0 rounded-card border border-line bg-card px-4 shadow-card"
+        >
+          <CollapsibleTrigger className="flex h-11 w-full items-center justify-between text-[12.5px] font-semibold text-muted">
+            Details
+            <Icon name={detailsOpen ? "chevd" : "chev"} size={14} />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex max-h-[30dvh] flex-col gap-3 overflow-y-auto px-0.5 pb-3.5">
+            {fields}
+          </CollapsibleContent>
+        </Collapsible>
+      ) : (
+        <div className="flex flex-wrap items-start gap-5 rounded-card border border-line bg-card px-4 py-3.5 shadow-card">
+          {fields}
         </div>
-        <div className="w-36">
-          <Field label="Format">
-            {(fid) => <input id={fid} className={inputClass} value="PlantUML" readOnly />}
-          </Field>
-        </div>
-        <div className="w-64">
-          <Field label="Title of new diagrams">
-            {(fid) => (
-              <input
-                id={fid}
-                className={inputClass}
-                value={title}
-                readOnly={readOnly}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-        {readOnly && (
-          <p className="self-end pb-2 text-[12.5px] text-muted">
-            Built-in templates are read-only. Use Duplicate to make your own copy.
-          </p>
-        )}
-      </div>
-      <div className="flex min-h-0 flex-1 gap-4 max-md:flex-none max-md:flex-col">
-        <Card label="Source" className="min-w-0 flex-1 max-md:h-[45dvh] max-md:flex-none">
+      )}
+      <div className="flex min-h-0 flex-1 gap-4 max-md:contents">
+        <Card label="Source" className="min-w-0 flex-1 max-md:order-3 max-md:min-h-[220px]">
           <SourceEditor value={source} onChange={setSource} readOnly={readOnly} />
         </Card>
         <Card
           label="Preview"
-          className="min-w-0 flex-1 max-md:h-[45dvh] max-md:flex-none"
+          className="min-w-0 flex-1 max-md:order-1 max-md:h-[max(200px,30dvh)] max-md:flex-none"
           actions={
             defaultTheme ? (
               <span className="text-xs text-muted">

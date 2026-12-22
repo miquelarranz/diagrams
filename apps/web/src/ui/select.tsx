@@ -26,7 +26,7 @@ export function Select({
       <SelectPrimitive.Trigger
         id={id}
         aria-label={label}
-        className={`inline-flex w-full items-center justify-between gap-2 border border-line bg-card text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${compact ? "h-7 rounded-row px-2.5 data-[placeholder]:text-muted" : "rounded-field px-3 py-2"}`}
+        className={`inline-flex w-full items-center justify-between gap-2 border border-line bg-card text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-md:min-h-11 ${compact ? "h-7 rounded-row px-2.5 data-[placeholder]:text-muted" : "rounded-field px-3 py-2"}`}
       >
         <SelectPrimitive.Value placeholder={placeholder} />
         <SelectPrimitive.Icon>
@@ -50,7 +50,7 @@ export function SelectItem({ value, children }: { value: string; children: React
   return (
     <SelectPrimitive.Item
       value={value}
-      className="relative flex cursor-default items-center rounded-row py-1.5 pl-7 pr-2.5 text-[13px] text-ink outline-none data-[highlighted]:bg-canvas"
+      className="relative flex cursor-default items-center rounded-row py-1.5 pl-7 pr-2.5 text-[13px] text-ink outline-none data-[highlighted]:bg-canvas max-md:min-h-11"
     >
       <SelectPrimitive.ItemIndicator className="absolute left-2 inline-flex text-accent">
         <Icon name="check" size={14} />

@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
+import { MOBILE_QUERY } from "./use-mobile";
 
 const ts = { createdAt: "", updatedAt: "" };
 const own = (id: string, name: string, isDefault = false) => ({
@@ -370,5 +371,86 @@ describe("theme page Visual tab", () => {
     await waitFor(() => expect(lastRender(calls)?.source).toContain("participant "));
     await userEvent.click(screen.getByRole("radio", { name: "Flow" }));
     await waitFor(() => expect(lastRender(calls)?.source).toContain("start\n"));
+  });
+});
+
+describe("theme page on a phone", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === MOBILE_QUERY,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  });
+  const banner = () => screen.getAllByRole("banner")[0] as HTMLElement;
+
+  it("has the name, save state and Save in the shell header and Delete in a menu", async () => {
+    const calls = setup("/themes/a");
+    await screen.findByRole("heading", { name: "Brand blue" });
+    const header = within(banner());
+    expect(header.getByRole("heading", { name: "Brand blue" })).toBeInTheDocument();
+    expect(header.getByRole("status")).toHaveTextContent("Saved");
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    fireEvent.change(await preamble(), { target: { value: "skinparam shadowing true" } });
+    expect(header.getByRole("status")).toHaveTextContent("Unsaved changes");
+    await userEvent.click(header.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({
+        preamble: "skinparam shadowing true",
+      }),
+    );
+    await userEvent.click(header.getByRole("button", { name: "More actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByRole("button", { name: "Delete theme" })).toBeInTheDocument();
+  });
+
+  it("collapses the details to a row that opens", async () => {
+    setup("/themes/a");
+    await screen.findByRole("heading", { name: "Brand blue" });
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Brand blue");
+    expect(screen.getByRole("switch", { name: "Default for new diagrams" })).toBeInTheDocument();
+  });
+
+  it("opens the details when the name is refused", async () => {
+    setup("/themes/a");
+    await screen.findByRole("heading", { name: "Brand blue" });
+    const details = screen.getByRole("button", { name: "Details" });
+    await userEvent.click(details);
+    await userEvent.clear(screen.getByLabelText("Name"));
+    await userEvent.click(details);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByLabelText("Name")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Name is required");
+  });
+
+  it("sizes the style controls for touch", async () => {
+    setup("/themes/a");
+    const field = await screen.findByRole("textbox", { name: "Background" });
+    expect(field.closest("[data-touch]")).not.toBeNull();
+  });
+
+  it("switches the sample type", async () => {
+    const calls = setup("/themes/a");
+    await userEvent.click(await screen.findByRole("radio", { name: "Sequence" }));
+    await waitFor(() => expect(lastRender(calls)?.source).toContain("participant "));
+  });
+
+  it("asks before leaving through the drawer with unsaved edits", async () => {
+    setup("/themes/a");
+    fireEvent.change(await preamble(), { target: { value: "changed" } });
+    await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Themes/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Print" }));
+    expect(await screen.findByText("Discard unsaved changes?")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/themes/a");
+  });
+
+  it("offers Duplicate in the header for a built-in", async () => {
+    setup("/themes/plain");
+    await screen.findByRole("heading", { name: "Plain" });
+    expect(within(banner()).getByRole("button", { name: "Duplicate" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 });

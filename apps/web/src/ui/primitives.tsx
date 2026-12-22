@@ -121,7 +121,7 @@ export function Field({
 }
 
 export const inputClass = cx(
-  "w-full rounded-field border border-line bg-card px-3 py-2 text-[13px] text-ink placeholder:text-muted",
+  "w-full rounded-field border border-line bg-card px-3 py-2 text-[13px] text-ink placeholder:text-muted max-md:min-h-11 max-md:text-base",
   focusRing,
 );
 
@@ -135,6 +135,8 @@ export function Toggle({
       aria-label={label}
       className={cx(
         "relative h-5 w-9 shrink-0 rounded-pill bg-line data-[state=checked]:bg-accent",
+        // A 44 px touch area around the small switch.
+        "max-md:after:absolute max-md:after:-inset-x-1 max-md:after:-inset-y-3",
         focusRing,
         className,
       )}
@@ -204,7 +206,7 @@ export function Segmented({
           value={o.value}
           aria-label={o.ariaLabel}
           className={cx(
-            "rounded-row px-2.5 py-1 text-xs font-medium text-muted data-[state=on]:bg-card data-[state=on]:text-ink data-[state=on]:shadow-card",
+            "rounded-row px-2.5 py-1 text-xs font-medium text-muted max-md:min-h-11 max-md:min-w-11 data-[state=on]:bg-card data-[state=on]:text-ink data-[state=on]:shadow-card",
             focusRing,
             itemClassName,
           )}
