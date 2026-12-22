@@ -8,11 +8,15 @@ A theme is a plain-text PlantUML preamble (skinparams) with a format, a name and
 | `POST /themes`, `GET/PATCH/DELETE /themes/:id` | Session needed. Another user's theme: 404. Deleting a theme a diagram uses: 409 `theme_in_use` |
 | `POST /render` with `themeId` or `preamble` | Own theme, else the default; `preamble` tries raw text |
 
-A theme can only be set on diagrams of its own format (422 otherwise). "New from template" in the library offers component, sequence and flow starters in the house style.
+A theme can only be set on diagrams of its own format (422 otherwise).
+
+In the web app, the editor's theme menu picks a diagram's theme. The sidebar's **Themes** section lists built-in and own themes and has **New theme**; each opens `/themes/:id` (`/themes/new` creates one). Built-in themes are read-only there and can be duplicated.
 
 ## Templates
 
 A template is a starter diagram: a name, a format, the title a new diagram gets, and its source. Built-in starters (`component`, `sequence`, `flow`; `builtin: true`) are always listed first and cannot be changed. To customise one, create your own template with the same content.
+
+In the web app, **New → From template** in the sidebar creates a diagram from a template. The sidebar's **Templates** section and `/templates` list them; `/templates/:id` edits one (built-ins are read-only, with **Duplicate**) and `/templates/new` creates one.
 
 | Route | Notes |
 | --- | --- |
