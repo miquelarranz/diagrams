@@ -237,7 +237,7 @@ function TemplateEditor({
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 max-md:h-auto">
       <div className="flex items-center gap-3 max-md:flex-wrap">
-        <h2 className="text-lg font-semibold">{template.name}</h2>
+        <h2 className="min-w-0 break-words text-lg font-semibold">{template.name}</h2>
         <Badge tone="accent">{readOnly ? "Built-in" : "Template"}</Badge>
         {state && (
           <output

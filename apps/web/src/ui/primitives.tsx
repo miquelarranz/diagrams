@@ -182,11 +182,13 @@ export function Segmented({
   onValueChange,
   options,
   label,
+  itemClassName,
 }: {
   value: string;
   onValueChange: (value: string) => void;
   options: SegmentedOption[];
   label: string;
+  itemClassName?: string;
 }) {
   return (
     <ToggleGroup.Root
@@ -204,6 +206,7 @@ export function Segmented({
           className={cx(
             "rounded-row px-2.5 py-1 text-xs font-medium text-muted data-[state=on]:bg-card data-[state=on]:text-ink data-[state=on]:shadow-card",
             focusRing,
+            itemClassName,
           )}
         >
           {o.label}

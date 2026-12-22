@@ -5,7 +5,7 @@ import { Button } from "./primitives";
 
 const scrim = "fixed inset-0 z-50 bg-ink/40";
 const panel =
-  "fixed left-1/2 top-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-dialog border border-line bg-card p-5 shadow-dialog";
+  "fixed left-1/2 top-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 break-words rounded-dialog border border-line bg-card p-5 shadow-dialog";
 
 /**
  * Without a Trigger Radix has nowhere to return focus; remember the opener ourselves.

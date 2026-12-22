@@ -30,7 +30,7 @@ const CAPABILITIES: { icon: IconName; text: string }[] = [
 ];
 
 const linkButton =
-  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-button px-3.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-button px-3.5 text-[13px] font-semibold max-md:h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const secondaryLink = `${linkButton} border border-line bg-card text-ink hover:bg-canvas`;
 
 export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
@@ -42,7 +42,11 @@ export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
           <a href={REQUEST_ACCESS_HREF} className={secondaryLink}>
             Request access
           </a>
-          <Button variant="primary" className="h-[34px] font-semibold" onClick={onSignIn}>
+          <Button
+            variant="primary"
+            className="h-[34px] font-semibold max-md:h-11"
+            onClick={onSignIn}
+          >
             Sign in
           </Button>
         </nav>
@@ -56,7 +60,11 @@ export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
           Organise, share and edit them with Claude.
         </p>
         <div className="mt-6 flex flex-wrap gap-2.5">
-          <Button variant="primary" className="h-[34px] font-semibold" onClick={onSignIn}>
+          <Button
+            variant="primary"
+            className="h-[34px] font-semibold max-md:h-11"
+            onClick={onSignIn}
+          >
             Sign in
           </Button>
           <a href={REQUEST_ACCESS_HREF} className={secondaryLink}>

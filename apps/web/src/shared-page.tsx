@@ -55,7 +55,7 @@ export function SharedPage({ token }: { token: string }) {
   }
   return (
     <Shell badge>
-      <h1 className="mb-[18px] text-2xl font-bold tracking-[-0.02em]">{state.title}</h1>
+      <h1 className="mb-[18px] break-words text-2xl font-bold tracking-[-0.02em]">{state.title}</h1>
       <div className="flex min-h-[320px] items-center justify-center rounded-card border border-line bg-paper p-4 shadow-card sm:min-h-[560px]">
         <img src={sharedImageUrl(token)} alt={state.title} className="h-auto max-w-full" />
       </div>
