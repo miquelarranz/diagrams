@@ -1,5 +1,6 @@
 import * as AvatarPrimitive from "@radix-ui/react-avatar";
 import * as LabelPrimitive from "@radix-ui/react-label";
+import * as SliderPrimitive from "@radix-ui/react-slider";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
@@ -138,6 +139,35 @@ export function Toggle({
     >
       <SwitchPrimitive.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow-card transition-transform data-[state=checked]:translate-x-[18px]" />
     </SwitchPrimitive.Root>
+  );
+}
+
+/** Single-value slider. */
+export function Slider({
+  label,
+  value,
+  onValueChange,
+  ...rest
+}: Omit<SliderPrimitive.SliderProps, "value" | "onValueChange"> & {
+  label: string;
+  value: number;
+  onValueChange: (value: number) => void;
+}) {
+  return (
+    <SliderPrimitive.Root
+      value={[value]}
+      onValueChange={([next]) => next !== undefined && onValueChange(next)}
+      className="relative flex h-5 w-[104px] shrink-0 touch-none select-none items-center data-[disabled]:opacity-50"
+      {...rest}
+    >
+      <SliderPrimitive.Track className="relative h-1 grow rounded-pill bg-line">
+        <SliderPrimitive.Range className="absolute h-full rounded-pill bg-accent" />
+      </SliderPrimitive.Track>
+      <SliderPrimitive.Thumb
+        aria-label={label}
+        className={cx("block size-3.5 rounded-full border-2 border-accent bg-white", focusRing)}
+      />
+    </SliderPrimitive.Root>
   );
 }
 

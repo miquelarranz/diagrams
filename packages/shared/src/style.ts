@@ -110,7 +110,7 @@ const typeColors = <G extends "component" | "sequence" | "flow">(
  */
 export const PLANTUML_STYLE_SETTINGS = [
   color("background", "Background", "shared", "#FFFFFF", [{ name: "backgroundColor" }]),
-  color("textColor", "Text color", "shared", "#000000", [{ name: "defaultFontColor" }]),
+  color("textColor", "Text", "shared", "#000000", [{ name: "defaultFontColor" }]),
   // The first param is what marks an accent in a block, so no other setting may write it.
   color(
     "accent",
@@ -142,9 +142,9 @@ export const PLANTUML_STYLE_SETTINGS = [
     params: [{ name: "defaultFontName" }],
     adopt: true,
   },
-  range("fontSize", "Font size", [8, 24, 1], 14, [{ name: "defaultFontSize" }]),
-  range("cornerRadius", "Corner roundness", [0, 30, 1], 5, [{ name: "roundCorner" }]),
-  range("lineThickness", "Line thickness", [0.5, 4, 0.5], 1, [
+  range("fontSize", "Size", [8, 24, 1], 14, [{ name: "defaultFontSize" }]),
+  range("cornerRadius", "Corners", [0, 30, 1], 5, [{ name: "roundCorner" }]),
+  range("lineThickness", "Line weight", [0.5, 4, 0.5], 1, [
     { name: "ArrowThickness" },
     ...ELEMENTS.map((e) => ({ name: `${e}BorderThickness` })),
     { name: "sequenceGroupBorderThickness" },

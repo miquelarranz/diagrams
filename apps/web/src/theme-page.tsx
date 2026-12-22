@@ -1,8 +1,16 @@
-import { MAX_PREAMBLE_LENGTH, type Theme } from "@diagrams/shared";
+import {
+  buildPreamble,
+  MAX_PREAMBLE_LENGTH,
+  parsePreamble,
+  type Style,
+  type Theme,
+} from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import * as api from "./api";
+import { StylePanel } from "./style-panel";
+import { type SampleType, ThemeSample } from "./theme-sample";
 import {
   Badge,
   Button,
@@ -14,58 +22,12 @@ import {
   Field,
   Icon,
   inputClass,
+  Segmented,
   Select,
   SelectItem,
   Toggle,
 } from "./ui";
 import { useUnsavedGuard } from "./unsaved";
-
-/** Shown next to the preamble so a theme can be judged before it is applied to anything. */
-export const SAMPLE_SOURCE = `@startuml
-component "Web app" as UI
-component "API" as API #E8F1FB
-UI --> API : requests
-@enduml
-`;
-export const SAMPLE_DELAY_MS = 400;
-
-/** The sample diagram rendered with the preamble currently typed, after a short pause. */
-function Sample({ preamble }: { preamble: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (preamble.length > MAX_PREAMBLE_LENGTH) return;
-    const ctl = new AbortController();
-    let made: string | null = null;
-    const timer = setTimeout(() => {
-      api
-        .renderSvg(SAMPLE_SOURCE, ctl.signal, { preamble })
-        .then((blob) => {
-          made = URL.createObjectURL(blob);
-          setError(null);
-          setUrl(made);
-        })
-        .catch((e) => {
-          if (!ctl.signal.aborted) setError(e instanceof Error ? e.message : "could not render");
-        });
-    }, SAMPLE_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      ctl.abort();
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [preamble]);
-  return (
-    <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 bg-paper p-4">
-      {error && (
-        <p role="alert" className="text-[13px] text-danger">
-          {error}
-        </p>
-      )}
-      {url && <img src={url} alt="Theme sample" className="max-w-full" />}
-    </div>
-  );
-}
 
 const countLabel = (n: number) => `Used by ${n} diagram${n === 1 ? "" : "s"}`;
 
@@ -78,6 +40,103 @@ function validate(name: string, preamble: string): { name?: string; preamble?: s
         }
       : {}),
   };
+}
+
+/** The footer's words for the lines the pickers do not show; nobody "wrote" a built-in's. */
+function keptNote(n: number, readOnly: boolean) {
+  const [lines, are, they] = n === 1 ? ["line", "is", "it is"] : ["lines", "are", "they are"];
+  return readOnly
+    ? `${n} ${lines} of this theme ${are} only shown in Code`
+    : `${n} ${lines} you wrote in Code ${are} kept as ${they}`;
+}
+
+/**
+ * The theme's text as pickers or as code. Both edit the one preamble string, so switching loses
+ * nothing; a picker rewrites it with its recognised lines gathered in the marked block.
+ */
+function StyleCard({
+  preamble,
+  onChange,
+  readOnly,
+}: {
+  preamble: string;
+  onChange: (preamble: string) => void;
+  readOnly: boolean;
+}) {
+  const [tab, setTab] = useState("visual");
+  const { style, kept } = parsePreamble(preamble);
+  const keptLines = kept.split("\n").filter((l) => l.trim()).length;
+  const change = (next: Style) => onChange(buildPreamble(next, kept));
+  return (
+    <Card label="Style" className="min-h-0">
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 border-b border-line px-4">
+          <Segmented
+            label="Style editor"
+            value={tab}
+            onValueChange={setTab}
+            options={[
+              { value: "visual", label: "Visual" },
+              { value: "code", label: "Code" },
+            ]}
+          />
+          <span className="text-xs text-muted">Everything here becomes PlantUML</span>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto">
+          {tab === "visual" ? (
+            <StylePanel style={style} onChange={change} disabled={readOnly} />
+          ) : readOnly ? (
+            <pre className="p-4 font-mono text-[13px] leading-[22px] text-ink">{preamble}</pre>
+          ) : (
+            <textarea
+              aria-label="Theme preamble"
+              spellCheck={false}
+              className="block h-full min-h-[240px] w-full resize-none bg-card p-4 font-mono text-[13px] leading-[22px] text-ink focus-visible:outline-none"
+              value={preamble}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          )}
+        </div>
+        {tab === "visual" && keptLines > 0 && (
+          <div className="flex min-h-11 shrink-0 items-center gap-2.5 border-t border-line bg-sidebar px-4 text-[12.5px] text-muted">
+            <Icon name="code" size={15} className="shrink-0 text-accent-fg" />
+            <span>{keptNote(keptLines, readOnly)}</span>
+            <button
+              type="button"
+              className="ml-auto shrink-0 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-accent"
+              onClick={() => setTab("code")}
+            >
+              View in Code
+            </button>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function SampleCard({ preamble }: { preamble: string }) {
+  const [type, setType] = useState<SampleType>("component");
+  return (
+    <Card
+      label="Live sample"
+      className="min-h-0"
+      actions={
+        <Segmented
+          label="Sample diagram type"
+          value={type}
+          onValueChange={(v) => setType(v as SampleType)}
+          options={[
+            { value: "component", label: "Component" },
+            { value: "sequence", label: "Sequence" },
+            { value: "flow", label: "Flow" },
+          ]}
+        />
+      }
+    >
+      <ThemeSample preamble={preamble} type={type} />
+    </Card>
+  );
 }
 
 function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null }) {
@@ -242,31 +301,13 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-4">
-        <Card label="Preamble" className="min-h-0">
-          {readOnly ? (
-            <pre className="h-full overflow-auto p-4 font-mono text-[13px] leading-[22px] text-ink">
-              {theme.preamble}
-            </pre>
-          ) : (
-            <textarea
-              aria-label="Theme preamble"
-              spellCheck={false}
-              className="h-full min-h-[240px] w-full resize-none bg-card p-4 font-mono text-[13px] leading-[22px] text-ink focus-visible:outline-none"
-              value={preamble}
-              onChange={(e) => setPreamble(e.target.value)}
-            />
-          )}
-        </Card>
-        <Card
-          label="Live sample"
-          className="min-h-0"
-          actions={
-            <span className="text-xs font-semibold text-accent-fg">Updates as you type</span>
-          }
-        >
-          <Sample preamble={readOnly ? theme.preamble : preamble} />
-        </Card>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,470px)_minmax(0,1fr)] gap-4">
+        <StyleCard
+          preamble={readOnly ? theme.preamble : preamble}
+          onChange={setPreamble}
+          readOnly={readOnly}
+        />
+        <SampleCard preamble={readOnly ? theme.preamble : preamble} />
       </div>
 
       <ConfirmDialog
