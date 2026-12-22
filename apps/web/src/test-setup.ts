@@ -1,3 +1,4 @@
+import { Blob as NodeBlob } from "node:buffer";
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
@@ -45,3 +46,10 @@ for (const name of ["localStorage", "sessionStorage"] as const) {
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
+
+// From Node 26 `Response.blob()` returns jsdom's Blob, which has no `text()`. Return Node's, as
+// older versions do (reading through jsdom's FileReader would not finish under fake timers).
+Response.prototype.blob = async function (this: Response) {
+  const type = this.headers.get("content-type") ?? "";
+  return new NodeBlob([await this.arrayBuffer()], { type }) as unknown as Blob;
+};

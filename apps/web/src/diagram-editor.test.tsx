@@ -91,7 +91,7 @@ describe("DiagramEditor", () => {
     type("a -> b");
     await flush(RENDER_DELAY_MS);
     expect(fn.mock.calls.filter(([u]) => String(u).endsWith("/render")).length).toBe(2);
-    expect(screen.getByAltText("Rendered diagram")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Rendered diagram" })).toBeInTheDocument();
     await flush(SAVE_DELAY_MS);
     const put = fn.mock.calls.find(([, i]) => i?.method === "PUT");
     expect(JSON.parse(put?.[1]?.body as string)).toEqual({ expectedVersion: 1, source: "a -> b" });
@@ -129,7 +129,7 @@ describe("DiagramEditor", () => {
     type("oops");
     await flush(RENDER_DELAY_MS);
     expect(screen.getByRole("alert")).toHaveTextContent("Syntax error line 2");
-    expect(screen.getByAltText("Rendered diagram")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Rendered diagram" })).toBeInTheDocument();
   });
 
   it("shows a banner on 409 and does not overwrite; keep mine saves over theirs", async () => {
