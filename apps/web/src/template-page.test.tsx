@@ -8,6 +8,13 @@ import { NewTemplate, TemplatePage } from "./template-page";
 import { UnsavedContext } from "./unsaved";
 import { MOBILE_QUERY } from "./use-mobile";
 
+const drawMermaid = vi.fn((..._: unknown[]) =>
+  Promise.resolve('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+);
+vi.mock("./mermaid-renderer", () => ({
+  renderMermaid: (...args: unknown[]) => drawMermaid(...args),
+}));
+
 vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
 
 const tpl = (id: string, name: string, builtin = false) => ({
@@ -15,6 +22,7 @@ const tpl = (id: string, name: string, builtin = false) => ({
   name,
   builtin,
   format: "plantuml",
+  isDefault: false,
   title: `${name} title`,
   source: `@startuml\n' ${name}\n@enduml\n`,
   createdAt: "",
@@ -188,6 +196,90 @@ describe("TemplatePage", () => {
   it("says so for an unknown id", async () => {
     mount(<TemplatePage id="zzz" />, "/templates/zzz");
     expect(await screen.findByText("This template does not exist.")).toBeInTheDocument();
+  });
+});
+
+describe("Mermaid templates", () => {
+  const theme = (format: string, preamble: string) => ({
+    id: format,
+    name: `${format} brand`,
+    builtin: false,
+    format,
+    preamble,
+    isDefault: true,
+  });
+  const mermaid = (over = {}) => ({
+    ...tpl("t1", "Mine"),
+    format: "mermaid",
+    source: "flowchart LR\n  A --> B\n",
+    ...over,
+  });
+  const format = () => screen.getByRole("combobox", { name: "Format" });
+  beforeEach(() => drawMermaid.mockClear());
+
+  it("shows the format, fixed, and previews in the browser with the default Mermaid theme", async () => {
+    templates[1] = mermaid();
+    const base = vi.mocked(fetch).getMockImplementation() as typeof fetch;
+    vi.mocked(fetch).mockImplementation((url, init) =>
+      url === "/api/themes"
+        ? json(200, [theme("plantuml", "skinparam x"), theme("mermaid", "%% brand")])
+        : base(url, init),
+    );
+    mount(<TemplatePage id="t1" />, "/templates/t1");
+    await screen.findByLabelText("Name");
+    expect(format()).toHaveTextContent("Mermaid");
+    expect(format()).toBeDisabled();
+    await waitFor(() =>
+      expect(drawMermaid).toHaveBeenLastCalledWith(
+        "flowchart LR\n  A --> B\n",
+        expect.any(AbortSignal),
+        "%% brand",
+      ),
+    );
+    expect(await screen.findByAltText("Rendered template")).toBeInTheDocument();
+    expect(calls.some((c) => c.url === "/api/render")).toBe(false);
+  });
+
+  it("creates a Mermaid diagram from it", async () => {
+    templates[1] = mermaid();
+    mount(<TemplatePage id="t1" />, "/templates/t1");
+    await userEvent.click(await screen.findByRole("button", { name: "New diagram from this" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]?.body).toMatchObject({ format: "mermaid" });
+  });
+
+  it("makes it the default for Mermaid at once, keeping unsaved edits", async () => {
+    templates[1] = mermaid();
+    mount(<TemplatePage id="t1" />, "/templates/t1");
+    const toggle = await screen.findByRole("switch", { name: "Default for new Mermaid diagrams" });
+    fireEvent.change(screen.getByLabelText("Mermaid source"), { target: { value: "graph TD" } });
+    templates[1] = mermaid({ isDefault: true });
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(writes()).toMatchObject([{ method: "PATCH", body: { isDefault: true } }]);
+    expect(screen.getByLabelText("Mermaid source")).toHaveValue("graph TD");
+  });
+
+  it("has no default switch on a built-in, and duplicates it in its format", async () => {
+    templates[0] = { ...tpl("component", "Component", true), format: "mermaid" };
+    mount(<TemplatePage id="component" />, "/templates/component");
+    await screen.findByLabelText("Name");
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]?.body).toMatchObject({ format: "mermaid" });
+  });
+
+  it("creates a Mermaid template from /templates/new?format=mermaid", async () => {
+    window.history.pushState({}, "", "/templates/new?format=mermaid");
+    mount(<NewTemplate />, "/templates/new?format=mermaid");
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]?.body).toMatchObject({
+      format: "mermaid",
+      source: expect.stringMatching(/^flowchart/),
+    });
+    await act(async () => {});
+    window.history.pushState({}, "", "/");
   });
 });
 

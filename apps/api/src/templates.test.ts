@@ -12,15 +12,22 @@ describe("templates CRUD", () => {
   it("lists the built-ins first, then creates, reads, updates and deletes your own", async () => {
     const { ada } = await setup();
     const first = (await ada("GET", "/templates")).body as { id: string; builtin: boolean }[];
-    expect(first.map((t) => t.id)).toEqual(["component", "sequence", "flow"]);
+    expect(first.map((t) => t.id)).toEqual([
+      "component",
+      "sequence",
+      "flow",
+      "mermaid-component",
+      "mermaid-sequence",
+      "mermaid-flow",
+    ]);
     expect(first.every((t) => t.builtin)).toBe(true);
 
     const created = await ada("POST", "/templates", body);
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({ ...body, format: "plantuml", builtin: false });
     const list = (await ada("GET", "/templates")).body as { id: string; builtin: boolean }[];
-    expect(list).toHaveLength(4);
-    expect(list[3]?.id).toBe(created.body.id);
+    expect(list).toHaveLength(7);
+    expect(list[6]?.id).toBe(created.body.id);
     expect((await ada("GET", `/templates/${created.body.id}`)).body.name).toBe("Mine");
     const patched = await ada("PATCH", `/templates/${created.body.id}`, { source: "x" });
     expect(patched.body).toMatchObject({ source: "x", name: "Mine" });
@@ -39,7 +46,7 @@ describe("templates CRUD", () => {
     const { ada } = await setup();
     expect((await ada("PATCH", "/templates/component", { name: "x" })).status).toBe(404);
     expect((await ada("DELETE", "/templates/component")).status).toBe(404);
-    expect(((await ada("GET", "/templates")).body as unknown[]).length).toBe(3);
+    expect(((await ada("GET", "/templates")).body as unknown[]).length).toBe(6);
   });
 
   it("422s an invalid body naming the field, 400s bad JSON, 404s a malformed id", async () => {
@@ -75,5 +82,33 @@ describe("templates CRUD", () => {
     const { app } = await setup();
     const res = await app.request("/templates");
     expect(res.status).toBe(401);
+  });
+});
+
+describe("default template", () => {
+  const own = { name: "M", title: "T", format: "mermaid", source: "flowchart LR\n  A --> B\n" };
+
+  it("fills a new diagram of its format that is sent without a source", async () => {
+    const { ada, bob } = await setup();
+    const made = await ada("POST", "/templates", { ...own, isDefault: true });
+    expect(made.body.isDefault).toBe(true);
+    const create = async (as: typeof ada, extra: object) =>
+      (await as("POST", "/diagrams", { title: "d", ...extra })).body.source;
+
+    expect(await create(ada, { format: "mermaid" })).toBe(own.source);
+    expect(await create(ada, {})).toBe("");
+    expect(await create(ada, { format: "mermaid", source: "" })).toBe("");
+    expect(await create(ada, { format: "mermaid", source: "graph TD" })).toBe("graph TD");
+    expect(await create(bob, { format: "mermaid" })).toBe("");
+
+    await ada("PATCH", `/templates/${made.body.id}`, { isDefault: false });
+    expect(await create(ada, { format: "mermaid" })).toBe("");
+  });
+
+  it("is off for built-ins, which cannot be made the default", async () => {
+    const { ada } = await setup();
+    const list = (await ada("GET", "/templates")).body as { isDefault: boolean }[];
+    expect(list.every((t) => t.isDefault === false)).toBe(true);
+    expect((await ada("PATCH", "/templates/mermaid-flow", { isDefault: true })).status).toBe(404);
   });
 });

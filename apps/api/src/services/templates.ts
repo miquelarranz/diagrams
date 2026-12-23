@@ -1,5 +1,6 @@
 import {
   type CreateTemplateInput,
+  type DiagramFormat,
   STARTER_TEMPLATES,
   type Template,
   type UpdateTemplateInput,
@@ -21,6 +22,7 @@ export class TemplateError extends Error {
 const BUILTINS: readonly Template[] = STARTER_TEMPLATES.map((t) => ({
   ...t,
   builtin: true,
+  isDefault: false,
   createdAt: "",
   updatedAt: "",
 }));
@@ -54,6 +56,11 @@ export function createTemplateService(deps: { templates: TemplateStore }) {
       const t = await templates.get(userId, id);
       if (!t) throw notFound();
       return t;
+    },
+
+    /** What a blank diagram of the format starts with: the user's default template, else nothing. */
+    async blankSource(userId: string, format: DiagramFormat): Promise<string> {
+      return (await templates.getDefault(userId, format))?.source ?? "";
     },
 
     create: (userId: string, input: CreateTemplateInput): Promise<Template> =>

@@ -6,6 +6,7 @@ import { listTemplates } from "./api";
 import { FORMATS, lastFormat, useFormatChoice } from "./format";
 import { LANGUAGES } from "./source-languages";
 import {
+  Badge,
   Button,
   Icon,
   IconButton,
@@ -212,6 +213,7 @@ export function TemplatesSection() {
             >
               {t.name}
             </Link>
+            {t.format === "mermaid" && <Badge>Mermaid</Badge>}
           </li>
         ))}
       </ul>

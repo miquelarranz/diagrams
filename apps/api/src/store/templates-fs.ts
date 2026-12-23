@@ -35,12 +35,26 @@ export function createFsTemplateStore(root: string, ownerId: string): TemplateSt
   const clash = (all: Template[], name: string, except?: string) =>
     all.some((t) => t.id !== except && templateNameKey(t.name) === templateNameKey(name));
 
+  /** Unsets the other defaults of `keep`'s format. */
+  async function onlyDefault(userId: string, all: Template[], keep: Template) {
+    for (const t of all) {
+      if (t.id !== keep.id && t.format === keep.format && t.isDefault) {
+        await save(userId, { ...t, isDefault: false });
+      }
+    }
+  }
+
   return {
+    getDefault: (u, format) =>
+      serial(
+        async () => (await readAll(u)).find((t) => t.format === format && t.isDefault) ?? null,
+      ),
     list: (u) => serial(() => readAll(u)),
     get: (u, id) => serial(async () => (await readAll(u)).find((t) => t.id === id) ?? null),
     create: (u, input) =>
       serial(async () => {
-        if (clash(await readAll(u), input.name)) throw new DuplicateTemplateNameError(input.name);
+        const all = await readAll(u);
+        if (clash(all, input.name)) throw new DuplicateTemplateNameError(input.name);
         const at = new Date().toISOString();
         const t: Template = {
           id: randomUUID(),
@@ -50,6 +64,7 @@ export function createFsTemplateStore(root: string, ownerId: string): TemplateSt
           createdAt: at,
           updatedAt: at,
         };
+        if (t.isDefault) await onlyDefault(u, all, t);
         await save(u, t);
         return t;
       }),
@@ -64,11 +79,12 @@ export function createFsTemplateStore(root: string, ownerId: string): TemplateSt
         const t: Template = {
           ...cur,
           ...(input.name !== undefined && { name: input.name.trim() }),
-          ...(input.format !== undefined && { format: input.format }),
           ...(input.title !== undefined && { title: input.title }),
           ...(input.source !== undefined && { source: input.source }),
+          ...(input.isDefault !== undefined && { isDefault: input.isDefault }),
           updatedAt: new Date().toISOString(),
         };
+        if (input.isDefault) await onlyDefault(u, all, t);
         await save(u, t);
         return t;
       }),

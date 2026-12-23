@@ -113,7 +113,29 @@ describe("Docks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Mine" }));
     expect(nav).toHaveBeenCalledWith("/templates/u1");
     await userEvent.click(screen.getByRole("button", { name: "New template" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "PlantUML template" }));
     expect(nav).toHaveBeenCalledWith("/templates/new");
+    await userEvent.click(screen.getByRole("button", { name: "New template" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Mermaid template" }));
+    expect(nav).toHaveBeenCalledWith("/templates/new?format=mermaid");
+  });
+
+  it("tags Mermaid templates and marks the defaults", async () => {
+    userTemplates = [
+      {
+        ...builtinTemplates[0],
+        id: "m",
+        name: "Mine",
+        builtin: false,
+        format: "mermaid",
+        isDefault: true,
+      },
+    ];
+    setup(ok([]));
+    await userEvent.click(screen.getByRole("button", { name: /Templates/ }));
+    const mine = await screen.findByRole("button", { name: /^Mine/ });
+    expect(mine).toHaveTextContent("Mermaid");
+    expect(mine).toHaveTextContent("default");
   });
 
   it("shows loading and error states without breaking", async () => {

@@ -11,6 +11,8 @@ export const templateSchema = z.object({
   /** Title given to a new diagram made from it. */
   title: z.string(),
   source: z.string(),
+  /** A blank diagram of this format starts from it. One per format; built-ins never are. */
+  isDefault: z.boolean().default(false),
   createdAt: z.string().default(""),
   updatedAt: z.string().default(""),
 });
@@ -25,14 +27,16 @@ export const createTemplateSchema = z.object({
   format: diagramFormatSchema.default("plantuml"),
   title,
   source,
+  isDefault: z.boolean().default(false),
 });
 export type CreateTemplateInput = z.infer<typeof createTemplateSchema>;
 
+/** The format cannot change once created. */
 export const updateTemplateSchema = z.object({
   name: name.optional(),
-  format: diagramFormatSchema.optional(),
   title: title.optional(),
   source: source.optional(),
+  isDefault: z.boolean().optional(),
 });
 export type UpdateTemplateInput = z.infer<typeof updateTemplateSchema>;
 

@@ -75,7 +75,7 @@ export function createApp(deps: AppDeps) {
   // Without a theme service only the built-in themes exist.
   if (!deps.themes) app.get("/themes", (c) => c.json(THEMES));
   app.route("/", tokenRoutes(deps.auth, deps.oauth));
-  app.route("/", libraryRoutes(deps.library));
+  app.route("/", libraryRoutes(deps.library, deps.templates));
   app.route("/", transferRoutes(createTransferService(deps.library)));
   if (deps.themes) app.route("/", themeRoutes(deps.themes));
   if (deps.templates) app.route("/", templateRoutes(deps.templates));

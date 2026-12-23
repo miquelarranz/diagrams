@@ -73,11 +73,13 @@ export const templates = pgTable(
     format: text("format").notNull().default("plantuml"),
     title: text("title").notNull(),
     source: text("source").notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
     ...timestamps,
   },
   (t) => [
     index("templates_user_idx").on(t.userId),
     uniqueIndex("templates_user_name_idx").on(t.userId, sql`lower(btrim(${t.name}))`),
+    uniqueIndex("templates_one_default_idx").on(t.userId, t.format).where(sql`${t.isDefault}`),
   ],
 );
 

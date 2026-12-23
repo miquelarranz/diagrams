@@ -487,6 +487,10 @@ describe("Mermaid theme page", () => {
     await waitFor(() => expect(drawMermaid.mock.calls.at(-1)?.[2]).toBe("%% new"));
     await userEvent.click(screen.getByRole("radio", { name: "Sequence" }));
     await waitFor(() => expect(drawMermaid.mock.calls.at(-1)?.[0]).toMatch(/^sequenceDiagram/));
+    await userEvent.click(screen.getByRole("radio", { name: "Flow" }));
+    await waitFor(() => expect(drawMermaid.mock.calls.at(-1)?.[0]).toMatch(/^flowchart TD/));
+    await userEvent.click(screen.getByRole("radio", { name: "Component" }));
+    await waitFor(() => expect(drawMermaid.mock.calls.at(-1)?.[0]).toMatch(/^flowchart LR/));
     expect(calls.some((c) => c.url.endsWith("/render"))).toBe(false);
   });
 
