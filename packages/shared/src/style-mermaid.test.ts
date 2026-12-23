@@ -74,6 +74,21 @@ describe("buildMermaidPreamble", () => {
     expect(css({ sequenceFill: "#000004" })).not.toContain("flowchart");
   });
 
+  it("reaches every path of a hand-drawn node, whatever holds it", () => {
+    const css = (style: Style) => config(buildMermaidPreamble(style, "")).themeCSS as string;
+    const node = '.rough-node[id*="-flowchart-"]';
+    // Diamonds, hexagons and the like hold their two paths with no `.label-container` around.
+    expect(css({ flowFill: "#000007" })).toContain(
+      `${node} path:first-child:not(:only-child) { stroke: #000007; }`,
+    );
+    expect(css({ flowBorder: "#000008" })).toContain(
+      `${node} path:nth-child(2), ${node} path:only-child { stroke: #000008; }`,
+    );
+    for (const style of [{ lineThickness: 4 }, { shadows: true }]) {
+      expect(css(style)).toContain(".rough-node path:nth-child(2), .rough-node path:only-child");
+    }
+  });
+
   it("switches shadows off as well as on", () => {
     expect(config(buildMermaidPreamble({ shadows: false }, "")).themeCSS).toContain("filter: none");
     expect(config(buildMermaidPreamble({ shadows: true }, "")).themeCSS).toContain("drop-shadow(");

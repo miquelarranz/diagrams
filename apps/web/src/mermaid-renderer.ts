@@ -98,9 +98,13 @@ async function configure(
     throw parseError(err);
   }
   const config = composeMermaidConfig(theme, own);
+  const strict = structuredClone(CONFIG);
+  // While drawing, Mermaid puts the source's `themeCSS` in place of ours, not after it. Locked,
+  // the source cannot: what was composed above (the theme's, then the source's) stays.
+  if (theme.themeCSS && own.themeCSS) strict.secure?.push("themeCSS");
   mermaid.initialize({
     ...config,
-    ...structuredClone(CONFIG),
+    ...strict,
     flowchart: { ...config.flowchart, ...CONFIG.flowchart },
   });
   return config.themeVariables?.background;

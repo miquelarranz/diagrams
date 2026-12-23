@@ -67,7 +67,7 @@ The same two layers and settings apply to Mermaid. The pickers write one `init` 
 
 Customize has **Flowcharts** and **Sequence diagrams** groups. The component colors (no control of their own) also style flowchart nodes, under the flowchart ones.
 
-The source still wins: a variable it sets in its own directive or front matter keeps the style's variable and color rules out, its `theme` drops the app's styling altogether, and its `style` / `classDef` lines beat the pickers' colors. Corners do not change hand-drawn flowchart boxes (the Sketchy outline theme), and the DejaVu fonts fall back to a similar one on a machine without them.
+The source still wins: a variable it sets in its own directive or front matter keeps the style's variable and color rules out, its `theme` drops the app's styling altogether, and its `style` / `classDef` lines beat the pickers' colors (except on hand-drawn flowchart boxes, where the node colors of the pickers win over `style` lines). A source's own `themeCSS` applies after the style's, so on equal terms its rules win; a rule less specific than the style's does not, and `!important` is needed to beat one. Corners do not change hand-drawn flowchart boxes (the Sketchy outline theme), setting only the accent leaves flowchart edge labels, when there is no theme, on a background Mermaid derives from it, and the DejaVu fonts fall back to a similar one on a machine without them.
 
 ### Styling one element
 

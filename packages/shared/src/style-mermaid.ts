@@ -14,7 +14,7 @@ const LOOK: Partial<Record<keyof Style, { default?: string | number | boolean; l
   {
     textColor: { default: "#28253D" },
     accent: { default: "#28253D" },
-    lineColor: { default: "#28253D" },
+    lineColor: { default: "#000000" },
     cornerRadius: { default: 0 },
     lineThickness: { default: 2 },
     shadows: { default: true },
@@ -71,8 +71,10 @@ const SHAPES = [
   // Cylinders and the like: Mermaid sets theirs more specifically.
   ".node path.basic.label-container.outer-path",
   ".node .label-container path",
-  // A hand-drawn box is two paths: the hatching that fills it, then its outline.
-  ".rough-node .label-container path:nth-child(2)",
+  // A hand-drawn shape is two paths, the hatching that fills it then its outline; inner lines
+  // (subroutine, cylinder) are a path on their own. Not every shape wraps them in a container.
+  ".rough-node path:nth-child(2)",
+  ".rough-node path:only-child",
 ];
 const LINES = [
   ".edge-thickness-normal",
@@ -99,16 +101,16 @@ const FLOW_SHAPES = flow(
   ".label-container path",
   ".outer-path",
 );
-const roughPath = (n: 1 | 2) =>
-  flow(".rough-node", `.label-container path:nth-child(${n})`, `.outer-path path:nth-child(${n})`);
+const ROUGH_FILL = flow(".rough-node", "path:first-child:not(:only-child)");
+const ROUGH_LINES = flow(".rough-node", "path:nth-child(2)", "path:only-child");
 const FLOW_TEXT = [".node" as const, ".rough-node" as const]
   .map((node) => flow(node, ".label", ".label text", ".label tspan"))
   .join(", ");
 
 // A hand-drawn fill is hatching, drawn with strokes.
-const flowFill = (v: string) => `${FLOW_SHAPES} { fill: ${v}; } ${roughPath(1)} { stroke: ${v}; }`;
+const flowFill = (v: string) => `${FLOW_SHAPES} { fill: ${v}; } ${ROUGH_FILL} { stroke: ${v}; }`;
 const flowBorder = (v: string) =>
-  `${FLOW_SHAPES} { stroke: ${v}; } ${roughPath(2)} { stroke: ${v}; }`;
+  `${FLOW_SHAPES} { stroke: ${v}; } ${ROUGH_LINES} { stroke: ${v}; }`;
 const flowText = (v: string) => `${FLOW_TEXT} { fill: ${v}; color: ${v}; }`;
 
 /**

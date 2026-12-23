@@ -137,6 +137,18 @@ describe("renderMermaid with a theme", () => {
     });
   });
 
+  it("keeps the source from replacing the CSS composed from the theme's and its own", async () => {
+    const theme = '%%{init: {"themeCSS": ".a { fill: red; }"}}%%';
+    mermaid.parse.mockResolvedValue({ config: { themeCSS: ".b { fill: blue; }" } });
+    await renderMermaid("flowchart TD\nA-->B", undefined, theme);
+    const config = mermaid.initialize.mock.calls.at(-1)?.[0];
+    expect(config.themeCSS).toBe(".a { fill: red; }\n.b { fill: blue; }");
+    expect(config.secure).toContain("themeCSS");
+    // Only for that drawing.
+    await renderMermaid("flowchart TD\nA-->B");
+    expect(mermaid.initialize.mock.calls.at(-1)?.[0].secure).not.toContain("themeCSS");
+  });
+
   it("leaves no theme behind for the next drawing", async () => {
     await drawnWith("x", theme);
     const plain = await drawnWith("x");
