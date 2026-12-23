@@ -184,10 +184,65 @@ describe("mobile shell", () => {
   it("opens the drawer with a name field for a new diagram from the empty state", async () => {
     render(<App />);
     await userEvent.click(await screen.findByRole("button", { name: "New diagram" }));
+    const sheet = await screen.findByRole("dialog", { name: "New" });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Blank PlantUML diagram" }));
     const drawer = await screen.findByRole("dialog", { name: "Library" });
     expect(
       await within(drawer).findByRole("textbox", { name: "New diagram name" }),
     ).toBeInTheDocument();
+  });
+
+  const openSheet = async () => {
+    const drawer = await openDrawer();
+    await userEvent.click(within(drawer).getByRole("button", { name: "New" }));
+    return screen.findByRole("dialog", { name: "New" });
+  };
+
+  it("opens New as a sheet with a format switch and 44 px controls", async () => {
+    render(<App />);
+    const sheet = await openSheet();
+    await closed();
+    const inside = within(sheet);
+    const mermaid = inside.getByRole("radio", { name: "Mermaid" });
+    expect(mermaid.className).toContain("min-h-11");
+    expect(inside.getByRole("radio", { name: "PlantUML" })).toBeChecked();
+    expect(await inside.findByRole("button", { name: "Component" })).toBeInTheDocument();
+    await userEvent.click(mermaid);
+    expect(inside.queryByRole("button", { name: "Component" })).toBeNull();
+    for (const name of ["Blank Mermaid diagram", "New folder", "Manage templates…"]) {
+      expect(inside.getByRole("button", { name }).className).toContain("min-h-13");
+    }
+  });
+
+  it("creates a Mermaid diagram from the sheet, naming it in the drawer", async () => {
+    const calls: unknown[] = [];
+    const fetched = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation((url, init) => {
+      if (init?.method === "POST" && String(url).endsWith("/diagrams")) {
+        calls.push(JSON.parse(String(init.body)));
+        return json(201, diagram);
+      }
+      return (fetched as typeof fetch)(url, init);
+    });
+    render(<App />);
+    const sheet = await openSheet();
+    await userEvent.click(within(sheet).getByRole("radio", { name: "Mermaid" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Blank Mermaid diagram" }));
+    const drawer = await screen.findByRole("dialog", { name: "Library" });
+    const field = await within(drawer).findByRole("textbox", { name: "New diagram name" });
+    await waitFor(() => expect(field).toHaveFocus());
+    await userEvent.type(field, "Flow{Enter}");
+    await waitFor(() =>
+      expect(calls).toEqual([{ title: "Flow", folderId: null, format: "mermaid" }]),
+    );
+  });
+
+  it("goes to the templates from the sheet", async () => {
+    render(<App />);
+    const sheet = await openSheet();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Manage templates…" }));
+    expect(window.location.pathname).toBe("/templates");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New" })).toBeNull());
   });
 
   it("has a compact editor header with Share and a menu of the other actions", async () => {

@@ -1,6 +1,8 @@
+import type { DiagramFormat } from "@diagrams/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { listRevisions } from "./api";
+import { FormatTag, useShowFormats } from "./format";
 import { Badge, BottomSheet, Card, SHEET_SNAP_POINTS, SheetHeader } from "./ui";
 
 const when = (iso: string) =>
@@ -16,14 +18,20 @@ const row = "flex h-[52px] items-center gap-2.5 border-t border-line px-4 first:
 
 type HistoryProps = {
   diagramId: string;
+  format: DiagramFormat;
   currentVersion: number;
   onRestore: (version: number) => void;
 };
 
 /** The desktop card beside the preview. */
 export function HistoryPanel(props: HistoryProps) {
+  const showFormats = useShowFormats();
   return (
-    <Card label="History" className="w-72 shrink-0 overflow-auto">
+    <Card
+      label="History"
+      actions={showFormats && <FormatTag format={props.format} />}
+      className="w-72 shrink-0 overflow-auto"
+    >
       <HistoryList {...props} />
     </Card>
   );
@@ -41,6 +49,7 @@ export function HistorySheet({
   /** The page's own are under the scrim, so a conflict is shown here. */
   notices: ReactNode;
 }) {
+  const showFormats = useShowFormats();
   return (
     <BottomSheet
       open
@@ -48,7 +57,16 @@ export function HistorySheet({
       snapPoints={SHEET_SNAP_POINTS}
       onOpenChange={(open) => !open && onClose()}
     >
-      <SheetHeader title="History" subtitle={saveState} onClose={onClose} />
+      <SheetHeader
+        title="History"
+        subtitle={
+          <div className="flex items-center gap-2">
+            {showFormats && <FormatTag format={props.format} />}
+            {saveState}
+          </div>
+        }
+        onClose={onClose}
+      />
       <div className="shrink-0 px-3">{notices}</div>
       <div className="min-h-0 flex-1 overflow-y-auto [&_li_button]:min-h-11 [&_li_button]:px-2">
         <HistoryList {...props} />

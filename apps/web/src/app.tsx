@@ -6,12 +6,14 @@ import { AccountMenu } from "./account-menu";
 import { createDiagram, fetchIsLocal, fetchMe, logout } from "./api";
 import { DiagramEditor, EditorShellContext } from "./diagram-editor";
 import { Docks } from "./docks";
+import { rememberFormat } from "./format";
 import { LandingPage } from "./landing-page";
 import { LibraryTree } from "./library-tree";
 import { useLiveEvents } from "./live";
 import { LoginPage } from "./login-page";
 import { Logo } from "./logo";
 import { type Creating, EmptyState, NewMenu, TemplatesSection } from "./new-menu";
+import { NewSheet } from "./new-sheet";
 import { SearchPalette } from "./search-palette";
 import { SettingsPage } from "./settings-page";
 import { SharedPage } from "./shared-page";
@@ -136,22 +138,40 @@ function Shell({
   const fromTemplate = async (t: Template) => {
     setTemplateError(null);
     try {
-      const d = await createDiagram(t.title, null, t.source);
+      const d = await createDiagram(t.title, null, t.format, t.source);
+      rememberFormat(t.format);
       await qc.invalidateQueries({ queryKey: ["diagrams"] });
       closeDrawer();
       setSelectedId(d.id);
     } catch (e) {
       setTemplateError(e instanceof Error ? e.message : "Could not create the diagram.");
+      // The message is in the sidebar, which on a phone is in the drawer.
+      if (mobile) setDrawerOpen(true);
     }
+  };
+  const [newSheetOpen, setNewSheetOpen] = useState(false);
+  const openNewSheet = () => {
+    closeDrawer();
+    // After the drawer has gone: its focus trap would pull focus out of the sheet.
+    setTimeout(() => setNewSheetOpen(true), 0);
+  };
+  useEffect(() => {
+    if (!mobile) setNewSheetOpen(false);
+  }, [mobile]);
+  /** From the sheet: the name is typed in the tree, which on a phone is in the drawer. */
+  const nameInDrawer = (what: Creating) => {
+    setNewSheetOpen(false);
+    // After the sheet has gone, so closing it cannot take focus from the field.
+    setTimeout(() => {
+      setCreating(what);
+      setDrawerOpen(true);
+    }, 0);
   };
   const emptyState = (
     <EmptyState
-      onNewDiagram={() => {
-        setCreating("diagram");
-        // The name is typed in the tree, which on a phone is in the drawer.
-        if (mobile) setDrawerOpen(true);
-      }}
+      onNewDiagram={(format) => setCreating({ what: "diagram", format })}
       onTemplate={fromTemplate}
+      onOpenSheet={mobile ? openNewSheet : undefined}
     />
   );
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
@@ -194,6 +214,7 @@ function Shell({
     <>
       <NewMenu
         onCreate={setCreating}
+        onOpenSheet={mobile ? openNewSheet : undefined}
         onTemplate={fromTemplate}
         onManageTemplates={() => goTo("/templates")}
         onSearch={() => {
@@ -237,6 +258,22 @@ function Shell({
           setPending(null);
         }}
       />
+      {mobile && (
+        <NewSheet
+          open={newSheetOpen}
+          onOpenChange={setNewSheetOpen}
+          onDiagram={(format) => nameInDrawer({ what: "diagram", format })}
+          onFolder={() => nameInDrawer({ what: "folder" })}
+          onTemplate={(t) => {
+            setNewSheetOpen(false);
+            void fromTemplate(t);
+          }}
+          onManageTemplates={() => {
+            setNewSheetOpen(false);
+            goTo("/templates");
+          }}
+        />
+      )}
       <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} onSelect={setSelectedId} />
       {!mobile && (
         <nav

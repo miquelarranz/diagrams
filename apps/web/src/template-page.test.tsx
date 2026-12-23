@@ -144,7 +144,7 @@ describe("TemplatePage", () => {
     expect(writes()[0]).toMatchObject({
       method: "POST",
       url: "/api/diagrams",
-      body: { title: "Mine title", source: "@startuml\nX\n@enduml\n" },
+      body: { title: "Mine title", source: "@startuml\nX\n@enduml\n", format: "plantuml" },
     });
   });
 

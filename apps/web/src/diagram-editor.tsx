@@ -880,6 +880,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         {panel === "history" && !mobile && (
           <HistoryPanel
             diagramId={id}
+            format={diagram.format}
             currentVersion={diagram.version}
             onRestore={(v) => void restore(v)}
           />
@@ -903,6 +904,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       {historySheet && (
         <HistorySheet
           diagramId={id}
+          format={diagram.format}
           currentVersion={diagram.version}
           onRestore={(v) => void restore(v)}
           onClose={() => setPanel(null)}

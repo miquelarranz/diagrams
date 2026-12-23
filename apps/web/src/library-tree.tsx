@@ -1,4 +1,9 @@
-import type { DiagramSummary, Folder } from "@diagrams/shared";
+import {
+  DEFAULT_DIAGRAM_FORMAT,
+  type DiagramFormat,
+  type DiagramSummary,
+  type Folder,
+} from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type Dispatch,
@@ -9,6 +14,7 @@ import {
   useState,
 } from "react";
 import * as api from "./api";
+import { FormatTag, lastFormat, rememberFormat, useShowFormats } from "./format";
 import type { Creating } from "./new-menu";
 import { buildTree, isInside, type TreeNode } from "./tree";
 import { ConfirmDialog, Icon, IconButton, Menu, MenuItem } from "./ui";
@@ -49,6 +55,7 @@ export function LibraryTree({
   const qc = useQueryClient();
   const folders = useQuery({ queryKey: ["folders"], queryFn: api.listFolders });
   const diagrams = useQuery({ queryKey: ["diagrams"], queryFn: api.listDiagrams });
+  const showFormats = useShowFormats();
   const ownCollapsed = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = collapsedState ?? ownCollapsed;
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -107,15 +114,19 @@ export function LibraryTree({
     setEditing(null);
     if (!name) return;
     if (current.kind === "new") {
-      run(async () => {
-        const d = await api.createDiagram(name, current.parentId);
-        onSelect(d.id);
-      });
+      // Inside a folder there is no format to choose: the last used one.
+      run(() => createIn(name, current.parentId, lastFormat() ?? DEFAULT_DIAGRAM_FORMAT));
     } else if (current.kind === "folder") {
       run(() => api.renameFolder(current.id, name));
     } else {
       run(() => api.renameDiagram(current.id, name));
     }
+  }
+
+  async function createIn(title: string, folderId: string | null, format: DiagramFormat) {
+    const d = await api.createDiagram(title, folderId, format);
+    rememberFormat(format);
+    onSelect(d.id);
   }
 
   function performDelete({ item, label, notEmpty }: Confirming) {
@@ -223,13 +234,10 @@ export function LibraryTree({
     const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
     onCreatingDone();
     if (!name) return;
-    if (what === "folder") {
+    if (what.what === "folder") {
       run(() => api.createFolder(name, null));
     } else {
-      run(async () => {
-        const d = await api.createDiagram(name, null);
-        onSelect(d.id);
-      });
+      run(() => createIn(name, null, what.format));
     }
   }
 
@@ -240,13 +248,13 @@ export function LibraryTree({
     >
       <span className="w-4" />
       <Icon
-        name={what === "folder" ? "folder" : "diagram"}
-        className={`shrink-0 ${what === "folder" ? "text-folder" : "text-accent-fg"}`}
+        name={what.what === "folder" ? "folder" : "diagram"}
+        className={`shrink-0 ${what.what === "folder" ? "text-folder" : "text-accent-fg"}`}
       />
       <form onSubmit={(e) => submitRoot(e, what)} className="min-w-0 flex-1">
         <input
           name="name"
-          aria-label={what === "folder" ? "New folder name" : "New diagram name"}
+          aria-label={what.what === "folder" ? "New folder name" : "New diagram name"}
           // biome-ignore lint/a11y/noAutofocus: the field appears on an explicit user action
           autoFocus
           onBlur={onCreatingDone}
@@ -304,6 +312,11 @@ export function LibraryTree({
               >
                 <Icon name="diagram" className="shrink-0 text-accent-fg" />
                 <span className="truncate">{d.title}</span>
+                {showFormats && (
+                  <span className="ml-auto flex pl-1">
+                    <FormatTag format={d.format} />
+                  </span>
+                )}
               </button>
               {rowMenu(`Actions for ${d.title}`, item, d.title)}
             </>

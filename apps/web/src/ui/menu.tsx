@@ -61,6 +61,42 @@ export function MenuCheckItem({ children, ...rest }: ComponentProps<typeof Dropd
   );
 }
 
+/**
+ * A segmented switch inside a menu. Its options are menu items, so the arrow keys reach them,
+ * and choosing one keeps the menu open.
+ */
+export function MenuSegmented({
+  label,
+  value,
+  onValueChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  options: { value: string; label: ReactNode }[];
+}) {
+  return (
+    <Dropdown.RadioGroup
+      aria-label={label}
+      value={value}
+      onValueChange={onValueChange}
+      className="mx-2.5 mb-1.5 mt-0.5 inline-flex gap-0.5 rounded-button bg-canvas p-0.5"
+    >
+      {options.map((o) => (
+        <Dropdown.RadioItem
+          key={o.value}
+          value={o.value}
+          onSelect={(e) => e.preventDefault()}
+          className="flex cursor-default items-center justify-center rounded-row px-3 py-1 text-xs font-medium text-muted outline-none data-[highlighted]:text-ink data-[highlighted]:ring-2 data-[highlighted]:ring-accent data-[state=checked]:bg-card data-[state=checked]:text-ink data-[state=checked]:shadow-card max-md:min-h-11 max-md:min-w-11"
+        >
+          {o.label}
+        </Dropdown.RadioItem>
+      ))}
+    </Dropdown.RadioGroup>
+  );
+}
+
 export function MenuSeparator() {
   return <Dropdown.Separator className="my-1 h-px bg-line" />;
 }

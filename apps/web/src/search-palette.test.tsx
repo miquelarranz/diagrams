@@ -87,6 +87,24 @@ describe("search palette", () => {
     expect(await screen.findByLabelText("PlantUML source")).toBeInTheDocument();
   });
 
+  it("shows each result's format once there is a Mermaid diagram", async () => {
+    const flow = { ...hit, id: "d2", title: "Login pipeline", format: "mermaid" };
+    const fn = vi.fn((url: string) =>
+      url.endsWith("/auth/me")
+        ? json({ id: "u", username: "ada" })
+        : url.includes("/search") || url.endsWith("/diagrams")
+          ? json([hit, flow])
+          : json([]),
+    );
+    vi.stubGlobal("fetch", fn);
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    await userEvent.type(screen.getByPlaceholderText(/Search diagrams/), "login");
+    const results = await screen.findAllByRole("option");
+    expect(results[0]).toHaveTextContent("PlantUML");
+    expect(results[1]).toHaveTextContent("Mermaid");
+  });
+
   it("closes on Escape", async () => {
     mock([]);
     render(<App />);
