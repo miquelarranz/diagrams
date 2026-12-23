@@ -173,6 +173,31 @@ describe("renderMermaid with a theme", () => {
     expect(await renderMermaid("x", undefined, dark)).toMatch(/background-color: rgb\(0, 49, 83\)/);
   });
 
+  it("draws the background as a shape too, for apps that ignore the root's CSS", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({
+      svg: SVG(id).replace('viewBox="0 0 120 80"', 'viewBox="-8 -4 120 80"'),
+    }));
+    const dark = '%%{init: {"themeVariables":{"background":"#003153"}}}%%';
+    const out = await renderMermaid("x", undefined, dark);
+    const svg = new DOMParser().parseFromString(out, "image/svg+xml").documentElement;
+    const back = svg.firstElementChild as SVGElement;
+    expect(back.tagName).toBe("rect");
+    expect(["x", "y", "width", "height"].map((a) => back.getAttribute(a))).toEqual([
+      "-8",
+      "-4",
+      "120",
+      "80",
+    ]);
+    expect(back.getAttribute("style")).toContain("fill: rgb(0, 49, 83)");
+  });
+
+  it("adds no background shape without a theme background", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({
+      svg: SVG(id).replace(" background-color: white;", ""),
+    }));
+    expect(await renderMermaid("x")).not.toContain("<rect");
+  });
+
   it("refuses a broken theme with a message, without drawing", async () => {
     await expect(renderMermaid("x", undefined, "%%{init: {oops}}%%")).rejects.toThrow(/Theme/);
     expect(mermaid.render).not.toHaveBeenCalled();

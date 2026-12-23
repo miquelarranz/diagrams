@@ -10,6 +10,7 @@ import {
   SAVE_DELAY_MS,
 } from "./diagram-editor";
 import { emit } from "./live";
+import * as previewExport from "./preview-export";
 
 vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
 const drawMermaid = vi.hoisted(() => vi.fn());
@@ -885,6 +886,35 @@ describe("DiagramEditor with a Mermaid diagram", () => {
     expect(screen.getByRole("button", { name: "SVG" })).toBeEnabled();
   });
 
+  const tool = (name: string) => screen.getByRole("button", { name });
+
+  it("exports the last good diagram while the source has an error", async () => {
+    const save = vi.spyOn(previewExport, "saveBlob").mockImplementation(() => {});
+    serve("flowchart TD");
+    mount();
+    await flush(0);
+    drawMermaid.mockRejectedValue(new Error("Parse error on line 2"));
+    edit("flowchart TD\nA--");
+    await flush(RENDER_DELAY_MS);
+    expect(screen.getByRole("alert")).toHaveTextContent("Parse error");
+    expect(tool("Copy image")).toBeEnabled();
+    expect(tool("PNG")).toBeEnabled();
+    expect(screen.queryByText("Nothing to export")).not.toBeInTheDocument();
+    fireEvent.click(tool("SVG"));
+    const [[blob] = []] = save.mock.calls;
+    expect((blob as Blob).size).toBe(mermaidSvg.length);
+    expect(save.mock.calls[0]?.[1]).toBe("Login flow.svg");
+  });
+
+  it("says there is nothing to export when nothing was ever drawn", async () => {
+    drawMermaid.mockRejectedValue(new Error("Parse error on line 1"));
+    serve("flowchart");
+    mount();
+    await flush(0);
+    expect(screen.getByText("Nothing to export")).toBeInTheDocument();
+    for (const n of ["Copy image", "SVG", "PNG"]) expect(tool(n)).toBeDisabled();
+  });
+
   const mmd = (id: string, preamble: string, isDefault = false) => ({
     id,
     name: id,
@@ -1005,7 +1035,7 @@ describe("DiagramEditor with a Mermaid diagram", () => {
     await flush(RENDER_DELAY_MS);
     expect(screen.getByRole("alert")).toHaveTextContent("Parse error on line 2:");
     expect(preview().querySelector("svg")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "SVG" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "SVG" })).toBeEnabled();
   });
 
   it("says there is nothing to render for an empty source", async () => {
