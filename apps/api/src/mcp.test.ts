@@ -229,15 +229,85 @@ describe("/mcp", () => {
     expect(r.text).toContain("mermaid");
   });
 
-  it("creates a Mermaid diagram without checking it on the server", async () => {
-    const { tool, token } = await setup();
-    const secret = await token("ada");
-    const r = await tool(secret, "create_diagram", {
-      title: "m",
-      source: "flowchart LR",
+  it("creates a Mermaid diagram", async () => {
+    const { tool, token, as } = await setup();
+    const created = await tool(await token("ada"), "create_diagram", {
+      title: "M",
+      source: "flowchart LR\n  A --> B",
       format: "mermaid",
     });
-    expect(r.isError).toBeFalsy();
+    expect(created.isError).toBe(false);
+    const id = /id ([0-9a-f-]{36})/.exec(created.text)?.[1] as string;
+    expect((await as("ada")("GET", `/diagrams/${id}`)).body.format).toBe("mermaid");
+  });
+
+  it("invalid Mermaid is a tool error with the parser message, and is not saved", async () => {
+    const { tool, token, as } = await setup();
+    const res = await tool(await token("ada"), "create_diagram", {
+      title: "M",
+      source: "sequenceDiagram\n  A->>B hi",
+      format: "mermaid",
+    });
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/Invalid mermaid source: Parse error on line 2/);
+    expect((await as("ada")("GET", "/diagrams")).body).toEqual([]);
+  });
+
+  it("update_diagram checks a Mermaid diagram as Mermaid", async () => {
+    const { tool, token, as } = await setup(async () => {
+      throw new RenderError("invalid_source", "PlantUML was asked", 1);
+    });
+    const secret = await token("ada");
+    const d = (
+      await as("ada")("POST", "/diagrams", {
+        title: "m",
+        source: "flowchart LR\n  A --> B",
+        format: "mermaid",
+      })
+    ).body;
+    const update = (source: string) =>
+      tool(secret, "update_diagram", { id: d.id, expectedVersion: 1, source });
+    const bad = await update("@startuml\nA->B\n@enduml");
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toMatch(/Invalid mermaid source: No diagram type detected/);
+    expect((await as("ada")("GET", `/diagrams/${d.id}`)).body.version).toBe(1);
+    expect((await update("flowchart LR\n  A --> C")).isError).toBe(false);
+  });
+
+  it("list_templates shows each template's format and filters by it", async () => {
+    const { tool, token, as } = await setup();
+    await as("ada")("POST", "/templates", {
+      name: "Mermaid tpl",
+      title: "T",
+      source: "flowchart LR\n  X --> Y",
+      format: "mermaid",
+    });
+    const secret = await token("ada");
+    const all = (await tool(secret, "list_templates")).text;
+    expect(all).toMatch(/Mermaid tpl \(format: mermaid,/);
+    expect(all).toMatch(/Component \(format: plantuml,/);
+    const mermaid = (await tool(secret, "list_templates", { format: "mermaid" })).text;
+    expect(mermaid).toContain("Mermaid tpl");
+    expect(mermaid).not.toContain("format: plantuml");
+    expect((await tool(secret, "list_templates", { format: "plantuml" })).text).not.toContain(
+      "Mermaid tpl",
+    );
+    expect((await tool(secret, "list_templates", { format: "graphviz" })).isError).toBe(true);
+  });
+
+  it("list_themes shows each theme's format and filters by it", async () => {
+    const { tool, token, as } = await setup();
+    const secret = await token("ada");
+    expect((await tool(secret, "list_themes", { format: "mermaid" })).text).toBe("No themes.");
+    await as("ada")("POST", "/themes", { name: "Dusk", preamble: "x", format: "mermaid" });
+    const all = (await tool(secret, "list_themes")).text;
+    expect(all).toMatch(/: Dusk \(format: mermaid\)/);
+    expect(all).toMatch(/- plain: .*\(format: plantuml\)/);
+    const mermaid = (await tool(secret, "list_themes", { format: "mermaid" })).text;
+    expect(mermaid).toContain("Dusk");
+    expect(mermaid).not.toContain("plain");
+    expect((await tool(secret, "list_themes", { format: "plantuml" })).text).not.toContain("Dusk");
+    expect((await tool(secret, "list_themes", { format: "graphviz" })).isError).toBe(true);
   });
 
   it("never shows another user's diagrams", async () => {

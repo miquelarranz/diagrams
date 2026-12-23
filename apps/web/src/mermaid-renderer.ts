@@ -1,10 +1,11 @@
+import { MAX_MERMAID_EDGES, MAX_MERMAID_SOURCE } from "@diagrams/shared";
 import type { Mermaid, MermaidConfig } from "mermaid";
 import { assertDrawable } from "./mermaid-limits";
 import { sanitizeSvg } from "./sanitize-svg";
 
 /** Mermaid's own defaults, checked here so that going over ends in an error, not in a picture. */
-export const MAX_TEXT_SIZE = 50_000;
-export const MAX_EDGES = 500;
+export const MAX_TEXT_SIZE = MAX_MERMAID_SOURCE;
+export const MAX_EDGES = MAX_MERMAID_EDGES;
 export const RENDER_TIMEOUT_MS = 10_000;
 
 const CONFIG: MermaidConfig = {
