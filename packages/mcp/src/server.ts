@@ -31,6 +31,11 @@ const unsupportedFormat = (format: string) =>
 const id = z.string().uuid("id must be a UUID");
 const title = z.string().trim().min(1).max(200);
 const source = z.string().max(MAX_SOURCE_LENGTH);
+const formatFilter = z
+  .string()
+  .optional()
+  .describe(`Only this format. Supported: ${SUPPORTED.join(", ")}.`);
+const isSupported = (format: string) => SUPPORTED.some((f) => f === format);
 const folderRef = z
   .string()
   .describe('A folder id (see list_diagrams folders), or "root" for the top level.');
@@ -96,7 +101,7 @@ export function createServer(client: DiagramsClient, options: ServerOptions = {}
     "create_diagram",
     {
       title: "Create diagram",
-      description: `Create a diagram and return its id. ${HOUSE_STYLE} Invalid source is rejected with the renderer's message; fix it and retry.`,
+      description: `Create a diagram and return its id. ${HOUSE_STYLE} Invalid source is rejected with the renderer's or parser's message; fix it and retry.`,
       inputSchema: {
         title,
         source: source.describe("The diagram source."),
@@ -113,7 +118,7 @@ export function createServer(client: DiagramsClient, options: ServerOptions = {}
     async ({ format, ...input }) => {
       try {
         const chosen = format ?? DEFAULT_DIAGRAM_FORMAT;
-        if (!SUPPORTED.some((f) => f === chosen)) return unsupportedFormat(chosen);
+        if (!isSupported(chosen)) return unsupportedFormat(chosen);
         const problem = await validate(chosen, input.source);
         if (problem) return text(`Invalid ${chosen} source: ${problem}`, true);
         const d = await client.createDiagram({
@@ -186,13 +191,17 @@ export function createServer(client: DiagramsClient, options: ServerOptions = {}
     {
       title: "List themes",
       description:
-        "List the themes a diagram can use. Pass an id as themeId when creating or updating.",
-      inputSchema: {},
+        "List the themes a diagram can use. Pass an id as themeId when creating or updating a diagram of the theme's format.",
+      inputSchema: { format: formatFilter },
     },
-    async () => {
+    async ({ format }) => {
+      if (format !== undefined && !isSupported(format)) return unsupportedFormat(format);
       try {
-        const themes = await client.listThemes();
-        return text(themes.map((t) => `- ${t.id}: ${t.name}`).join("\n") || "No themes.");
+        const themes = (await client.listThemes()).filter((t) => !format || t.format === format);
+        return text(
+          themes.map((t) => `- ${t.id}: ${t.name} (format: ${t.format})`).join("\n") ||
+            "No themes.",
+        );
       } catch (err) {
         return failure(err);
       }
@@ -205,11 +214,14 @@ export function createServer(client: DiagramsClient, options: ServerOptions = {}
       title: "List templates",
       description:
         "List the starter templates: the built-in ones and the user's own. Each has an id, name, format, title and source. To start a diagram from one, pass its source (and format) to create_diagram.",
-      inputSchema: {},
+      inputSchema: { format: formatFilter },
     },
-    async () => {
+    async ({ format }) => {
+      if (format !== undefined && !isSupported(format)) return unsupportedFormat(format);
       try {
-        const templates = await client.listTemplates();
+        const templates = (await client.listTemplates()).filter(
+          (t) => !format || t.format === format,
+        );
         return text(
           templates
             .map(

@@ -40,6 +40,9 @@ export type DiagramSummary = z.infer<typeof diagramSummarySchema>;
 export const diagramSchema = diagramSummarySchema.extend({ source: z.string() });
 export type Diagram = z.infer<typeof diagramSchema>;
 
+/** What Mermaid draws at most: longer source or more edges is an error in the browser and in the API. */
+export const MAX_MERMAID_SOURCE = 50_000;
+export const MAX_MERMAID_EDGES = 500;
 export const MAX_SOURCE_LENGTH = 1_000_000;
 const source = z.string().max(MAX_SOURCE_LENGTH);
 

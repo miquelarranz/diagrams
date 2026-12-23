@@ -28,7 +28,7 @@ Needs Node 26 (`.nvmrc`), pnpm 9 and Docker. Copy `.env.example` to `.env` first
 ## Conventions
 
 - Zod schemas live in `packages/shared`; types are inferred from them.
-- Diagram formats are `diagramFormatSchema`: `plantuml` (default, drawn by the API) and `mermaid` (drawn in the browser; `BROWSER_FORMATS` in `render/render-service.ts` makes `POST /render` answer 422 `unsupported_format` and skips the MCP source check).
+- Diagram formats are `diagramFormatSchema`: `plantuml` (default, drawn by the API) and `mermaid` (drawn in the browser; `BROWSER_FORMATS` in `render/render-service.ts` makes `POST /render` answer 422 `unsupported_format`; the MCP source check parses it instead).
 - Configuration comes from environment variables, validated at startup in `apps/api/src/config.ts` (a missing one fails with a clear message). List new ones in `.env.example`.
 - TypeScript strict with `noUncheckedIndexedAccess`.
 - Biome is the only linter and formatter. File names are kebab-case.
@@ -99,7 +99,7 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `packages/mcp` has `DiagramsClient` (the only HTTP code, calls the REST API as the token's user), `createServer` (tools; failures are `isError` results, never thrown) and `createHttpHandler` (stateless streamable HTTP, bearer token checked with `GET /auth/me`). `apps/api/src/mcp-endpoint.ts` mounts it at `/mcp` calling the API in-process; `oauth-endpoint.ts` mounts the OAuth endpoints (`/.well-known/*`, `/register`, `/authorize`, `/token`) in front of the API. Both wrap `createApp` in `server.ts` and `test-app.ts`.
 - Tokens are `dg_...` (OAuth ones `dg_oa_`/`dg_or_`), only SHA-256 hashes are stored. `requireAuth` gives a bearer token the `mcp` scope: only the routes in `MCP_ROUTES` (`handlers/require-auth.ts`), 403 elsewhere, 401 when invalid or revoked. A new tool route must be added there.
 - `/authorize` shows the password login itself (shares the login rate limiter with `POST /auth/login`), then consent.
-- Source checks (`render/validator.ts`) render through the `RenderService` and let source through when the renderer is down. Themes are `THEMES` in `@diagrams/shared`; `server.ts` hands them to the render service as `!theme <id>` preambles. A new diagram format needs: `diagramFormatSchema`, `FORMAT_EXTENSIONS`, the validator and the tool descriptions.
+- Source checks (`render/validator.ts`) render PlantUML through the `RenderService` and let source through when the renderer is down. Mermaid is checked by its own parser (`mermaid.parse`, same pinned version as the web) in a worker thread (`render/mermaid-parser.ts` + `mermaid-parser-worker.mjs`: one source at a time, stopped after 10 s, source let through when the parser fails). The worker stubs DOMPurify instead of using a DOM, so keep `dompurify` in `apps/api` at the version Mermaid resolves. `list_themes` and `list_templates` show each format and take an optional `format`. Themes are `THEMES` in `@diagrams/shared`; `server.ts` hands them to the render service as `!theme <id>` preambles. A new diagram format needs: `diagramFormatSchema`, `FORMAT_EXTENSIONS`, the validator and the tool descriptions.
 - `oauth_clients` has no `user_id` (any client may register); every other new table has one.
 
 ## Web app shell (apps/web)

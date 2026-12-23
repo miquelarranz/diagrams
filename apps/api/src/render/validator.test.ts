@@ -34,8 +34,17 @@ describe("createRenderValidator", () => {
     expect(await check("plantuml", "x".repeat(101))).toMatch(/exceeds/);
   });
 
-  it("lets Mermaid through: the browser draws it", async () => {
-    expect(await validator(ok)("mermaid", "flowchart LR")).toBeNull();
+  it("accepts valid Mermaid without calling the PlantUML renderer", async () => {
+    const check = validator(async () => {
+      throw new Error("not for Mermaid");
+    });
+    expect(await check("mermaid", "flowchart LR\n  A[Web] --> B[API]")).toBeNull();
+  });
+
+  it("returns the parser's message for invalid Mermaid", async () => {
+    const check = validator(ok);
+    expect(await check("mermaid", "flowchart LR\n  A[Web --> B")).toMatch(/Parse error on line/);
+    expect(await check("mermaid", "hello")).toMatch(/No diagram type detected/);
   });
 
   it("lets source through when the renderer is down", async () => {

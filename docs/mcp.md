@@ -1,6 +1,6 @@
 # MCP server
 
-Claude can list, read, create, update and move diagrams over MCP (streamable HTTP) at `BASE_URL/mcp` (`BASE_URL` defaults to `http://HOST:PORT`; set it behind a proxy or domain). Tools: `list_diagrams`, `get_diagram`, `create_diagram` (optional `format`, `plantuml` by default), `update_diagram` (needs `expectedVersion`; a stale one is a tool error), `move_diagram`, `list_themes`, `list_templates`. Source is checked by rendering it (see [Rendering](rendering.md)) and invalid source comes back as a tool error with the message.
+Claude can list, read, create, update and move diagrams over MCP (streamable HTTP) at `BASE_URL/mcp` (`BASE_URL` defaults to `http://HOST:PORT`; set it behind a proxy or domain). Tools: `list_diagrams`, `get_diagram`, `create_diagram` (optional `format`, `plantuml` by default), `update_diagram` (needs `expectedVersion`; a stale one is a tool error), `move_diagram`, `list_themes`, `list_templates`. PlantUML source is checked by rendering it (see [Rendering](rendering.md)) and Mermaid source with Mermaid's parser; invalid source comes back as a tool error with the message. `list_themes` and `list_templates` show each entry's format and take an optional `format`.
 
 Two ways to connect:
 

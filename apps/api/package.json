@@ -18,9 +18,11 @@
     "@diagrams/mcp": "workspace:*",
     "@diagrams/shared": "workspace:*",
     "@hono/node-server": "^1.14.0",
+    "dompurify": "^3.5.2",
     "drizzle-orm": "^0.45.4",
     "fflate": "^0.8.4",
     "hono": "^4.13.23",
+    "mermaid": "12.4.1",
     "postgres": "^3.4.5",
     "zod": "^4.6.7"
   },

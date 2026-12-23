@@ -43,4 +43,5 @@ primary_region = "ams"
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "256mb"
+  # The Mermaid parser (MCP source checks) adds about 100 MB, too much for 256 MB.
+  memory = "512mb"

@@ -35,6 +35,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.14.0
         version: 1.19.20(hono@4.13.27)
+      dompurify:
+        specifier: ^3.5.2
+        version: 3.5.2
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(postgres@3.4.11)
@@ -44,6 +47,9 @@ importers:
       hono:
         specifier: ^4.13.23
         version: 4.13.27
+      mermaid:
+        specifier: 12.4.1
+        version: 12.4.1
       postgres:
         specifier: ^3.4.5
         version: 3.4.11
