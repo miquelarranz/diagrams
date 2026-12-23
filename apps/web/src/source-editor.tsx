@@ -1,16 +1,9 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { EditorState } from "@codemirror/state";
-import {
-  Decoration,
-  type DecorationSet,
-  EditorView,
-  keymap,
-  lineNumbers,
-  MatchDecorator,
-  ViewPlugin,
-  type ViewUpdate,
-} from "@codemirror/view";
+import { Compartment, EditorState } from "@codemirror/state";
+import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import type { DiagramFormat } from "@diagrams/shared";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { LANGUAGES } from "./source-languages";
 import { useIsTouch } from "./use-mobile";
 
 /** Colours come from the CSS variables, so the editor follows the `.dark` class. */
@@ -26,50 +19,13 @@ const theme = EditorView.theme({
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "inherit", lineHeight: "22px" },
-  ".cm-puml-dim": { color: "var(--code-dim)" },
-  ".cm-puml-key": { color: "var(--code-key)" },
-  ".cm-puml-arrow": { color: "var(--code-arrow)" },
+  ".cm-code-dim": { color: "var(--code-dim)" },
+  ".cm-code-key": { color: "var(--code-key)" },
+  ".cm-code-arrow": { color: "var(--code-arrow)" },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--accent-soft)",
   },
 });
-
-/** Light-weight PlantUML colouring: directives dim, keywords teal, arrows indigo. */
-const highlighter = new MatchDecorator({
-  regexp:
-    /^@(?:startuml|enduml).*$|^(?:skinparam|!theme|left to right direction|top to bottom direction).*$|<?[-.]+(?:\[[^\]]*\])?[-.]*>+|'.*$/gm,
-  decoration: (m) => {
-    const t = m[0];
-    const cls =
-      t.startsWith("@") || t.startsWith("'")
-        ? "cm-puml-dim"
-        : /^[<.-]/.test(t)
-          ? "cm-puml-arrow"
-          : "cm-puml-key";
-    return Decoration.mark({ class: cls });
-  },
-});
-const highlight = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-    constructor(view: EditorView) {
-      this.decorations = highlighter.createDeco(view);
-    }
-    update(u: ViewUpdate) {
-      this.decorations = highlighter.updateDeco(u, this.decorations);
-    }
-  },
-  { decorations: (v) => v.decorations },
-);
-
-/** What a touch keyboard buries: each key types `open`, then `close` after the cursor. */
-const SYMBOLS = [
-  { label: "[ ]", open: "[", close: "]" },
-  { label: "-->", open: "-->", close: "" },
-  { label: ":", open: ":", close: "" },
-  { label: '"', open: '"', close: "" },
-  { label: "#", open: "#", close: "" },
-];
 
 /** A pair goes around the selection; anything else replaces it. */
 function insert(view: EditorView, open: string, close: string) {
@@ -126,21 +82,30 @@ function useCovered(element: { current: HTMLElement | null }, enabled: boolean) 
   return covered;
 }
 
+/** Everything that depends on the format, to swap it in a live editor. */
+const languageOf = (format: DiagramFormat) => [
+  LANGUAGES[format].highlight,
+  EditorView.contentAttributes.of({ "aria-label": `${LANGUAGES[format].label} source` }),
+];
+
 /** What a caller can ask of the editor. */
 export type SourceEditorHandle = { focus: () => void };
 
 /**
  * CodeMirror 6 over a string. `value` is applied when it differs from the document
  * (restore, reload); typing reports through `onChange`. On touch screens a focused editor has a
- * row of symbol keys under it, above the on-screen keyboard.
+ * row of symbol keys under it, above the on-screen keyboard. Highlighting and keys are the
+ * `format`'s.
  */
 export function SourceEditor({
+  format,
   value,
   onChange,
   readOnly = false,
   ref,
 }: {
   ref?: Ref<SourceEditorHandle>;
+  format: DiagramFormat;
   value: string;
   onChange: (value: string) => void;
   /** Fixed for the life of the editor (mount with a key to change it). */
@@ -148,6 +113,7 @@ export function SourceEditor({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const language = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   useImperativeHandle(ref, () => ({ focus: () => view.current?.focus() }), []);
@@ -180,14 +146,13 @@ export function SourceEditor({
         extensions: [
           theme,
           lineNumbers(),
-          highlight,
+          language.current.of(languageOf(format)),
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.lineWrapping,
           EditorState.readOnly.of(readOnly),
           EditorView.editable.of(!readOnly),
           EditorView.contentAttributes.of({
-            "aria-label": "PlantUML source",
             // Source is code: a phone keyboard must leave it as typed.
             autocapitalize: "off",
             autocomplete: "off",
@@ -203,6 +168,10 @@ export function SourceEditor({
     view.current = v;
     return () => v.destroy();
   }, []);
+
+  useEffect(() => {
+    view.current?.dispatch({ effects: language.current.reconfigure(languageOf(format)) });
+  }, [format]);
 
   useEffect(() => {
     const v = view.current;
@@ -236,7 +205,7 @@ export function SourceEditor({
           aria-label="Symbols"
           className="flex h-11 shrink-0 items-center gap-2 border-t border-line bg-canvas px-3"
         >
-          {SYMBOLS.map(({ label, open, close }) => (
+          {LANGUAGES[format].symbols.map(({ label, open, close }) => (
             <button
               key={label}
               type="button"

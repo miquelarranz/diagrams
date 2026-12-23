@@ -79,6 +79,17 @@ afterEach(() => {
 });
 
 describe("DiagramEditor", () => {
+  it("gives the source editor the diagram's format", async () => {
+    mockFetch((m, url) => {
+      if (url.endsWith("/diagrams/d1") && m === "GET")
+        return json(200, { ...diagram(1, "flowchart LR"), format: "mermaid" });
+      return null;
+    });
+    mount();
+    await flush(0);
+    expect(screen.getByLabelText("Mermaid source")).toHaveValue("flowchart LR");
+  });
+
   it("renders after a pause and saves automatically", async () => {
     const fn = mockFetch((m, url, body) => {
       if (url.endsWith("/diagrams/d1") && m === "GET") return json(200, diagram(1, "a"));
