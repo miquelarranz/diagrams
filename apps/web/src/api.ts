@@ -4,6 +4,7 @@ import type {
   CreateTemplateInput,
   CreateThemeInput,
   Diagram,
+  DiagramFormat,
   DiagramSummary,
   Folder,
   ImportResult,
@@ -151,10 +152,16 @@ export const moveFolder = (id: string, parentId: string | null) =>
   call<Folder>("POST", `/folders/${id}/move`, { parentId });
 export const deleteFolder = (id: string, confirm: boolean) =>
   call<void>("DELETE", `/folders/${id}${confirm ? "?confirm=true" : ""}`);
-export const createDiagram = (title: string, folderId: string | null, source?: string) =>
+export const createDiagram = (
+  title: string,
+  folderId: string | null,
+  format: DiagramFormat,
+  source?: string,
+) =>
   call<Diagram>("POST", "/diagrams", {
     title,
     folderId,
+    format,
     ...(source === undefined ? {} : { source }),
   });
 

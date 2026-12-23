@@ -20,7 +20,9 @@ const diagram = {
 const tpl = STARTER_TEMPLATES[0];
 
 type Call = { method: string; url: string; body: unknown };
-function mockApi(diagrams: unknown[] = []) {
+const builtins = STARTER_TEMPLATES.map((t) => ({ ...t, builtin: true }));
+
+function mockApi(diagrams: unknown[] = [], templates: unknown[] = builtins) {
   const calls: Call[] = [];
   vi.stubGlobal(
     "fetch",
@@ -36,11 +38,7 @@ function mockApi(diagrams: unknown[] = []) {
       if (url.endsWith(`/diagrams/${D1}`))
         return json(200, { ...diagram, source: "@startuml\n@enduml" });
       if (url.endsWith("/themes")) return json(200, []);
-      if (url.endsWith("/templates"))
-        return json(
-          200,
-          STARTER_TEMPLATES.map((t) => ({ ...t, builtin: true })),
-        );
+      if (url.endsWith("/templates")) return json(200, templates);
       if (url.includes("/search")) return json(200, []);
       return json(200, {});
     }),
@@ -61,13 +59,13 @@ describe("New menu", () => {
     const calls = mockApi();
     render(<App />);
     await openNew();
-    await userEvent.click(await screen.findByRole("menuitem", { name: "New diagram" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "PlantUML" }));
     await userEvent.type(await screen.findByLabelText("New diagram name"), "Flow{Enter}");
     await waitFor(() =>
       expect(calls).toContainEqual({
         method: "POST",
         url: "/api/diagrams",
-        body: { title: "Flow", folderId: null },
+        body: { title: "Flow", folderId: null, format: "plantuml" },
       }),
     );
     await waitFor(() => expect(window.location.pathname).toBe(`/d/${D1}`));
@@ -102,7 +100,12 @@ describe("New menu", () => {
       expect(calls).toContainEqual({
         method: "POST",
         url: "/api/diagrams",
-        body: { title: tpl?.title, folderId: null, source: tpl?.source },
+        body: {
+          title: tpl?.title,
+          folderId: null,
+          source: tpl?.source,
+          format: "plantuml",
+        },
       }),
     );
     await waitFor(() => expect(window.location.pathname).toBe(`/d/${D1}`));
@@ -131,9 +134,20 @@ describe("empty state", () => {
     render(<App />);
     expect(await screen.findByText("No diagram open")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "New diagram" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "PlantUML" }));
     expect(await screen.findByLabelText("New diagram name")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "From template" }));
     expect(await screen.findByRole("menuitem", { name: tpl?.name ?? "" })).toBeInTheDocument();
+  });
+
+  it("gives focus back to New diagram when its menu is closed with Escape", async () => {
+    mockApi();
+    render(<App />);
+    const button = await screen.findByRole("button", { name: "New diagram" });
+    await userEvent.click(button);
+    await screen.findByRole("menuitem", { name: "Mermaid" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it("shows again after the open diagram is deleted", async () => {
@@ -145,5 +159,80 @@ describe("empty state", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
     expect(await screen.findByText("No diagram open")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
+  });
+});
+
+const mermaidTemplate = {
+  id: "mine",
+  name: "My flowchart",
+  format: "mermaid",
+  title: "Flowchart",
+  source: "flowchart LR\n  a --> b\n",
+  builtin: false,
+};
+
+describe("diagram format", () => {
+  const posted = (calls: Call[]) =>
+    calls.filter((c) => c.method === "POST" && c.url === "/api/diagrams").map((c) => c.body);
+
+  it("creates a Mermaid diagram from the menu and marks Mermaid as last used", async () => {
+    const calls = mockApi();
+    render(<App />);
+    await openNew();
+    expect(screen.queryByText("Last used")).toBeNull();
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Mermaid" }));
+    await userEvent.type(await screen.findByLabelText("New diagram name"), "Flow{Enter}");
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([{ title: "Flow", folderId: null, format: "mermaid" }]),
+    );
+    await openNew();
+    expect(await screen.findByRole("menuitem", { name: /Mermaid/ })).toHaveTextContent("Last used");
+    expect(screen.getByRole("menuitem", { name: /PlantUML/ })).not.toHaveTextContent("Last used");
+    // The template switch starts on the remembered format.
+    expect(screen.getByRole("menuitemradio", { name: "Mermaid" })).toBeChecked();
+  });
+
+  it("creates a Mermaid diagram from the empty state", async () => {
+    const calls = mockApi();
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "New diagram" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Mermaid" }));
+    await userEvent.type(await screen.findByLabelText("New diagram name"), "Flow{Enter}");
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([{ title: "Flow", folderId: null, format: "mermaid" }]),
+    );
+  });
+
+  it("offers only the chosen format's templates, keeping the menu open on a switch", async () => {
+    const calls = mockApi([], [...builtins, mermaidTemplate]);
+    render(<App />);
+    await openNew();
+    expect(await screen.findByRole("menuitem", { name: "Component" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "My flowchart" })).toBeNull();
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Mermaid" }));
+    expect(screen.queryByRole("menuitem", { name: "Component" })).toBeNull();
+    // Looking is not choosing: nothing is remembered until a diagram is made.
+    expect(screen.queryByText("Last used")).toBeNull();
+    await userEvent.click(screen.getByRole("menuitem", { name: "My flowchart" }));
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([
+        {
+          title: "Flowchart",
+          folderId: null,
+          source: mermaidTemplate.source,
+          format: "mermaid",
+        },
+      ]),
+    );
+    await openNew();
+    expect(await screen.findByRole("menuitem", { name: /Mermaid.*Last used/ })).toBeInTheDocument();
+  });
+
+  it("says so when the chosen format has no template", async () => {
+    mockApi();
+    render(<App />);
+    await openNew();
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Mermaid" }));
+    expect(screen.getByText("No Mermaid templates yet")).toBeInTheDocument();
   });
 });

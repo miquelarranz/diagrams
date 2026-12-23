@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import * as api from "./api";
+import { rememberFormat } from "./format";
 import { MobileHeader } from "./mobile-header";
 import { SourceEditor } from "./source-editor";
 import {
@@ -248,8 +249,9 @@ function TemplateEditor({
   /** A diagram from what is on screen; the template itself is not saved. */
   const createDiagram = () => {
     api
-      .createDiagram(title.trim() || saved.title, null, source)
+      .createDiagram(title.trim() || saved.title, null, template.format, source)
       .then((d) => {
+        rememberFormat(template.format);
         void client.invalidateQueries({ queryKey: ["diagrams"] });
         navigate(`/d/${encodeURIComponent(d.id)}`);
       })

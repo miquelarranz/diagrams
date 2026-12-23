@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { useEffect, useState } from "react";
 import { listFolders, searchDiagrams } from "./api";
+import { FormatTag, useShowFormats } from "./format";
 import { Icon, IconButton } from "./ui";
 import { useIsMobile } from "./use-mobile";
 import { useVisualViewport } from "./use-visual-viewport";
@@ -63,6 +64,8 @@ export function SearchPalette({
   });
 
   const folders = useQuery({ queryKey: ["folders"], queryFn: listFolders, enabled: open });
+
+  const showFormats = useShowFormats();
 
   // On a phone the palette fills what the keyboard leaves of the screen.
   const mobile = useIsMobile();
@@ -141,6 +144,11 @@ export function SearchPalette({
                   {folderPath(folders.data ?? [], d.folderId)}
                 </span>
               </span>
+              {showFormats && (
+                <span className="ml-auto flex self-center">
+                  <FormatTag format={d.format} />
+                </span>
+              )}
             </Command.Item>
           ))}
         </Command.List>

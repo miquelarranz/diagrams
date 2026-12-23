@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
@@ -90,7 +90,7 @@ describe("library tree", () => {
       expect(calls).toContainEqual({
         method: "POST",
         url: "/api/diagrams",
-        body: { title: "Seq", folderId: F1 },
+        body: { title: "Seq", folderId: F1, format: "plantuml" },
       }),
     );
   });
@@ -294,5 +294,42 @@ describe("theme toggle", () => {
     // the switch keeps the menu open
     await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Dark mode" }));
     expect(document.documentElement).not.toHaveClass("dark");
+  });
+});
+
+describe("format tags", () => {
+  const D2 = "33333333-3333-4333-8333-333333333333";
+  const flow = { ...diagram, id: D2, title: "Order pipeline", format: "mermaid" };
+
+  it("shows each diagram's format once the user has a non-PlantUML diagram", async () => {
+    mockApi({ diagrams: [diagram, flow] });
+    render(<App />);
+    const tree = await screen.findByRole("list", { name: "Diagram tree" });
+    expect(within(tree).getByRole("button", { name: "Login flow PlantUML" })).toBeInTheDocument();
+    expect(
+      within(tree).getByRole("button", { name: "Order pipeline Mermaid" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no tag when every diagram is PlantUML", async () => {
+    mockApi({ diagrams: [diagram] });
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Login flow" })).toBeInTheDocument();
+    expect(screen.queryByText("PlantUML")).toBeNull();
+  });
+
+  it("creates a diagram inside a folder with the last used format", async () => {
+    localStorage.setItem("diagrams:format", "mermaid");
+    const calls = mockApi({ folders: [folder] });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "New diagram in Work" }));
+    await userEvent.type(screen.getByLabelText("New diagram name"), "Seq{Enter}");
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "POST",
+        url: "/api/diagrams",
+        body: { title: "Seq", folderId: F1, format: "mermaid" },
+      }),
+    );
   });
 });

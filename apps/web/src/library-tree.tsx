@@ -1,4 +1,9 @@
-import type { DiagramSummary, Folder } from "@diagrams/shared";
+import {
+  DEFAULT_DIAGRAM_FORMAT,
+  type DiagramFormat,
+  type DiagramSummary,
+  type Folder,
+} from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type Dispatch,
@@ -9,6 +14,7 @@ import {
   useState,
 } from "react";
 import * as api from "./api";
+import { FormatTag, lastFormat, rememberFormat, useShowFormats } from "./format";
 import type { Creating } from "./new-menu";
 import { buildTree, isInside, type TreeNode } from "./tree";
 import { ConfirmDialog, Icon, IconButton, Menu, MenuItem } from "./ui";
@@ -27,6 +33,9 @@ const rowClass =
 // Touch has no hover: on a phone they are always shown, at tap-target size.
 const actionClass =
   "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 max-md:size-11 max-md:shrink-0 max-md:opacity-100";
+// The tag makes way for the menu button whenever that one shows (not on a phone: it is below).
+const tagClass =
+  "flex md:ml-auto md:group-hover:invisible md:group-focus-within:invisible md:group-has-data-[state=open]:invisible";
 // 16 px text keeps phones from zooming into a focused field.
 const fieldClass =
   "h-6 w-full rounded-row border border-accent-fg bg-card px-1.5 text-[13.5px] text-ink outline-none max-md:h-9 max-md:text-base";
@@ -49,6 +58,7 @@ export function LibraryTree({
   const qc = useQueryClient();
   const folders = useQuery({ queryKey: ["folders"], queryFn: api.listFolders });
   const diagrams = useQuery({ queryKey: ["diagrams"], queryFn: api.listDiagrams });
+  const showFormats = useShowFormats();
   const ownCollapsed = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = collapsedState ?? ownCollapsed;
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -107,15 +117,19 @@ export function LibraryTree({
     setEditing(null);
     if (!name) return;
     if (current.kind === "new") {
-      run(async () => {
-        const d = await api.createDiagram(name, current.parentId);
-        onSelect(d.id);
-      });
+      // Inside a folder there is no format to choose: the last used one.
+      run(() => createIn(name, current.parentId, lastFormat() ?? DEFAULT_DIAGRAM_FORMAT));
     } else if (current.kind === "folder") {
       run(() => api.renameFolder(current.id, name));
     } else {
       run(() => api.renameDiagram(current.id, name));
     }
+  }
+
+  async function createIn(title: string, folderId: string | null, format: DiagramFormat) {
+    const d = await api.createDiagram(title, folderId, format);
+    rememberFormat(format);
+    onSelect(d.id);
   }
 
   function performDelete({ item, label, notEmpty }: Confirming) {
@@ -195,12 +209,12 @@ export function LibraryTree({
     </form>
   );
 
-  const rowMenu = (label: string, item: Item, name: string) => (
+  const rowMenu = (label: string, item: Item, name: string, className = "") => (
     <Menu
       // Rename moves focus into the inline field; do not hand it back to the trigger.
       onCloseAutoFocus={(e) => editing && e.preventDefault()}
       trigger={
-        <IconButton label={label} className={`size-6 ${actionClass}`}>
+        <IconButton label={label} className={`size-6 ${actionClass} ${className}`}>
           <Icon name="dots" />
         </IconButton>
       }
@@ -223,13 +237,10 @@ export function LibraryTree({
     const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
     onCreatingDone();
     if (!name) return;
-    if (what === "folder") {
+    if (what.what === "folder") {
       run(() => api.createFolder(name, null));
     } else {
-      run(async () => {
-        const d = await api.createDiagram(name, null);
-        onSelect(d.id);
-      });
+      run(() => createIn(name, null, what.format));
     }
   }
 
@@ -240,13 +251,13 @@ export function LibraryTree({
     >
       <span className="w-4" />
       <Icon
-        name={what === "folder" ? "folder" : "diagram"}
-        className={`shrink-0 ${what === "folder" ? "text-folder" : "text-accent-fg"}`}
+        name={what.what === "folder" ? "folder" : "diagram"}
+        className={`shrink-0 ${what.what === "folder" ? "text-folder" : "text-accent-fg"}`}
       />
       <form onSubmit={(e) => submitRoot(e, what)} className="min-w-0 flex-1">
         <input
           name="name"
-          aria-label={what === "folder" ? "New folder name" : "New diagram name"}
+          aria-label={what.what === "folder" ? "New folder name" : "New diagram name"}
           // biome-ignore lint/a11y/noAutofocus: the field appears on an explicit user action
           autoFocus
           onBlur={onCreatingDone}
@@ -303,9 +314,25 @@ export function LibraryTree({
                 onClick={() => onSelect(d.id)}
               >
                 <Icon name="diagram" className="shrink-0 text-accent-fg" />
-                <span className="truncate">{d.title}</span>
+                {/* On a phone the tag goes under the name, which keeps the row's whole width. */}
+                <span className="flex min-w-0 flex-1 items-center gap-2 max-md:flex-col max-md:items-start max-md:gap-0 max-md:leading-tight">
+                  <span className="max-w-full truncate" title={d.title}>
+                    {d.title}
+                  </span>
+                  {showFormats && (
+                    <span className={tagClass}>
+                      <FormatTag format={d.format} />
+                    </span>
+                  )}
+                </span>
               </button>
-              {rowMenu(`Actions for ${d.title}`, item, d.title)}
+              {/* Beside a tag the menu button lies over it, so the tag sits at the row's edge. */}
+              {rowMenu(
+                `Actions for ${d.title}`,
+                item,
+                d.title,
+                showFormats ? "md:absolute md:right-1.5" : "",
+              )}
             </>
           )}
         </li>

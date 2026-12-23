@@ -320,6 +320,44 @@ describe("DiagramEditor", () => {
     expect(onEditThemes).toHaveBeenCalled();
   });
 
+  it("offers a Mermaid diagram only Mermaid themes, and no way to change its format", async () => {
+    themes = [
+      { id: "plain", name: "Plain", format: "plantuml", builtin: true, preamble: "" },
+      { id: "m1", name: "Forest", format: "mermaid", builtin: false, preamble: "" },
+    ];
+    drawMermaid.mockResolvedValue("<svg/>");
+    mockFetch((m, url) => {
+      if (url.endsWith("/diagrams/d1") && m === "GET")
+        return json(200, { ...diagram(1, "flowchart LR"), format: "mermaid" });
+      return null;
+    });
+    mount();
+    await flush(0);
+    await openThemes();
+    expect(screen.getByRole("menuitemcheckbox", { name: "Forest" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Plain" })).toBeNull();
+    expect(screen.queryByText("PlantUML")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /format/i })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /PlantUML|Mermaid/ })).toBeNull();
+  });
+
+  it("tags the history header with the format once the user has a Mermaid diagram", async () => {
+    drawMermaid.mockResolvedValue("<svg/>");
+    mockFetch((m, url) => {
+      if (url.endsWith("/diagrams/d1") && m === "GET")
+        return json(200, { ...diagram(1, "flowchart LR"), format: "mermaid" });
+      if (url.endsWith("/diagrams") && m === "GET")
+        return json(200, [{ ...diagram(1, ""), format: "mermaid" }]);
+      return null;
+    });
+    mount();
+    await flush(0);
+    fireEvent.click(screen.getByRole("button", { name: /History/ }));
+    await flush(0);
+    const header = screen.getByRole("heading", { name: "History" }).closest("header");
+    expect(header).toHaveTextContent("Mermaid");
+  });
+
   it("hides Share in local mode", async () => {
     mockFetch((m, url) => {
       if (url.endsWith("/render")) return svg();

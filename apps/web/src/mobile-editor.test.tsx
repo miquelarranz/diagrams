@@ -28,6 +28,7 @@ let conflict = false;
 const fetchMock = vi.fn((url: string, init?: RequestInit) => {
   const method = init?.method ?? "GET";
   if (url.endsWith("/themes")) return json(200, []);
+  if (url.endsWith("/diagrams") && method === "GET") return json(200, []);
   if (url.endsWith("/restore")) {
     return conflict ? json(409, { error: "conflict" }) : json(200, diagram(3, "[Old] --> [API]"));
   }
