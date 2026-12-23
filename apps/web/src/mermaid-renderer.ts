@@ -94,6 +94,12 @@ function finish(raw: string, background: string | undefined, links: Links): stri
     el.setAttribute("data-link-index", String(link.index));
     el.setAttribute("data-link-label", link.label);
   }
+  // Mermaid writes each word in a `tspan` with a leading space, which librsvg drops without this.
+  // Only such text: elsewhere a stray trailing space would start to count and move things.
+  for (const text of svg.querySelectorAll("text")) {
+    if (![...text.querySelectorAll("tspan")].some((t) => t.textContent?.startsWith(" "))) continue;
+    text.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+  }
   const [, , width, height] = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/);
   if (Number(width) > 0 && Number(height) > 0) {
     svg.setAttribute("width", String(Number(width)));

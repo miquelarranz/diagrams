@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_EDGES, MAX_TEXT_SIZE, RENDER_TIMEOUT_MS, renderMermaid } from "./mermaid-renderer";
+import { sanitizeSvg } from "./sanitize-svg";
 
 const mermaid = vi.hoisted(() => ({
   initialize: vi.fn(),
@@ -50,6 +51,22 @@ describe("renderMermaid", () => {
     expect(new DOMParser().parseFromString(svg, "image/svg+xml").querySelector("parsererror")).toBe(
       null,
     );
+  });
+
+  it("keeps the spaces between words for apps that would drop them, through sanitising", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({
+      svg: SVG(
+        id,
+        "<text><tspan><tspan>Start</tspan><tspan> here</tspan></tspan></text><text>Do it </text>",
+      ),
+    }));
+    const svg = await renderMermaid("flowchart TD\nA-->B");
+    expect(svg).toContain('<text xml:space="preserve">');
+    // Plain text keeps its spaces anyway; preserving its trailing one would move it.
+    expect(svg).toContain("<text>Do it </text>");
+    // The preview puts it through the sanitiser again.
+    const shown = sanitizeSvg(svg, { keepStyle: true }) as DocumentFragment;
+    expect(shown.querySelector("text")?.getAttribute("xml:space")).toBe("preserve");
   });
 
   it("draws each diagram under its own id and leaves nothing behind in the page", async () => {
