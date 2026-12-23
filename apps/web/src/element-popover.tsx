@@ -1,101 +1,55 @@
-import { PLANTUML_STYLE_SETTINGS, type Style, type StyleSetting } from "@diagrams/shared";
+import type { Style, StyleSetting } from "@diagrams/shared";
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
-import type { ElementColors } from "./element-source";
 import type { Frame } from "./inline-diagram";
 import { SettingRow } from "./style-panel";
 import { Icon, IconButton, Segmented } from "./ui";
 
 const FILLS = ["#DCE8FF", "#CCEFE9", "#FDE7C7", "#F9D5DB", "#E6DEFA", "#E9E8E4", "#FFFFFF"];
 
-/** Each color of an element and the component setting that covers all of them. */
-const COLORS = [
-  { color: "fill", key: "componentFill", label: "Fill" },
-  { color: "line", key: "componentBorder", label: "Border" },
-  { color: "text", key: "componentText", label: "Text" },
-] as const;
-
-const setting = (key: keyof Style, label: string) =>
-  ({
-    ...(PLANTUML_STYLE_SETTINGS as readonly StyleSetting<keyof Style>[]).find((s) => s.key === key),
-    label,
-  }) as StyleSetting<keyof Style>;
-
-/** The element's colors the pickers can show; names like `red` stay in the source, unshown. */
-const asStyle = (colors: ElementColors): Style =>
-  Object.fromEntries(
-    COLORS.flatMap(({ color, key }) => {
-      const value = colors[color];
-      return value && /^[0-9a-f]{6}$/i.test(value) ? [[key, `#${value.toUpperCase()}`]] : [];
-    }),
-  );
+/** What the pickers change: the clicked element, or everything like it. */
+export interface PopoverScope {
+  value: "element" | "all";
+  label: string;
+  /** What is set here, and what shows where nothing is. */
+  own: Style;
+  base: Style;
+  rows: StyleSetting<keyof Style>[];
+  /** The setting that the fill swatches write; none for a line. */
+  swatches?: keyof Style;
+  changed: boolean;
+  onChange: (next: Style) => void;
+  onReset: () => void;
+  /** Where the change is written. */
+  note: string;
+}
 
 export interface ElementPopoverProps {
   frame: Frame;
   label: string;
-  isInterface: boolean;
-  /** The element's inline colors; null when its source line cannot be found. */
-  colors: ElementColors | null;
-  onColors: (colors: ElementColors) => void;
-  /** The diagram's own style and the theme's values under it. */
-  style: Style;
-  base: Style;
-  onStyle: (style: Style) => void;
+  /** What kind of element it is. */
+  badge: string;
+  /** Empty when the element's source line cannot be found. */
+  scopes: PopoverScope[];
   disabled?: boolean;
   onClose: () => void;
   /** Height at the bottom of the window that something (the code sheet) covers. */
   bottomInset?: number;
 }
 
-/** The dashed frame on the selected component and the popover that styles it. */
+/** The dashed frame on the selected element and the popover that styles it. */
 export function ElementPopover({
   frame,
   label,
-  isInterface,
-  colors,
-  onColors,
-  style,
-  base,
-  onStyle,
+  badge,
+  scopes,
   disabled,
   onClose,
   bottomInset = 0,
 }: ElementPopoverProps) {
-  const [scope, setScope] = useState<"element" | "all">("element");
-  const element = scope === "element";
-  const own = element ? asStyle(colors ?? {}) : style;
-  const below = element ? { ...base, ...style } : base;
-
-  const change = (next: Style) => {
-    if (!element) return onStyle(next);
-    const before = asStyle(colors ?? {});
-    const merged = { ...colors };
-    for (const { color, key } of COLORS) {
-      if (next[key] === before[key]) continue;
-      if (next[key] === undefined) delete merged[color];
-      else merged[color] = next[key].slice(1);
-    }
-    onColors(merged);
-  };
-
-  const reset = () => {
-    if (element) return onColors({});
-    const { componentFill: _f, componentBorder: _b, componentText: _t, ...rest } = style;
-    const { cornerRadius: _c, ...kept } = rest;
-    onStyle(kept);
-  };
-  const changed = element
-    ? Object.keys(colors ?? {}).length > 0
-    : ["componentFill", "componentBorder", "componentText", "cornerRadius"].some((k) => k in style);
-  const row = (key: keyof Style, name: string) => (
-    <SettingRow
-      setting={setting(key, name)}
-      style={own}
-      base={below}
-      onChange={change}
-      disabled={disabled}
-    />
-  );
+  const [chosen, setChosen] = useState<PopoverScope["value"]>("element");
+  const scope = scopes.find((s) => s.value === chosen) ?? scopes[0];
+  const swatches = scope?.swatches;
 
   return (
     <Popover.Root open onOpenChange={(open) => !open && onClose()}>
@@ -113,66 +67,69 @@ export function ElementPopover({
           sideOffset={10}
           collisionPadding={{ top: 12, right: 12, left: 12, bottom: 12 + bottomInset }}
           aria-label={`Style ${label}`}
-          className="z-40 max-h-[var(--radix-popover-content-available-height)] w-[328px] overflow-y-auto overflow-x-hidden rounded-menu border border-line bg-card pt-3.5 pb-2.5 shadow-menu"
+          className="z-40 max-h-[var(--radix-popover-content-available-height)] w-[328px] max-w-[calc(100vw-24px)] overflow-y-auto overflow-x-hidden rounded-menu border border-line bg-card pt-3.5 pb-2.5 shadow-menu"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <div className="mb-2.5 flex items-center gap-2 px-4">
             <span className="truncate text-[13px] font-semibold text-ink">{label}</span>
             <span className="rounded-pill bg-canvas px-2 py-0.5 text-[11.5px] text-muted">
-              {isInterface ? "Interface" : "Component"}
+              {badge}
             </span>
             <IconButton label="Close" className="ml-auto -my-1" onClick={onClose}>
               <Icon name="x" size={14} />
             </IconButton>
           </div>
-          {colors === null ? (
+          {!scope ? (
             <p className="px-4 pb-1.5 text-[13px] text-ink-2">Edit this one in the source</p>
           ) : (
             <>
-              <div className="mb-2.5 px-4">
-                <Segmented
-                  label="What to change"
-                  value={scope}
-                  onValueChange={(v) => setScope(v as "element" | "all")}
-                  options={[
-                    { value: "element", label: "This element" },
-                    { value: "all", label: "All components" },
-                  ]}
-                />
-              </div>
-              <fieldset className="mb-1 flex gap-2 px-4" aria-label="Fill colors">
-                {FILLS.map((fill) => (
-                  <button
-                    key={fill}
-                    type="button"
-                    aria-label={`Fill ${fill}`}
-                    aria-pressed={own.componentFill === fill}
-                    disabled={disabled}
-                    onClick={() => change({ ...own, componentFill: fill })}
-                    className="size-6 rounded-full border border-black/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:ring-2 aria-pressed:ring-accent aria-pressed:ring-offset-2 aria-pressed:ring-offset-card disabled:opacity-50"
-                    style={{ background: fill }}
+              {(scopes.length > 1 || scope.value === "all") && (
+                <div className="mb-2.5 px-4">
+                  <Segmented
+                    label="What to change"
+                    value={scope.value}
+                    onValueChange={(v) => setChosen(v as PopoverScope["value"])}
+                    options={scopes.map(({ value, label }) => ({ value, label }))}
                   />
-                ))}
-              </fieldset>
-              {row("componentFill", "Fill")}
-              {row("componentBorder", "Border")}
-              {row("componentText", "Text")}
-              {!element && row("cornerRadius", "All corners")}
+                </div>
+              )}
+              {swatches && (
+                <fieldset className="mb-1 flex gap-2 px-4" aria-label="Fill colors">
+                  {FILLS.map((fill) => (
+                    <button
+                      key={fill}
+                      type="button"
+                      aria-label={`Fill ${fill}`}
+                      aria-pressed={scope.own[swatches] === fill}
+                      disabled={disabled}
+                      onClick={() => scope.onChange({ ...scope.own, [swatches]: fill })}
+                      className="size-6 rounded-full border border-black/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:ring-2 aria-pressed:ring-accent aria-pressed:ring-offset-2 aria-pressed:ring-offset-card disabled:opacity-50"
+                      style={{ background: fill }}
+                    />
+                  ))}
+                </fieldset>
+              )}
+              {scope.rows.map((setting) => (
+                <SettingRow
+                  key={`${scope.value}:${setting.key}`}
+                  setting={setting}
+                  style={scope.own}
+                  base={scope.base}
+                  onChange={scope.onChange}
+                  disabled={disabled}
+                />
+              ))}
               <div className="mt-2 flex items-center gap-3 border-t border-line px-4 pt-2">
                 <button
                   type="button"
-                  disabled={disabled || !changed}
-                  onClick={reset}
+                  disabled={disabled || !scope.changed}
+                  onClick={scope.onReset}
                   className="flex items-center gap-1.5 rounded-row text-[12.5px] font-semibold text-muted focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
                 >
                   <Icon name="reset" size={13} />
                   Reset
                 </button>
-                <span className="ml-auto text-right text-[12px] text-muted">
-                  {element
-                    ? "Colors on one element are written to the source"
-                    : "Changes apply to this diagram"}
-                </span>
+                <span className="ml-auto text-right text-[12px] text-muted">{scope.note}</span>
               </div>
             </>
           )}

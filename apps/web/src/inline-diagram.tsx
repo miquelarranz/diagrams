@@ -1,14 +1,13 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isNote } from "./element-source";
+import {
+  type DiagramElement,
+  ELEMENTS,
+  findElement,
+  GROUPS,
+  prepareElements,
+  readElement,
+} from "./diagram-elements";
 import { sanitizeSvg } from "./sanitize-svg";
-
-/** A component-like element of the rendered diagram, as the SVG describes it. */
-export interface DiagramElement {
-  name: string;
-  /** The text drawn on it. */
-  label: string;
-  sourceLine: number | undefined;
-}
 
 export interface Frame {
   top: number;
@@ -17,39 +16,13 @@ export interface Frame {
   height: number;
 }
 
-/** PlantUML versions differ in the attribute that names an element. */
-const nameOf = (g: Element) =>
-  g.getAttribute("data-qualified-name") ??
-  g.getAttribute("data-entity") ??
-  g.getAttribute("data-participant") ??
-  "";
-
-const GROUPS = "g.entity, g.cluster, g.participant";
-
-/** Notes are drawn as entities too, but have nothing to style here. */
-const styleable = (g: Element) => g.matches("g.entity") && !isNote(nameOf(g));
-
-function read(g: Element): DiagramElement {
-  const line = g.getAttribute("data-source-line");
-  const name = nameOf(g);
-  const texts = [...g.querySelectorAll("text")].map((t) => t.textContent?.trim() ?? "");
-  return {
-    name,
-    label: texts.find((t) => t && !/^[«<]/.test(t)) ?? name,
-    sourceLine: line === null ? undefined : Number(line),
-  };
-}
-
-const find = (host: Element, name: string) =>
-  [...host.querySelectorAll("g.entity")].find((g) => nameOf(g) === name);
-
 interface Props {
   svg: string;
   /** The drawing styles itself with a style sheet (Mermaid). */
   keepStyle?: boolean;
   /** Scale down to the card's width. */
   fit: boolean;
-  /** The name of the selected element. */
+  /** The key of the selected element (`keyOf`). */
   selected: string | null;
   onSelect: (element: DiagramElement | null) => void;
   /** A click on something that cannot be styled here. */
@@ -58,7 +31,7 @@ interface Props {
   children?: (frame: Frame) => ReactNode;
 }
 
-/** The rendered SVG inline in the page, so that its components can be clicked. */
+/** The rendered SVG inline in the page, so that its elements can be clicked. */
 export function InlineDiagram({
   svg,
   keepStyle = false,
@@ -80,12 +53,7 @@ export function InlineDiagram({
       root.setAttribute("preserveAspectRatio", "xMidYMid meet");
       root.style.display = "block";
     }
-    for (const g of [...el.querySelectorAll("g.entity")].filter(styleable)) {
-      g.setAttribute("tabindex", "0");
-      g.setAttribute("role", "button");
-      g.setAttribute("aria-label", `Style ${read(g).label}`);
-      g.classList.add("cursor-pointer");
-    }
+    prepareElements(el);
   }, [svg, keepStyle]);
 
   useLayoutEffect(() => {
@@ -97,7 +65,7 @@ export function InlineDiagram({
 
   useLayoutEffect(() => {
     const measure = () => {
-      const g = selected === null ? undefined : find(host.current as Element, selected);
+      const g = selected === null ? undefined : findElement(host.current as Element, selected);
       if (!g) return setFrame(null);
       const box = g.getBoundingClientRect();
       const outer = wrapper.current as HTMLElement;
@@ -125,18 +93,21 @@ export function InlineDiagram({
   current.current = selected;
   useEffect(() => {
     if (current.current === null) return;
-    const g = find(host.current as Element, current.current);
-    select.current(g ? read(g) : null);
+    const g = findElement(host.current as Element, current.current);
+    select.current(g ? readElement(g) : null);
   }, [svg]);
 
   const pick = (target: Element) => {
     const el = host.current as Element;
-    const group = target.closest(GROUPS);
-    if (group && styleable(group)) return onSelect(read(group));
+    const holder = target.closest(ELEMENTS);
+    const element = holder && el.contains(holder) ? readElement(holder) : null;
+    if (element) return onSelect(element);
     onSelect(null);
     // Some diagram types (activity) name nothing: there a click on a shape is all we know.
+    const group = target.closest(GROUPS);
     const unnamed =
-      !el.querySelector(GROUPS) && target.matches("rect, ellipse, polygon, path, text");
+      !el.querySelector(`${GROUPS}, ${ELEMENTS}`) &&
+      target.matches("rect, ellipse, polygon, path, text");
     if (group || unnamed) onUnsupported();
   };
 
@@ -148,7 +119,7 @@ export function InlineDiagram({
       onClick={(e) => host.current?.contains(e.target as Node) && pick(e.target as Element)}
       onKeyDown={(e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
-        if (!(e.target as Element).matches("g.entity[role=button]")) return;
+        if (!(e.target as Element).matches("[role=button]")) return;
         e.preventDefault();
         pick(e.target as Element);
       }}
