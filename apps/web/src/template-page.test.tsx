@@ -76,6 +76,12 @@ const editSource = (v: string) =>
 const writes = () => calls.filter((c) => c.method !== "GET" && c.url !== "/api/render");
 
 describe("TemplatePage", () => {
+  it("edits a Mermaid template as Mermaid", async () => {
+    templates[1] = { ...tpl("t1", "Mine"), format: "mermaid" };
+    mount(<TemplatePage id="t1" />, "/templates/t1");
+    expect(await screen.findByLabelText("Mermaid source")).toBeInTheDocument();
+  });
+
   it("saves nothing until Save, then saves name, title and source", async () => {
     mount(<TemplatePage id="t1" />, "/templates/t1");
     const name = await screen.findByLabelText("Name");

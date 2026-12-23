@@ -1,4 +1,6 @@
+import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
+import type { DiagramFormat } from "@diagrams/shared";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SourceEditor } from "./source-editor";
@@ -11,14 +13,25 @@ const stubTouch = (touch: boolean) =>
     removeEventListener: () => {},
   }));
 
-function mount(value = "ab", { touch = true, readOnly = false } = {}) {
+function mount(
+  value = "ab",
+  { touch = true, readOnly = false, format = "plantuml" as DiagramFormat } = {},
+) {
   stubTouch(touch);
   const onChange = vi.fn();
-  render(<SourceEditor value={value} onChange={onChange} readOnly={readOnly} />);
-  const content = screen.getByRole("textbox", { name: "PlantUML source" });
+  const element = (next: DiagramFormat, text: string) => (
+    <SourceEditor format={next} value={text} onChange={onChange} readOnly={readOnly} />
+  );
+  const { rerender } = render(element(format, value));
+  const name = format === "mermaid" ? "Mermaid source" : "PlantUML source";
+  const content = screen.getByRole("textbox", { name });
   const view = EditorView.findFromDOM(content) as EditorView;
-  return { content, view, onChange };
+  const show = (next: DiagramFormat, text: string) => rerender(element(next, text));
+  return { content, view, onChange, show };
 }
+/** The text of every span the highlighter gave this colour. */
+const coloured = (view: EditorView, kind: "dim" | "key" | "arrow") =>
+  [...view.contentDOM.querySelectorAll(`.cm-code-${kind}`)].map((s) => s.textContent?.trim());
 const focus = (view: EditorView) => act(() => view.focus());
 const keys = () => screen.queryByRole("toolbar", { name: "Symbols" });
 const key = (name: string) => screen.getByRole("button", { name });
@@ -99,6 +112,96 @@ describe("symbol keys", () => {
     viewport.height = 700;
     act(() => void viewport.dispatchEvent(new Event("resize")));
     await vi.waitFor(() => expect(root).toHaveStyle({ paddingBottom: "0px" }));
+  });
+});
+
+describe("Mermaid symbol keys", () => {
+  it("has its own set", () => {
+    const { view } = mount("ab", { format: "mermaid" });
+    focus(view);
+    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["[ ]", "-->", "{ }", "( )", "|", ":"].map((k) => `Insert ${k}`));
+  });
+
+  it.each([
+    ["Insert [ ]", "a[]b", 2],
+    ["Insert -->", "a-->b", 4],
+    ["Insert { }", "a{}b", 2],
+    ["Insert ( )", "a()b", 2],
+    ["Insert |", "a|b", 2],
+    ["Insert :", "a:b", 2],
+  ])("%s inserts at the cursor", (name, text, cursor) => {
+    const { view } = mount("ab", { format: "mermaid" });
+    focus(view);
+    act(() => view.dispatch({ selection: { anchor: 1 } }));
+    tap(name);
+    expect(view.state.doc.toString()).toBe(text);
+    expect(view.state.selection.main.head).toBe(cursor);
+  });
+
+  it("follows the format", () => {
+    const { view, show } = mount("ab", { format: "mermaid" });
+    focus(view);
+    show("plantuml", "ab");
+    expect(screen.queryByRole("button", { name: "Insert { }" })).not.toBeInTheDocument();
+    expect(key("Insert #")).toBeInTheDocument();
+  });
+});
+
+describe("highlighting", () => {
+  const PUML = "@startuml\nskinparam shadowing false\n[A] --> [B]\n' note\n@enduml";
+
+  it("colours PlantUML directives, keywords and arrows", () => {
+    const { view } = mount(PUML);
+    expect(coloured(view, "dim")).toEqual(["@startuml", "' note", "@enduml"]);
+    expect(coloured(view, "key")).toEqual(["skinparam shadowing false"]);
+    expect(coloured(view, "arrow")).toEqual(["-->"]);
+  });
+
+  it("colours a Mermaid flowchart", () => {
+    const source = [
+      "%% the shop",
+      "flowchart LR",
+      "  subgraph back",
+      "  UI[Web app] -->|checkout| API[API]",
+      "  API -.-> WK[my-worker]",
+      "  API ==> DB[(Orders)]",
+      "  end",
+      "  classDef hot fill:#f00",
+    ].join("\n");
+    const { view } = mount(source, { format: "mermaid" });
+    expect(coloured(view, "dim")).toEqual(["%% the shop"]);
+    expect(coloured(view, "key")).toEqual(["flowchart LR", "subgraph", "end", "classDef"]);
+    expect(coloured(view, "arrow")).toEqual(["-->|checkout|", "-.->", "==>"]);
+  });
+
+  it.each([
+    ["sequenceDiagram\n  A->>B: hi\n  B-->>A: ok\n  A-xB: no", ["->>", "-->>", "-x"]],
+    ["classDiagram\n  A <|-- B\n  C *-- D\n  E o-- F\n  G ..> H", ["<|--", "*--", "o--", "..>"]],
+    ["erDiagram\n  A ||--o{ B : has\n  C }|..|{ D : uses", ["||--o{", "}|..|{"]],
+  ])("colours the arrows of %s", (source, arrows) => {
+    const { view } = mount(source, { format: "mermaid" });
+    expect(coloured(view, "arrow")).toEqual(arrows);
+  });
+
+  it("leaves words that only look like keywords or arrows", () => {
+    const { view } = mount("flowchart TD\n  endpoint[Wait...] --- foo-xs[a - b]", {
+      format: "mermaid",
+    });
+    expect(coloured(view, "key")).toEqual(["flowchart TD"]);
+    expect(coloured(view, "arrow")).toEqual(["---"]);
+  });
+
+  it("switches with the format, without losing undo, wrapping or focus", () => {
+    const { view, show, content } = mount("flowchart LR\n  A --> B", { format: "mermaid" });
+    focus(view);
+    show("plantuml", PUML);
+    expect(coloured(view, "key")).toEqual(["skinparam shadowing false"]);
+    expect(content).toHaveAttribute("aria-label", "PlantUML source");
+    expect(content).toHaveClass("cm-lineWrapping");
+    expect(content).toHaveFocus();
+    act(() => void undo(view));
+    expect(view.state.doc.toString()).toBe("flowchart LR\n  A --> B");
   });
 });
 

@@ -817,7 +817,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
               label="Source"
               className={`min-w-0 max-md:h-[40dvh] max-md:w-full max-md:flex-none ${panel === "customize" ? "w-[300px]" : "flex-1"}`}
             >
-              <SourceEditor value={source} onChange={onChange} />
+              <SourceEditor format={diagram.format} value={source} onChange={onChange} />
             </Card>
             <Card
               label="Preview"
@@ -887,6 +887,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       </div>
       {codeSheet && (
         <CodeSheet
+          format={diagram.format}
           source={source}
           onChange={onChange}
           snap={snap}

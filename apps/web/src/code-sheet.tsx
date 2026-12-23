@@ -1,6 +1,8 @@
+import type { DiagramFormat } from "@diagrams/shared";
 import { type ReactNode, useRef } from "react";
 import { flushSync } from "react-dom";
 import { SourceEditor, type SourceEditorHandle } from "./source-editor";
+import { LANGUAGES } from "./source-languages";
 import { BottomSheet, Icon, IconButton } from "./ui";
 import { useVisualViewport } from "./use-visual-viewport";
 
@@ -20,13 +22,14 @@ export const FULL = 2;
 const firstLine = (source: string) =>
   source.split("\n").find((line) => line.trim() && !line.startsWith("@start")) ?? "";
 
-const lineCount = (source: string) => {
+const lineCount = (source: string, format: DiagramFormat) => {
   const n = source.trimEnd().split("\n").length;
-  return `PlantUML, ${n} line${n === 1 ? "" : "s"}`;
+  return `${LANGUAGES[format].label}, ${n} line${n === 1 ? "" : "s"}`;
 };
 
 /** The phone's source editor: a sheet over the diagram, which stays usable. */
 export function CodeSheet({
+  format,
   source,
   onChange,
   snap,
@@ -35,6 +38,7 @@ export function CodeSheet({
   saveState,
   notices,
 }: {
+  format: DiagramFormat;
   source: string;
   onChange: (source: string) => void;
   snap: number;
@@ -76,7 +80,7 @@ export function CodeSheet({
         </span>
         {peek ? (
           <>
-            <span className="text-xs text-muted">{lineCount(source)}</span>
+            <span className="text-xs text-muted">{lineCount(source, format)}</span>
             <button
               type="button"
               className="relative ml-auto flex h-8 items-center gap-1.5 rounded-pill bg-accent-soft px-3 text-[13px] font-semibold text-accent-fg after:absolute after:-inset-y-1.5 after:inset-x-0"
@@ -103,7 +107,7 @@ export function CodeSheet({
       {snap === FULL && <div className="shrink-0 px-3">{notices}</div>}
       {/* Always mounted: Edit focuses it at once, and its undo history survives collapsing. */}
       <div hidden={peek} className="min-h-0 flex-1 border-t border-line">
-        <SourceEditor ref={editor} value={source} onChange={onChange} />
+        <SourceEditor ref={editor} format={format} value={source} onChange={onChange} />
       </div>
     </BottomSheet>
   );

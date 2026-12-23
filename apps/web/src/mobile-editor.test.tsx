@@ -101,6 +101,15 @@ afterEach(() => {
 });
 
 describe("mobile editor", () => {
+  it("names the format of a Mermaid diagram on the code sheet", async () => {
+    const mermaid = { ...diagram(1, "flowchart LR\n  A --> B"), format: "mermaid" };
+    fetchMock.mockImplementationOnce(() => json(200, mermaid));
+    await mount();
+    expect(within(sheet()).getByText("Mermaid, 2 lines")).toBeInTheDocument();
+    press("Edit");
+    expect(screen.getByRole("textbox", { name: "Mermaid source" })).toHaveFocus();
+  });
+
   it("shows the diagram with the code sheet peeking at the first line", async () => {
     await mount();
     expect(screen.getByRole("group", { name: "Rendered diagram" })).toHaveTextContent("ok");

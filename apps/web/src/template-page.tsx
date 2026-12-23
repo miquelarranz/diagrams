@@ -425,7 +425,12 @@ function TemplateEditor({
       )}
       <div className="flex min-h-0 flex-1 gap-4 max-md:contents">
         <Card label="Source" className="min-w-0 flex-1 max-md:order-3 max-md:min-h-[220px]">
-          <SourceEditor value={source} onChange={setSource} readOnly={readOnly} />
+          <SourceEditor
+            format={template.format}
+            value={source}
+            onChange={setSource}
+            readOnly={readOnly}
+          />
         </Card>
         <Card
           label="Preview"
