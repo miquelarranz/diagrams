@@ -33,6 +33,9 @@ const rowClass =
 // Touch has no hover: on a phone they are always shown, at tap-target size.
 const actionClass =
   "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 max-md:size-11 max-md:shrink-0 max-md:opacity-100";
+// The tag makes way for the menu button whenever that one shows (not on a phone: it is below).
+const tagClass =
+  "flex md:ml-auto md:group-hover:invisible md:group-focus-within:invisible md:group-has-data-[state=open]:invisible";
 // 16 px text keeps phones from zooming into a focused field.
 const fieldClass =
   "h-6 w-full rounded-row border border-accent-fg bg-card px-1.5 text-[13.5px] text-ink outline-none max-md:h-9 max-md:text-base";
@@ -206,12 +209,12 @@ export function LibraryTree({
     </form>
   );
 
-  const rowMenu = (label: string, item: Item, name: string) => (
+  const rowMenu = (label: string, item: Item, name: string, className = "") => (
     <Menu
       // Rename moves focus into the inline field; do not hand it back to the trigger.
       onCloseAutoFocus={(e) => editing && e.preventDefault()}
       trigger={
-        <IconButton label={label} className={`size-6 ${actionClass}`}>
+        <IconButton label={label} className={`size-6 ${actionClass} ${className}`}>
           <Icon name="dots" />
         </IconButton>
       }
@@ -311,14 +314,25 @@ export function LibraryTree({
                 onClick={() => onSelect(d.id)}
               >
                 <Icon name="diagram" className="shrink-0 text-accent-fg" />
-                <span className="truncate">{d.title}</span>
-                {showFormats && (
-                  <span className="ml-auto flex pl-1">
-                    <FormatTag format={d.format} />
+                {/* On a phone the tag goes under the name, which keeps the row's whole width. */}
+                <span className="flex min-w-0 flex-1 items-center gap-2 max-md:flex-col max-md:items-start max-md:gap-0 max-md:leading-tight">
+                  <span className="max-w-full truncate" title={d.title}>
+                    {d.title}
                   </span>
-                )}
+                  {showFormats && (
+                    <span className={tagClass}>
+                      <FormatTag format={d.format} />
+                    </span>
+                  )}
+                </span>
               </button>
-              {rowMenu(`Actions for ${d.title}`, item, d.title)}
+              {/* Beside a tag the menu button lies over it, so the tag sits at the row's edge. */}
+              {rowMenu(
+                `Actions for ${d.title}`,
+                item,
+                d.title,
+                showFormats ? "md:absolute md:right-1.5" : "",
+              )}
             </>
           )}
         </li>

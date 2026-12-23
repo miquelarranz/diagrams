@@ -1,5 +1,6 @@
 import type { DiagramFormat, Template } from "@diagrams/shared";
 import { useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 import { Link } from "wouter";
 import { listTemplates } from "./api";
 import { FORMATS, lastFormat, useFormatChoice } from "./format";
@@ -138,6 +139,7 @@ export function EmptyState({
   /** On a phone both buttons open the New sheet. */
   onOpenSheet?: () => void;
 }) {
+  const picked = useRef(false);
   const sheet = onOpenSheet && { "aria-haspopup": "dialog" as const, onClick: onOpenSheet };
   const newDiagram = (
     <Button variant="primary" className="max-md:min-h-11" {...sheet}>
@@ -170,11 +172,19 @@ export function EmptyState({
           <>
             <Menu
               align="start"
-              // The name field takes focus.
-              onCloseAutoFocus={(e) => e.preventDefault()}
+              // After a pick the name field takes focus; after Escape it returns to the button.
+              onCloseAutoFocus={(e) => {
+                if (picked.current) e.preventDefault();
+                picked.current = false;
+              }}
               trigger={newDiagram}
             >
-              <FormatItems onPick={(format) => afterMenu(() => onNewDiagram(format))} />
+              <FormatItems
+                onPick={(format) => {
+                  picked.current = true;
+                  afterMenu(() => onNewDiagram(format));
+                }}
+              />
             </Menu>
             <Menu align="start" trigger={fromTemplate}>
               <TemplateItems onPick={onTemplate} />

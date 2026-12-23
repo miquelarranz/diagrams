@@ -140,6 +140,16 @@ describe("empty state", () => {
     expect(await screen.findByRole("menuitem", { name: tpl?.name ?? "" })).toBeInTheDocument();
   });
 
+  it("gives focus back to New diagram when its menu is closed with Escape", async () => {
+    mockApi();
+    render(<App />);
+    const button = await screen.findByRole("button", { name: "New diagram" });
+    await userEvent.click(button);
+    await screen.findByRole("menuitem", { name: "Mermaid" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
   it("shows again after the open diagram is deleted", async () => {
     window.history.replaceState(null, "", `/d/${D1}`);
     mockApi([diagram]);
