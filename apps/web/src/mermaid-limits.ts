@@ -32,7 +32,19 @@ const LIMITS: Record<string, Limit> = {
 /** A packet field is a few characters of source however many bits it covers. */
 const MAX_PACKET_BITS = 50_000;
 
+/** `space:N`, `id:N` and `columns N` are cells, which a few characters can ask millions of. */
+const MAX_BLOCK_CELLS = 1000;
+
 const LINK = /-{2,}>{0,2}|->>?|-\.|\.{2}|={2,}>?/g;
+
+function blockCells(source: string): number {
+  let cells = 0;
+  // Labels are quoted, and may hold a time or a ratio.
+  for (const [, count] of source.replace(/"[^"]*"/g, '""').matchAll(/(?::|\bcolumns)\s*(\d+)/g)) {
+    cells += Number(count);
+  }
+  return cells;
+}
 
 function packetBits(source: string): number {
   let end = 0;
@@ -59,5 +71,8 @@ export function assertDrawable(type: string | undefined, source: string): void {
   }
   if (type === "packet" && packetBits(source) > MAX_PACKET_BITS) {
     throw new Error(`Diagram too large to draw: more than ${MAX_PACKET_BITS} bits`);
+  }
+  if (type === "block" && blockCells(source) > MAX_BLOCK_CELLS) {
+    throw new Error(`Diagram too large to draw: more than ${MAX_BLOCK_CELLS} block cells`);
   }
 }

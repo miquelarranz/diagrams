@@ -39,6 +39,21 @@ describe("assertDrawable", () => {
     expect(() => assertDrawable(type, source)).not.toThrow();
   });
 
+  it.each([
+    "block-beta\n  columns 1\n  a\n  space:3000000\n  b",
+    "block-beta\n  a:3000000",
+    "block-beta\n  block:group : 3000000\n    a\n  end",
+    "block-beta\n  columns 3000000\n  a",
+    `block-beta\n${lines(20, () => "  space:90")}`,
+  ])("refuses a short block source that stands for a huge drawing: %s", (source) => {
+    expect(() => assertDrawable("block", source)).toThrow(/too large/i);
+  });
+
+  it("accepts block widths and spaces of an ordinary size", () => {
+    const source = `block-beta\n  columns 3\n  a["at 12:3000"] space:2 b:3\n  style a stroke-width:4px`;
+    expect(() => assertDrawable("block", source)).not.toThrow();
+  });
+
   it("refuses a short packet source that stands for a huge drawing", () => {
     for (const source of ['packet\n0-2000000: "x"', `packet\n${lines(20, () => '+9000: "x"')}`]) {
       expect(() => assertDrawable("packet", source)).toThrow(/too large/i);
