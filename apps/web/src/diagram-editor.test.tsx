@@ -12,6 +12,8 @@ import {
 import { emit } from "./live";
 
 vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
+const drawMermaid = vi.hoisted(() => vi.fn());
+vi.mock("./mermaid-renderer", () => ({ renderMermaid: drawMermaid }));
 
 const diagram = (version: number, source: string) => ({
   id: "d1",
@@ -806,5 +808,71 @@ describe("DiagramEditor", () => {
         expect(saveAs()).toBeDisabled();
       });
     });
+  });
+});
+
+describe("DiagramEditor with a Mermaid diagram", () => {
+  const mermaidSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" id="m1"><style>#m1 rect{fill:red}</style><g class="cluster"><rect data-testid="shape"/></g></svg>';
+  const serve = (source: string) =>
+    mockFetch((m, url, body) => {
+      if (url.endsWith("/diagrams/d1") && m === "GET")
+        return json(200, { ...diagram(1, source), format: "mermaid" });
+      if (m === "PUT") return json(200, { ...diagram(2, body.source), format: "mermaid" });
+      return null;
+    });
+  const preview = () => screen.getByRole("group", { name: "Rendered diagram" });
+
+  const edit = (text: string) =>
+    fireEvent.change(screen.getByLabelText("Mermaid source"), { target: { value: text } });
+
+  beforeEach(() => {
+    drawMermaid.mockReset();
+    drawMermaid.mockResolvedValue(mermaidSvg);
+  });
+
+  it("draws in the browser as you type, with the drawing's styles", async () => {
+    const fn = serve("flowchart TD");
+    mount();
+    await flush(0);
+    edit("flowchart TD\nA-->B");
+    await flush(RENDER_DELAY_MS);
+    expect(drawMermaid).toHaveBeenLastCalledWith("flowchart TD\nA-->B", expect.any(AbortSignal));
+    expect(preview().querySelector("style")?.textContent).toContain("#m1 rect");
+    expect(fn.mock.calls.some(([u]) => String(u).endsWith("/render"))).toBe(false);
+    expect(screen.getByRole("button", { name: "SVG" })).toBeEnabled();
+  });
+
+  it("shows the parser's message and keeps the last good preview", async () => {
+    serve("flowchart TD");
+    mount();
+    await flush(0);
+    drawMermaid.mockRejectedValue(new Error("Parse error on line 2:"));
+    edit("flowchart TD\nA--");
+    await flush(RENDER_DELAY_MS);
+    expect(screen.getByRole("alert")).toHaveTextContent("Parse error on line 2:");
+    expect(preview().querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "SVG" })).toBeDisabled();
+  });
+
+  it("says there is nothing to render for an empty source", async () => {
+    serve("");
+    mount();
+    await flush(0);
+    expect(screen.getByText("Nothing to render yet.")).toBeInTheDocument();
+    expect(drawMermaid).not.toHaveBeenCalled();
+  });
+
+  it("offers no click to style, which only knows PlantUML drawings", async () => {
+    serve("flowchart TD");
+    mount();
+    await flush(RENDER_DELAY_MS);
+    expect(screen.queryByText("Click an element to style it")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("shape"));
+    await flush(0);
+    expect(screen.getByRole("button", { name: /Customize/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 });

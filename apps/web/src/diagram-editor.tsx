@@ -17,15 +17,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import {
-  ApiError,
-  createTheme,
-  getDiagram,
-  listThemes,
-  renderSvg,
-  restoreRevision,
-  saveDiagram,
-} from "./api";
+import { ApiError, createTheme, getDiagram, listThemes, restoreRevision, saveDiagram } from "./api";
 import { CodeSheet, FULL, PEEK } from "./code-sheet";
 import { CustomizePanel } from "./customize-panel";
 import { clearDraft, readDraft, writeDraft } from "./draft";
@@ -36,6 +28,7 @@ import { type DiagramElement, InlineDiagram } from "./inline-diagram";
 import { onLiveChange } from "./live";
 import { PanZoom } from "./pan-zoom";
 import { PreviewToolbar, useExport } from "./preview-toolbar";
+import { renderDiagram } from "./render-diagram";
 import { SaveThemeDialog } from "./save-theme-dialog";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
@@ -274,6 +267,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   // The diagram's own theme as the editor sees it; `themeDirty` marks a change not saved yet.
   const [themeId, setThemeId] = useState<string | null>(null);
   const theme = useRef<string | null>(null);
+  /** Chooses the renderer; set when the diagram loads and fixed from then on. */
+  const format = useRef<Diagram["format"]>("plantuml");
   const themeDirty = useRef(false);
   // The diagram's own style as the editor sees it; `styleDirty` marks a change not saved yet.
   const [style, setStyle] = useState<Style>({});
@@ -300,7 +295,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       setPreviewBlob(null);
       return;
     }
-    renderSvg(text, ctl.signal, { themeId: theme.current, style: styleRef.current })
+    const look = { themeId: theme.current, style: styleRef.current };
+    renderDiagram(format.current, text, ctl.signal, look)
       .then(async (blob) => {
         const svg = await blob.text();
         if (ctl.signal.aborted) return;
@@ -381,6 +377,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     getDiagram(id)
       .then((d) => {
         if (!live) return;
+        format.current = d.format;
         version.current = d.version;
         theme.current = d.themeId;
         styleRef.current = d.style;
@@ -567,6 +564,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   if (loadError) return <p role="alert">Could not load the diagram.</p>;
   if (!diagram) return null;
 
+  const mermaid = diagram.format === "mermaid";
   const applied = themeOf(themes, diagram.format, themeId);
   const changes = Object.keys(style).length;
   const toggle = (name: "customize" | "history") => setPanel((p) => (p === name ? null : name));
@@ -721,14 +719,19 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     </>
   );
 
+  const errorClass = `border-b border-line px-4 py-2 text-[13px] text-danger ${
+    mermaid ? "max-h-32 shrink-0 overflow-auto whitespace-pre-wrap break-words font-mono" : ""
+  }`;
   const diagramView = preview ? (
     <InlineDiagram
       svg={preview.svg}
+      keepStyle={mermaid}
       // On a phone PanZoom does the fitting.
       fit={!mobile && fit}
       selected={selected?.name ?? null}
-      onSelect={onElement}
-      onUnsupported={() => setPanel("customize")}
+      // Click to style reads PlantUML drawings only.
+      onSelect={mermaid ? () => {} : onElement}
+      onUnsupported={() => !mermaid && setPanel("customize")}
     >
       {(frame) =>
         selected &&
@@ -783,7 +786,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         {mobile ? (
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-line bg-card">
             {renderError && (
-              <p role="alert" className="border-b border-line px-4 py-2 text-[13px] text-danger">
+              <p role="alert" className={errorClass}>
                 {renderError}
               </p>
             )}
@@ -824,7 +827,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
               className="min-w-0 flex-[1.05] max-md:h-[55dvh] max-md:flex-none"
               actions={
                 <div className="ml-auto flex items-center gap-3">
-                  {preview && panel === null && (
+                  {preview && panel === null && !mermaid && (
                     <span className="text-[12px] text-muted">Click an element to style it</span>
                   )}
                   <PreviewToolbar
@@ -839,10 +842,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             >
               <div className="flex h-full flex-col overflow-auto">
                 {renderError && (
-                  <p
-                    role="alert"
-                    className="border-b border-line px-4 py-2 text-[13px] text-danger"
-                  >
+                  <p role="alert" className={errorClass}>
                     {renderError}
                   </p>
                 )}

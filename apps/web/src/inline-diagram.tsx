@@ -45,6 +45,8 @@ const find = (host: Element, name: string) =>
 
 interface Props {
   svg: string;
+  /** The drawing styles itself with a style sheet (Mermaid). */
+  keepStyle?: boolean;
   /** Scale down to the card's width. */
   fit: boolean;
   /** The name of the selected element. */
@@ -57,14 +59,22 @@ interface Props {
 }
 
 /** The rendered SVG inline in the page, so that its components can be clicked. */
-export function InlineDiagram({ svg, fit, selected, onSelect, onUnsupported, children }: Props) {
+export function InlineDiagram({
+  svg,
+  keepStyle = false,
+  fit,
+  selected,
+  onSelect,
+  onUnsupported,
+  children,
+}: Props) {
   const wrapper = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
 
   useLayoutEffect(() => {
     const el = host.current as HTMLDivElement;
-    el.replaceChildren(sanitizeSvg(svg));
+    el.replaceChildren(sanitizeSvg(svg, { keepStyle }));
     const root = el.querySelector("svg");
     if (root) {
       root.setAttribute("preserveAspectRatio", "xMidYMid meet");
@@ -76,7 +86,7 @@ export function InlineDiagram({ svg, fit, selected, onSelect, onUnsupported, chi
       g.setAttribute("aria-label", `Style ${read(g).label}`);
       g.classList.add("cursor-pointer");
     }
-  }, [svg]);
+  }, [svg, keepStyle]);
 
   useLayoutEffect(() => {
     const root = host.current?.querySelector("svg");
@@ -148,7 +158,7 @@ export function InlineDiagram({ svg, fit, selected, onSelect, onUnsupported, chi
         ref={host}
         role="group"
         aria-label="Rendered diagram"
-        className="overflow-hidden rounded-row bg-paper"
+        className="overflow-hidden rounded-row bg-paper [contain:paint]"
       />
       {frame && children?.(frame)}
     </div>

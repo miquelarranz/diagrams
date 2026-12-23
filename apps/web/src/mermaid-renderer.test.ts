@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MAX_EDGES, MAX_TEXT_SIZE, RENDER_TIMEOUT_MS, renderMermaid } from "./mermaid-renderer";
+
+const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
+vi.mock("mermaid", () => ({ default: mermaid }));
+
+const SVG = (id: string, inner = '<g class="node"><text>A</text></g>') =>
+  `<svg id="${id}" width="100%" style="max-width: 120px; background-color: white;" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"><style>#${id}{fill:red;}</style>${inner}</svg>`;
+
+beforeEach(() => {
+  mermaid.render.mockReset();
+  mermaid.render.mockImplementation(async (id: string) => ({ svg: SVG(id) }));
+});
+
+describe("renderMermaid", () => {
+  it("configures mermaid strictly and keeps a source from loosening it", async () => {
+    await renderMermaid("flowchart TD\nA-->B");
+    const config = mermaid.initialize.mock.calls[0]?.[0];
+    expect(config).toMatchObject({
+      startOnLoad: false,
+      securityLevel: "strict",
+      htmlLabels: false,
+      flowchart: { htmlLabels: false },
+      maxTextSize: MAX_TEXT_SIZE,
+      maxEdges: MAX_EDGES,
+      suppressErrorRendering: true,
+    });
+    expect(config.secure).toEqual(
+      expect.arrayContaining(["secure", "securityLevel", "maxTextSize", "maxEdges", "htmlLabels"]),
+    );
+  });
+
+  it("returns a sanitised SVG with its style sheet and a size in pixels", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({
+      svg: SVG(id, '<script>alert(1)</script><a href="https://evil.example"><text>x</text></a>'),
+    }));
+    const svg = await renderMermaid("flowchart TD\nA-->B");
+    expect(svg).toContain("<style");
+    expect(svg).toMatch(/width="120"/);
+    expect(svg).toMatch(/height="80"/);
+    expect(svg).not.toMatch(/max-width|alert|evil/);
+    expect(new DOMParser().parseFromString(svg, "image/svg+xml").querySelector("parsererror")).toBe(
+      null,
+    );
+  });
+
+  it("draws each diagram under its own id and leaves nothing behind in the page", async () => {
+    await renderMermaid("flowchart TD\nA-->B");
+    await renderMermaid("flowchart TD\nA-->B");
+    const [first, second] = mermaid.render.mock.calls;
+    expect(first?.[0]).not.toBe(second?.[0]);
+    expect(document.body.childElementCount).toBe(0);
+  });
+
+  it("passes the parser's message on, with the line", async () => {
+    mermaid.render.mockRejectedValue(new Error("Parse error on line 3:\n...\nExpecting 'SPACE'"));
+    await expect(renderMermaid("x")).rejects.toThrow(/Parse error on line 3:/);
+    mermaid.render.mockRejectedValue(
+      Object.assign(new Error("Lexical error"), { hash: { loc: { first_line: 4 } } }),
+    );
+    await expect(renderMermaid("x")).rejects.toThrow("Line 4: Lexical error");
+    expect(document.body.childElementCount).toBe(0);
+  });
+
+  it("says why a picture did not load", async () => {
+    mermaid.render.mockRejectedValue(
+      new DOMException("The source image cannot be decoded.", "EncodingError"),
+    );
+    await expect(renderMermaid("x")).rejects.toThrow(/other sites are blocked/);
+  });
+
+  it("refuses a source over the size limit without drawing it", async () => {
+    await expect(renderMermaid("a".repeat(MAX_TEXT_SIZE + 1))).rejects.toThrow(/too large/);
+    expect(mermaid.render).not.toHaveBeenCalled();
+  });
+
+  it("gives up on a render that does not finish", async () => {
+    vi.useFakeTimers();
+    try {
+      mermaid.render.mockReturnValue(new Promise(() => {}));
+      const result = expect(renderMermaid("flowchart TD")).rejects.toThrow(/took longer/);
+      await vi.advanceTimersByTimeAsync(RENDER_TIMEOUT_MS + 1);
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not draw a source that was replaced before its turn", async () => {
+    const ctl = new AbortController();
+    ctl.abort();
+    await expect(renderMermaid("flowchart TD", ctl.signal)).rejects.toThrow();
+    expect(mermaid.render).not.toHaveBeenCalled();
+  });
+});

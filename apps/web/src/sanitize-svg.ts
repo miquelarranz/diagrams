@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { declarations, scopeCss } from "./sanitize-css";
 
 const purify = DOMPurify(window);
 
@@ -15,14 +16,28 @@ purify.addHook("uponSanitizeAttribute", (_node, data) => {
 });
 
 /**
- * PlantUML's SVG made safe to put in the page: the source is the user's (or an agent's), so scripts,
- * event handlers, outside references and style sheets (which would restyle the app) are dropped.
+ * A rendered SVG made safe to put in the page: the source is the user's (or an agent's), so scripts,
+ * event handlers and outside references are dropped. Style sheets would restyle the app, so they are
+ * dropped too, unless `keepStyle` (Mermaid draws with one): then they are confined to the drawing.
  */
-export function sanitizeSvg(svg: string): Node {
+export function sanitizeSvg(svg: string, { keepStyle = false } = {}): Node {
   const fragment = purify.sanitize(svg, {
     USE_PROFILES: { svg: true, svgFilters: true },
-    FORBID_TAGS: ["style", "foreignObject"],
+    FORBID_TAGS: keepStyle ? ["foreignObject"] : ["style", "foreignObject"],
     RETURN_DOM_FRAGMENT: true,
-  });
-  return fragment as unknown as Node;
+  }) as unknown as DocumentFragment;
+  if (keepStyle) confine(fragment);
+  return fragment;
+}
+
+function confine(fragment: DocumentFragment): void {
+  const id = fragment.querySelector("svg")?.getAttribute("id") ?? "";
+  for (const style of fragment.querySelectorAll("style")) {
+    const css = /^[\w-]+$/.test(id) ? scopeCss(style.textContent ?? "", id) : "";
+    if (css) style.textContent = css;
+    else style.remove();
+  }
+  for (const el of fragment.querySelectorAll("[style]")) {
+    el.setAttribute("style", declarations(el.getAttribute("style") ?? ""));
+  }
 }
