@@ -80,7 +80,9 @@ export function StyleRow({
               </IconButton>
             </span>
           ) : (
-            <span className="w-[34px] shrink-0 text-right text-[11px] text-muted">{layer.tag}</span>
+            <span className="w-[34px] shrink-0 text-right text-[11px] text-muted max-md:w-11">
+              {layer.tag}
+            </span>
           ))}
       </div>
       {error && (
@@ -141,14 +143,16 @@ export function ColorRow({
       layer={layer}
       disabled={disabled}
     >
-      <span
-        className="relative size-[22px] shrink-0 rounded-[6px] border border-line"
-        style={{ background: value ?? (layer && setting.default) }}
-      >
+      {/* The picker covers the whole cell, which is bigger than the swatch on a phone. */}
+      <span className="relative flex size-[22px] shrink-0 items-center justify-center in-data-touch:size-11">
+        <span
+          className="size-[22px] rounded-[6px] border border-line"
+          style={{ background: value ?? (layer && setting.default) }}
+        />
         <input
           type="color"
           aria-label={`Pick ${setting.label}`}
-          className="absolute inset-0 size-full cursor-pointer opacity-0 in-data-touch:-inset-2 in-data-touch:size-[38px]"
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
           value={(value ?? setting.default).toLowerCase()}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
@@ -160,7 +164,7 @@ export function ColorRow({
         aria-invalid={!!error}
         spellCheck={false}
         placeholder={layer ? setting.default : "Default"}
-        className="w-[76px] rounded-row border border-transparent bg-card px-1.5 py-1 font-mono text-xs text-ink-2 in-data-touch:h-10 in-data-touch:w-[88px] in-data-touch:text-base placeholder:text-muted hover:border-line focus-visible:outline-2 focus-visible:outline-accent aria-[invalid=true]:border-danger"
+        className="w-[76px] rounded-row border border-transparent bg-card px-1.5 py-1 font-mono text-xs text-ink-2 in-data-touch:h-11 in-data-touch:w-[88px] in-data-touch:text-base placeholder:text-muted hover:border-line focus-visible:outline-2 focus-visible:outline-accent aria-[invalid=true]:border-danger"
         value={draft ?? value ?? ""}
         disabled={disabled}
         onChange={(e) => type(e.target.value.trim())}

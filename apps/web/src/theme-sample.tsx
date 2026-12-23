@@ -73,13 +73,19 @@ export function ThemeSample({ preamble, type }: { preamble: string; type: Sample
     };
   }, [preamble, type]);
   return (
-    <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 overflow-auto bg-paper p-4">
+    <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 overflow-auto bg-paper p-4 max-md:min-h-0 max-md:p-2">
       {error && (
         <p role="alert" className="text-[13px] text-danger">
           {error}
         </p>
       )}
-      {url && <img src={url} alt="Theme sample" className="max-w-full" />}
+      {url && (
+        <img
+          src={url}
+          alt="Theme sample"
+          className="max-w-full max-md:min-h-0 max-md:object-contain"
+        />
+      )}
     </div>
   );
 }

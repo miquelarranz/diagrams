@@ -285,32 +285,32 @@ function Shell({
         </header>
         <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6 max-md:px-3 max-md:pb-3">
           <UnsavedContext.Provider value={setDirty}>
-            <Switch>
-              <Route path="/settings">
-                <SettingsPage />
-              </Route>
-              <Route path="/themes/new">
-                <NewThemePage />
-              </Route>
-              <Route path="/themes/:id">{(p) => <ThemePage id={decodeURIComponent(p.id)} />}</Route>
-              <Route path="/d/:id">
-                {(p) => (
-                  <EditorShellContext.Provider value={editorShell}>
-                    <DiagramEditor key={p.id} id={p.id} fallback={emptyState} />
-                  </EditorShellContext.Provider>
-                )}
-              </Route>
-              <Route path="/templates/new">
-                <NewTemplate />
-              </Route>
-              <Route path="/templates/:id">
-                {(p) => <TemplatePage id={decodeURIComponent(p.id)} />}
-              </Route>
-              <Route path="/templates">
-                <TemplatesSection />
-              </Route>
-              <Route>{emptyState}</Route>
-            </Switch>
+            <EditorShellContext.Provider value={editorShell}>
+              <Switch>
+                <Route path="/settings">
+                  <SettingsPage />
+                </Route>
+                <Route path="/themes/new">
+                  <NewThemePage />
+                </Route>
+                <Route path="/themes/:id">
+                  {(p) => <ThemePage id={decodeURIComponent(p.id)} />}
+                </Route>
+                <Route path="/d/:id">
+                  {(p) => <DiagramEditor key={p.id} id={p.id} fallback={emptyState} />}
+                </Route>
+                <Route path="/templates/new">
+                  <NewTemplate />
+                </Route>
+                <Route path="/templates/:id">
+                  {(p) => <TemplatePage id={decodeURIComponent(p.id)} />}
+                </Route>
+                <Route path="/templates">
+                  <TemplatesSection />
+                </Route>
+                <Route>{emptyState}</Route>
+              </Switch>
+            </EditorShellContext.Provider>
           </UnsavedContext.Provider>
         </main>
       </div>

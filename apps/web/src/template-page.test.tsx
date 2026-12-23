@@ -6,6 +6,7 @@ import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { NewTemplate, TemplatePage } from "./template-page";
 import { UnsavedContext } from "./unsaved";
+import { MOBILE_QUERY } from "./use-mobile";
 
 vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
 
@@ -181,6 +182,63 @@ describe("TemplatePage", () => {
   it("says so for an unknown id", async () => {
     mount(<TemplatePage id="zzz" />, "/templates/zzz");
     expect(await screen.findByText("This template does not exist.")).toBeInTheDocument();
+  });
+});
+
+describe("TemplatePage on a phone", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === MOBILE_QUERY,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  });
+  const openDetails = () => userEvent.click(screen.getByRole("button", { name: "Details" }));
+  const more = async (item: string) => {
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+  };
+
+  it("collapses the details to a row and still saves", async () => {
+    mount(<TemplatePage id="t1" />, "/templates/t1");
+    await screen.findByRole("heading", { name: "Mine" });
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    await openDetails();
+    expect(screen.getByLabelText("Name")).toHaveValue("Mine");
+    editSource("changed");
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    expect(dirtyCalls.at(-1)).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByText("Saved")).toBeInTheDocument());
+    expect(writes()[0]?.body).toMatchObject({ source: "changed" });
+  });
+
+  it("opens the details to show a name conflict", async () => {
+    conflictOnPatch = true;
+    mount(<TemplatePage id="t1" />, "/templates/t1");
+    await screen.findByRole("heading", { name: "Mine" });
+    editSource("changed");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("A template with this name already exists")).toBeInTheDocument();
+  });
+
+  it("keeps Delete and New diagram from this in a menu", async () => {
+    mount(<TemplatePage id="t1" />, "/templates/t1");
+    await screen.findByRole("heading", { name: "Mine" });
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    await more("Delete");
+    expect(screen.getByText(/not changed/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await more("New diagram from this");
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]).toMatchObject({ method: "POST", url: "/api/diagrams" });
+  });
+
+  it("offers Duplicate and no Save for a built-in", async () => {
+    mount(<TemplatePage id="component" />, "/templates/component");
+    await screen.findByRole("heading", { name: "Component" });
+    expect(screen.getByRole("button", { name: "Duplicate" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 });
 

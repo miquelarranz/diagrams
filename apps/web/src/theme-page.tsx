@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import * as api from "./api";
+import { MobileHeader } from "./mobile-header";
 import { StylePanel } from "./style-panel";
 import { type SampleType, ThemeSample } from "./theme-sample";
 import {
@@ -22,12 +23,14 @@ import {
   Field,
   Icon,
   inputClass,
+  MenuItem,
   Segmented,
   Select,
   SelectItem,
   Toggle,
 } from "./ui";
 import { useUnsavedGuard } from "./unsaved";
+import { useIsMobile } from "./use-mobile";
 
 const countLabel = (n: number) => `Used by ${n} diagram${n === 1 ? "" : "s"}`;
 
@@ -64,13 +67,17 @@ function StyleCard({
   readOnly: boolean;
 }) {
   const [tab, setTab] = useState("visual");
+  const mobile = useIsMobile();
   const { style, kept } = parsePreamble(preamble);
   const keptLines = kept.split("\n").filter((l) => l.trim()).length;
   const change = (next: Style) => onChange(buildPreamble(next, kept));
   return (
-    <Card label="Style" className="min-h-0">
-      <div className="flex h-full min-h-0 flex-col">
-        <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 border-b border-line px-4 max-md:h-auto max-md:flex-wrap max-md:py-2">
+    <Card
+      label="Style"
+      className="min-h-0 max-md:order-3 max-md:min-h-[220px] max-md:flex-1 max-md:[&>header]:hidden"
+    >
+      <div data-touch={mobile || undefined} className="flex h-full min-h-0 flex-col">
+        <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 border-b border-line px-4 max-md:h-auto max-md:px-2 max-md:py-1.5">
           <Segmented
             label="Style editor"
             value={tab}
@@ -80,7 +87,7 @@ function StyleCard({
               { value: "code", label: "Code" },
             ]}
           />
-          <span className="text-xs text-muted">Everything here becomes PlantUML</span>
+          <span className="text-xs text-muted max-md:hidden">Everything here becomes PlantUML</span>
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
           {tab === "visual" ? (
@@ -91,7 +98,7 @@ function StyleCard({
             <textarea
               aria-label="Theme preamble"
               spellCheck={false}
-              className="block h-full min-h-[240px] w-full resize-none bg-card p-4 font-mono text-[13px] leading-[22px] text-ink focus-visible:outline-none"
+              className="block h-full min-h-[240px] w-full resize-none bg-card p-4 font-mono text-[13px] leading-[22px] text-ink focus-visible:outline-none max-md:min-h-0 max-md:text-base"
               value={preamble}
               onChange={(e) => onChange(e.target.value)}
             />
@@ -103,7 +110,7 @@ function StyleCard({
             <span>{keptNote(keptLines, readOnly)}</span>
             <button
               type="button"
-              className="ml-auto shrink-0 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-accent"
+              className="ml-auto shrink-0 font-semibold text-accent-fg max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-accent"
               onClick={() => setTab("code")}
             >
               View in Code
@@ -120,7 +127,7 @@ function SampleCard({ preamble }: { preamble: string }) {
   return (
     <Card
       label="Live sample"
-      className="min-h-0"
+      className="min-h-0 max-md:order-1 max-md:h-[max(200px,30dvh)] max-md:shrink-0 max-md:[&>header]:py-0.5 max-md:[&>header]:pr-1.5"
       actions={
         <Segmented
           label="Sample diagram type"
@@ -147,7 +154,9 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
   const [problem, setProblem] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(true);
+  const mobile = useIsMobile();
+  // On a phone the details are one row until asked for.
+  const [detailsOpen, setDetailsOpen] = useState(!mobile);
   const readOnly = theme.builtin;
 
   const dirty = !readOnly && (name !== theme.name || preamble !== theme.preamble);
@@ -201,6 +210,7 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
 
   const onSave = () => {
     setTried(true);
+    if (errors.name) setDetailsOpen(true);
     if (invalid) return;
     save.mutate();
   };
@@ -208,47 +218,96 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
   const state = save.isPending ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 max-md:h-auto">
-      <div className="flex shrink-0 items-center gap-3.5 max-md:flex-wrap">
-        <h2 className="truncate text-lg font-semibold text-ink">{theme.name}</h2>
-        <Badge tone="accent">Theme</Badge>
-        {!readOnly && (
-          <span
-            role="status"
-            className={`flex items-center gap-1 text-[12.5px] font-medium ${dirty ? "text-muted" : "text-success"}`}
-          >
-            {!dirty && !save.isPending && <Icon name="check" size={13} />}
-            {state}
-          </span>
-        )}
-        <span className="ml-auto flex items-center gap-2">
-          {readOnly ? (
-            <Button onClick={() => duplicate.mutate()} disabled={duplicate.isPending}>
-              Duplicate
-            </Button>
-          ) : (
-            <>
-              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-                Delete
+    <div className="flex h-full min-h-0 flex-col gap-4 max-md:gap-2.5">
+      {mobile ? (
+        <MobileHeader
+          title={theme.name}
+          status={
+            readOnly ? (
+              <p className="text-xs text-muted">Built-in theme</p>
+            ) : (
+              <span
+                role="status"
+                className={`flex items-center gap-1 text-xs font-medium ${dirty ? "text-muted" : "text-success"}`}
+              >
+                {state}
+              </span>
+            )
+          }
+          action={
+            readOnly ? (
+              <Button
+                className="h-11 shrink-0"
+                onClick={() => duplicate.mutate()}
+                disabled={duplicate.isPending}
+              >
+                Duplicate
               </Button>
-              <Button variant="primary" onClick={onSave} disabled={save.isPending || !dirty}>
+            ) : (
+              <Button
+                variant="primary"
+                className="h-11 min-w-[68px] shrink-0"
+                onClick={onSave}
+                disabled={save.isPending || !dirty}
+              >
                 Save
               </Button>
-            </>
+            )
+          }
+          menu={
+            readOnly ? undefined : (
+              <MenuItem danger onSelect={() => setConfirmDelete(true)}>
+                Delete
+              </MenuItem>
+            )
+          }
+        />
+      ) : (
+        <div className="flex shrink-0 items-center gap-3.5">
+          <h2 className="truncate text-lg font-semibold text-ink">{theme.name}</h2>
+          <Badge tone="accent">Theme</Badge>
+          {!readOnly && (
+            <span
+              role="status"
+              className={`flex items-center gap-1 text-[12.5px] font-medium ${dirty ? "text-muted" : "text-success"}`}
+            >
+              {!dirty && !save.isPending && <Icon name="check" size={13} />}
+              {state}
+            </span>
           )}
-        </span>
-      </div>
+          <span className="ml-auto flex items-center gap-2">
+            {readOnly ? (
+              <Button onClick={() => duplicate.mutate()} disabled={duplicate.isPending}>
+                Duplicate
+              </Button>
+            ) : (
+              <>
+                <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                  Delete
+                </Button>
+                <Button variant="primary" onClick={onSave} disabled={save.isPending || !dirty}>
+                  Save
+                </Button>
+              </>
+            )}
+          </span>
+        </div>
+      )}
       {problem && (
         <p role="alert" className="shrink-0 text-[13px] text-danger">
           {problem}
         </p>
       )}
 
-      <Collapsible open={detailsOpen} onOpenChange={setDetailsOpen} className="shrink-0">
-        <div className="flex items-end gap-5 max-md:flex-wrap rounded-card border border-line bg-card px-4 py-3.5 shadow-card">
-          <CollapsibleContent className="flex flex-1 items-end gap-5 max-md:basis-full max-md:flex-col max-md:items-stretch max-md:gap-3">
+      <Collapsible
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        className="shrink-0 max-md:order-2"
+      >
+        <div className="flex items-end gap-5 rounded-card border border-line bg-card px-4 py-3.5 shadow-card max-md:flex-col max-md:items-stretch max-md:gap-0 max-md:py-0">
+          <CollapsibleContent className="flex flex-1 items-end gap-5 max-md:max-h-[30dvh] max-md:flex-none max-md:flex-col max-md:items-stretch max-md:gap-3 max-md:overflow-y-auto max-md:px-0.5 max-md:pb-3.5">
             {!readOnly && (
-              <div className="w-60">
+              <div className="w-60 max-md:w-full max-md:shrink-0">
                 <Field label="Name">
                   {(id) => (
                     <input
@@ -262,7 +321,7 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
                 </Field>
               </div>
             )}
-            <div className="w-40">
+            <div className="w-40 max-md:w-full max-md:shrink-0">
               <Field label="Format">
                 {(id) => (
                   <Select id={id} value={theme.format} onValueChange={() => {}}>
@@ -271,7 +330,7 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
                 )}
               </Field>
             </div>
-            <div className="flex h-[34px] items-center gap-2.5 text-[13.5px] text-ink">
+            <div className="flex h-[34px] items-center gap-2.5 text-[13.5px] text-ink max-md:h-11 max-md:shrink-0">
               <Toggle
                 label="Default for new diagrams"
                 checked={theme.isDefault}
@@ -284,24 +343,27 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
               {usedBy === null ? "" : countLabel(usedBy)}
             </span>
           </CollapsibleContent>
-          <CollapsibleTrigger className="ml-auto flex h-[34px] items-center gap-1.5 border-l border-line pl-4 text-[12.5px] font-semibold text-muted">
+          <CollapsibleTrigger className="ml-auto flex h-[34px] items-center gap-1.5 border-l border-line pl-4 text-[12.5px] font-semibold text-muted max-md:order-first max-md:ml-0 max-md:h-11 max-md:justify-between max-md:border-l-0 max-md:pl-0">
             Details
-            <Icon name={detailsOpen ? "up" : "down"} size={14} />
+            <Icon
+              name={mobile ? (detailsOpen ? "chevd" : "chev") : detailsOpen ? "up" : "down"}
+              size={14}
+            />
           </CollapsibleTrigger>
         </div>
       </Collapsible>
       {tried && errors.name && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger max-md:order-2">
           {errors.name}
         </p>
       )}
       {errors.preamble && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger max-md:order-2">
           {errors.preamble}
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,470px)_minmax(300px,1fr)] gap-4 max-md:flex-none max-md:grid-cols-1 max-md:auto-rows-[60dvh]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,470px)_minmax(300px,1fr)] gap-4 max-md:contents">
         <StyleCard
           preamble={readOnly ? theme.preamble : preamble}
           onChange={setPreamble}
