@@ -40,6 +40,18 @@ const post = (app: ReturnType<typeof appWith>, body: unknown) =>
   });
 
 describe("POST /render", () => {
+  it("422s Mermaid as unsupported_format: the browser draws it", async () => {
+    const app = appWith(ok);
+    for (const extra of [{}, { themeId: "plain" }, { preamble: "x" }]) {
+      const res = await post(app, { source: "flowchart LR", format: "mermaid", ...extra });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({
+        error: "unsupported_format",
+        message: expect.stringContaining("drawn in the browser"),
+      });
+    }
+  });
+
   it("requires a session", async () => {
     const service = new RenderService(
       { plantuml: { render: ok } },
@@ -112,9 +124,9 @@ describe("POST /render", () => {
   });
 
   it("422s a format with no renderer", async () => {
-    const res = await post(appWith(ok), { source: "a", format: "mermaid" });
+    const res = await post(appWith(ok), { source: "a", format: "graphviz" });
     expect(res.status).toBe(422);
-    expect(((await res.json()) as { message: string }).message).toContain("mermaid");
+    expect(((await res.json()) as { message: string }).message).toContain("graphviz");
   });
 
   it("serves an identical second request from cache", async () => {

@@ -18,7 +18,7 @@ const input = (over: Record<string, unknown> = {}) => ({
   title: "Flow",
   source: "@startuml\n@enduml",
   folderId: null,
-  format: "plantuml" as const,
+  format: "plantuml" as "plantuml" | "mermaid",
   themeId: null,
   ...over,
 });
@@ -45,6 +45,30 @@ describe("filesystem library store", () => {
     expect((await store.listDiagrams(owner)).find((d) => d.title === "overview")?.id).toBe(
       overview?.id,
     );
+  });
+
+  it("shows .mmd files already in the data folder as Mermaid diagrams", async () => {
+    const { root, owner } = await make();
+    await writeFile(path.join(root, "flow.mmd"), "flowchart LR");
+    await writeFile(path.join(root, "flow.puml"), "@startuml\n@enduml");
+    const store = createFsLibraryStore(root, owner);
+    const all = await store.listDiagrams(owner);
+    expect(all.map((d) => [d.title, d.format]).sort()).toEqual([
+      ["flow", "mermaid"],
+      ["flow", "plantuml"],
+    ]);
+  });
+
+  it("writes a Mermaid diagram as <title>.mmd and keeps the extension on rename", async () => {
+    const { root, owner } = await make();
+    const store = createFsLibraryStore(root, owner);
+    const d = await store.createDiagram(
+      owner,
+      input({ title: "Auth", format: "mermaid", source: "flowchart LR" }),
+    );
+    expect(await readFile(path.join(root, "Auth.mmd"), "utf8")).toBe("flowchart LR");
+    await store.updateDiagram(owner, d.id, { expectedVersion: 1, title: "Login" });
+    expect(await readFile(path.join(root, "Login.mmd"), "utf8")).toBe("flowchart LR");
   });
 
   it("writes plain files: folder is a directory, diagram is <title>.puml", async () => {

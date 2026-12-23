@@ -21,10 +21,19 @@ export function templateStoreContract(
 
     const input = (over: Partial<Parameters<TemplateStore["create"]>[1]> = {}) => ({
       name: "Service",
-      format: "plantuml" as const,
+      format: "plantuml" as "plantuml" | "mermaid",
       title: "New service",
       source: "@startuml\nA -> B\n@enduml\n",
       ...over,
+    });
+
+    it("stores the Mermaid format and can change it", async () => {
+      const t = await store.create(a, input({ format: "mermaid", source: "flowchart LR" }));
+      expect(t.format).toBe("mermaid");
+      expect((await store.get(a, t.id))?.format).toBe("mermaid");
+      expect((await store.list(a))[0]?.format).toBe("mermaid");
+      expect((await store.update(a, t.id, { format: "plantuml" }))?.format).toBe("plantuml");
+      expect((await store.update(a, t.id, { format: "mermaid" }))?.format).toBe("mermaid");
     });
 
     it("creates, reads, updates and deletes", async () => {

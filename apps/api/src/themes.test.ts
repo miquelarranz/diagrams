@@ -33,9 +33,32 @@ describe("themes CRUD", () => {
   it("422s a bad body, 400s bad JSON, 404s a malformed id", async () => {
     const { ada } = await setup();
     expect((await ada("POST", "/themes", { name: "" })).status).toBe(422);
-    expect((await ada("POST", "/themes", { name: "x", format: "mermaid" })).status).toBe(422);
+    expect((await ada("POST", "/themes", { name: "x", format: "graphviz" })).status).toBe(422);
     expect((await ada("GET", "/themes/nope")).status).toBe(404);
     expect((await ada("PATCH", "/themes/nope", { name: "x" })).status).toBe(404);
+  });
+
+  it("only allows a theme on a diagram of its own format (422)", async () => {
+    const { ada } = await setup();
+    const mmd = await ada("POST", "/themes", { name: "m", format: "mermaid" });
+    expect(mmd.status).toBe(201);
+    const puml = (await ada("POST", "/themes", { name: "p" })).body;
+    const diagram = { title: "d", source: "x", format: "mermaid" };
+    // A custom PlantUML theme and a built-in (PlantUML) one.
+    for (const themeId of [puml.id, "blueprint"]) {
+      const created = await ada("POST", "/diagrams", { ...diagram, themeId });
+      expect(created.status, themeId).toBe(422);
+      expect(created.body.error).toBe("invalid_theme");
+    }
+    const wrong = await ada("POST", "/diagrams", { title: "p", themeId: mmd.body.id });
+    expect(wrong.status).toBe(422);
+    const d = (await ada("POST", "/diagrams", { ...diagram, themeId: mmd.body.id })).body;
+    expect(d.themeId).toBe(mmd.body.id);
+    const saved = await ada("PUT", `/diagrams/${d.id}`, {
+      expectedVersion: 1,
+      themeId: "blueprint",
+    });
+    expect(saved.status).toBe(422);
   });
 
   it("keeps a single default", async () => {

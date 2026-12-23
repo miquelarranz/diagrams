@@ -144,14 +144,17 @@ export function createTransferService(library: LibraryService) {
         const d = await library.getDiagram(userId, summary.id);
         const ext = `.${FORMAT_EXTENSIONS[d.format]}`;
         const path = unique(`${dirOf(d.folderId)}${safeSegment(d.title)}`, ext);
-        files[path] = strToU8(withDiagramPreamble(d.source, d.themeId, d.style));
+        // The preamble is PlantUML syntax: other formats are written as they are.
+        const text =
+          d.format === "plantuml" ? withDiagramPreamble(d.source, d.themeId, d.style) : d.source;
+        files[path] = strToU8(text);
       }
       return zipSync(files);
     },
 
     /**
-     * Creates folders and diagrams from the paths in the zip, for this user. A diagram whose folder
-     * and title already exist is skipped, so importing the same zip twice adds nothing.
+     * Creates folders and diagrams from the paths in the zip, for this user. A diagram whose folder,
+     * title and format already exist is skipped, so importing the same zip twice adds nothing.
      * Files with an unknown extension are ignored; a traversal path or an oversized zip is refused.
      */
     async importZip(userId: string, data: Uint8Array): Promise<ImportResult> {
@@ -230,7 +233,9 @@ export function createTransferService(library: LibraryService) {
         if (!folderIds.has(key)) folderIds.set(key, f.id);
       }
       const existing = new Set(
-        (await library.listDiagrams(userId)).map((d) => `${d.folderId ?? ""}/${d.title}`),
+        (await library.listDiagrams(userId)).map(
+          (d) => `${d.folderId ?? ""}/${d.format}/${d.title}`,
+        ),
       );
 
       for (const p of planned) {
@@ -245,13 +250,18 @@ export function createTransferService(library: LibraryService) {
           }
           parent = id;
         }
-        const dKey = `${parent ?? ""}/${p.title}`;
+        const dKey = `${parent ?? ""}/${p.format}/${p.title}`;
         if (existing.has(dKey)) {
           result.diagramsSkipped++;
           continue;
         }
-        const theme = splitThemePreamble(strFromU8(p.bytes));
-        const { source, style } = splitStyleBlock(theme.source);
+        const text = strFromU8(p.bytes);
+        const theme =
+          p.format === "plantuml" ? splitThemePreamble(text) : { source: text, themeId: null };
+        const { source, style } =
+          p.format === "plantuml"
+            ? splitStyleBlock(theme.source)
+            : { source: theme.source, style: {} };
         await library.createDiagram(userId, {
           title: p.title,
           source,

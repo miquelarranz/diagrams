@@ -195,6 +195,55 @@ describe("POST /import", () => {
   });
 });
 
+describe("Mermaid in the zip", () => {
+  const MMD = "flowchart LR\n  A --> B";
+  type Listed = { title: string; format: string };
+  const formats = (list: Listed[]) => list.map((d) => `${d.title}:${d.format}`).sort();
+
+  it("imports .puml and .mmd with their format and ignores the rest", async () => {
+    const t = await setup();
+    const zip = zipSync({
+      "a.puml": strToU8(SRC),
+      "b.mmd": strToU8(MMD),
+      "c.MMD": strToU8(MMD),
+      "d.mermaid": strToU8(MMD),
+    });
+    expect(await (await t.upload("ada", zip)).json()).toMatchObject({
+      diagramsCreated: 3,
+      filesIgnored: 1,
+    });
+    const list = (await t.as("ada")("GET", "/diagrams")).body as Listed[];
+    expect(formats(list)).toEqual(["a:plantuml", "b:mermaid", "c:mermaid"]);
+  });
+
+  it("keeps every format through export and re-import, same titles included", async () => {
+    const t = await setup();
+    const ada = t.as("ada");
+    await ada("POST", "/diagrams", { title: "Same", source: SRC });
+    await ada("POST", "/diagrams", {
+      title: "Same",
+      source: MMD,
+      format: "mermaid",
+      style: { accent: "#336699" },
+    });
+    const { files } = await t.exportZip("ada");
+    expect(Object.keys(files).sort()).toEqual(["Same.mmd", "Same.puml"]);
+    // PlantUML style lines would break a Mermaid file.
+    expect(strFromU8(files["Same.mmd"] as Uint8Array)).toBe(MMD);
+
+    expect(await (await t.upload("bob", zipSync(files))).json()).toMatchObject({
+      diagramsCreated: 2,
+      diagramsSkipped: 0,
+    });
+    const list = (await t.as("bob")("GET", "/diagrams")).body as Listed[];
+    expect(formats(list)).toEqual(["Same:mermaid", "Same:plantuml"]);
+    expect(await (await t.upload("bob", zipSync(files))).json()).toMatchObject({
+      diagramsCreated: 0,
+      diagramsSkipped: 2,
+    });
+  });
+});
+
 describe("diagram styles in the zip", () => {
   const STYLE = { accent: "#336699", componentFill: "#ABCDEF", fontSize: 18, shadows: true };
   const BLOCK = styleToBlock(STYLE);

@@ -29,9 +29,13 @@ describe("createRenderValidator", () => {
 
   it("reports an unknown format, remote includes and oversized source", async () => {
     const check = validator(ok);
-    expect(await check("mermaid", "x")).toMatch(/Supported: plantuml/);
+    expect(await check("graphviz", "x")).toMatch(/Supported: plantuml/);
     expect(await check("plantuml", "!include https://evil.test/x")).toMatch(/Remote !include/);
     expect(await check("plantuml", "x".repeat(101))).toMatch(/exceeds/);
+  });
+
+  it("lets Mermaid through: the browser draws it", async () => {
+    expect(await validator(ok)("mermaid", "flowchart LR")).toBeNull();
   });
 
   it("lets source through when the renderer is down", async () => {

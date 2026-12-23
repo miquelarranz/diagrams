@@ -1,4 +1,4 @@
-import { renderRequestSchema } from "@diagrams/shared";
+import { type DiagramFormat, renderRequestSchema } from "@diagrams/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { error } from "../handlers/errors";
@@ -46,13 +46,15 @@ export function renderRoutes(
       // A given preamble wins over everything. Else the theme text (the diagram's own theme, else
       // the user's default for the format) with the diagram's style after it.
       const { themeId, preamble: raw, style, ...req } = parsed.data;
+      // Before the theme lookup, which would answer about the theme instead of the format.
+      service.assertServerFormat(req.format);
       let result: Awaited<ReturnType<RenderService["render"]>>;
       if (raw !== undefined) {
         result = await service.render(req, { preamble: raw });
       } else if (themes) {
         const preamble = await themes.preambleFor(
           c.get("user").id,
-          req.format as "plantuml",
+          req.format as DiagramFormat,
           themeId,
         );
         if (preamble === null) {

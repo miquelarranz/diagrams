@@ -1,18 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type {
-  Diagram,
-  DiagramSummary,
-  Folder,
-  Revision,
-  RevisionSummary,
-  Style,
+import {
+  DEFAULT_DIAGRAM_FORMAT,
+  type Diagram,
+  type DiagramFormat,
+  type DiagramSummary,
+  FORMAT_EXTENSIONS,
+  type Folder,
+  formatForFileName,
+  type Revision,
+  type RevisionSummary,
+  type Style,
 } from "@diagrams/shared";
 import { assertSafeName, createMutex, insideOf, META_DIR, vaultFor, writeAtomic } from "./fs-vault";
 import { InvalidNameError, type LibraryStore, MAX_REVISIONS } from "./library";
 
-const EXT = ".puml";
+const EXTENSIONS = Object.values(FORMAT_EXTENSIONS).map((e) => `.${e}`);
 
 type FolderEntry = { path: string; createdAt: string; updatedAt: string };
 type DiagramEntry = {
@@ -34,10 +38,12 @@ const now = () => new Date().toISOString();
 const dirOf = (rel: string) => (rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
 const baseOf = (rel: string) => rel.slice(rel.lastIndexOf("/") + 1);
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
-const titleOf = (rel: string) => baseOf(rel).slice(0, -EXT.length);
+const extOf = (rel: string) => rel.slice(rel.lastIndexOf("."));
+const titleOf = (rel: string) => baseOf(rel).slice(0, -extOf(rel).length);
+const formatOf = (rel: string): DiagramFormat => formatForFileName(rel) ?? DEFAULT_DIAGRAM_FORMAT;
 
 /**
- * Library on a local folder: folders are directories, a diagram is `<folder>/<title>.puml`. Ids,
+ * Library on a local folder: folders are directories, a diagram is `<folder>/<title>.puml` (`.mmd` for Mermaid). Ids,
  * versions, theme ids and styles are kept in `.diagrams/index.json`, history in `.diagrams/history/`.
  * Files added or edited outside the app are picked up on the next call (an outside edit counts as
  * a new version). Hidden entries and symlinks are ignored; every path stays inside the data folder.
@@ -77,7 +83,10 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
       if (e.isDirectory()) {
         dirs.push(rel);
         await walk(c, rel, dirs, files);
-      } else if (e.isFile() && e.name.endsWith(EXT) && e.name.length > EXT.length) {
+      } else if (
+        e.isFile() &&
+        EXTENSIONS.some((x) => e.name.endsWith(x) && e.name.length > x.length)
+      ) {
         files.push(rel);
       }
     }
@@ -212,7 +221,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
     id,
     folderId: folderIdAt(c, dirOf(e.path)),
     title: titleOf(e.path),
-    format: "plantuml",
+    format: formatOf(e.path),
     version: e.version,
     themeId: e.themeId,
     style: e.style ?? {},
@@ -340,7 +349,8 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
     createDiagram: (u, input) =>
       withVault(u, async (c) => {
         const title = assertSafeName(input.title);
-        const rel = await freeName(c, folderDir(c, input.folderId), title, EXT);
+        const ext = `.${FORMAT_EXTENSIONS[input.format]}`;
+        const rel = await freeName(c, folderDir(c, input.folderId), title, ext);
         const t = now();
         const e: DiagramEntry = {
           path: rel,
@@ -373,7 +383,7 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
         }
         const title = input.title === undefined ? undefined : assertSafeName(input.title);
         if (title !== undefined && title !== titleOf(e.path)) {
-          const target = await freeName(c, dirOf(e.path), title, EXT, e.path);
+          const target = await freeName(c, dirOf(e.path), title, extOf(e.path), e.path);
           await rename(abs(c, e.path), abs(c, target));
           e.path = target;
         }
@@ -396,7 +406,8 @@ export function createFsLibraryStore(root: string, ownerId: string): LibraryStor
       withVault(u, async (c) => {
         const e = c.index.diagrams[id];
         if (!e) return null;
-        const target = await freeName(c, folderDir(c, folderId), titleOf(e.path), EXT, e.path);
+        const dir = folderDir(c, folderId);
+        const target = await freeName(c, dir, titleOf(e.path), extOf(e.path), e.path);
         if (target !== e.path) {
           await rename(abs(c, e.path), abs(c, target));
           e.path = target;

@@ -94,9 +94,20 @@ describe("diagrams", () => {
     expect(list.body[0]).not.toHaveProperty("source");
   });
 
+  it("creates a Mermaid diagram and reads it back", async () => {
+    const ada = await setup();
+    const res = await ada("POST", "/diagrams", {
+      title: "m",
+      source: "flowchart LR",
+      format: "mermaid",
+    });
+    expect(res.status).toBe(201);
+    expect((await ada("GET", `/diagrams/${res.body.id}`)).body.format).toBe("mermaid");
+  });
+
   it("rejects an unknown format with 422", async () => {
     const ada = await setup();
-    const res = await ada("POST", "/diagrams", { title: "x", format: "mermaid" });
+    const res = await ada("POST", "/diagrams", { title: "x", format: "graphviz" });
     expect(res.status).toBe(422);
     expect((await ada("GET", "/diagrams")).body).toEqual([]);
   });

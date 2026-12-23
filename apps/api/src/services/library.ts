@@ -63,8 +63,10 @@ export function createLibraryService(
   };
   /** A theme set on a diagram is a built-in, or the user's own and of the diagram's format. */
   async function requireTheme(userId: string, themeId: string | null | undefined, format: string) {
-    if (!themeId || !themes || THEMES.some((t) => t.id === themeId)) return;
-    const t = await themes.get(userId, themeId);
+    if (!themeId) return;
+    const builtin = THEMES.find((t) => t.id === themeId);
+    if (!builtin && !themes) return;
+    const t = builtin ?? (await themes?.get(userId, themeId));
     if (!t) throw new LibraryError("invalid_theme", "theme not found");
     if (t.format !== format) {
       throw new LibraryError("invalid_theme", `theme is for ${t.format}, not ${format}`);

@@ -25,7 +25,7 @@ export function libraryStoreContract(
       title: "Flow",
       source: "@startuml\n@enduml",
       folderId: null,
-      format: "plantuml" as const,
+      format: "plantuml" as "plantuml" | "mermaid",
       themeId: null,
       ...over,
     });
@@ -37,6 +37,37 @@ export function libraryStoreContract(
       await store.createDiagram(b, diagramInput({ themeId: "t1" }));
       expect(await store.countDiagramsUsingTheme(a, "t1")).toBe(2);
       expect(await store.countDiagramsUsingTheme(a, "none")).toBe(0);
+    });
+
+    describe("mermaid format", () => {
+      const source = "flowchart LR\n  A --> B";
+
+      it("is kept by create, read, list, search, save, move and revisions", async () => {
+        const f = await store.createFolder(a, { name: "f", parentId: null });
+        const d = await store.createDiagram(a, diagramInput({ format: "mermaid", source }));
+        expect(d).toMatchObject({ format: "mermaid", title: "Flow", source });
+        expect((await store.getDiagram(a, d.id))?.format).toBe("mermaid");
+        expect((await store.listDiagrams(a))[0]?.format).toBe("mermaid");
+        expect((await store.searchDiagrams(a, "flowchart", 10))[0]?.format).toBe("mermaid");
+        const res = await store.updateDiagram(a, d.id, { expectedVersion: 1, title: "New" });
+        expect(res.status === "ok" && res.diagram).toMatchObject({ format: "mermaid", source });
+        const moved = await store.moveDiagram(a, d.id, f.id);
+        expect(moved).toMatchObject({ format: "mermaid", title: "New", folderId: f.id });
+        expect((await store.getRevision(a, d.id, 1))?.source).toBe(source);
+        expect((await store.listDiagrams(a)).map((x) => x.id)).toEqual([d.id]);
+      });
+
+      it("lives beside a PlantUML diagram of the same title", async () => {
+        const p = await store.createDiagram(a, diagramInput());
+        const m = await store.createDiagram(a, diagramInput({ format: "mermaid", source }));
+        const all = await store.listDiagrams(a);
+        expect(all.map((d) => [d.title, d.format]).sort()).toEqual([
+          ["Flow", "mermaid"],
+          ["Flow", "plantuml"],
+        ]);
+        expect((await store.getDiagram(a, p.id))?.format).toBe("plantuml");
+        expect((await store.getDiagram(a, m.id))?.source).toBe(source);
+      });
     });
 
     describe("style", () => {
