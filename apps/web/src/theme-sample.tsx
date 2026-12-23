@@ -1,6 +1,6 @@
 import { MAX_PREAMBLE_LENGTH } from "@diagrams/shared";
 import { useEffect, useState } from "react";
-import * as api from "./api";
+import { renderDiagram } from "./render-diagram";
 
 /**
  * A diagram per type to judge a style on. No `skinparam` or inline colours of their own, so that
@@ -55,8 +55,8 @@ export function ThemeSample({ preamble, type }: { preamble: string; type: Sample
     const ctl = new AbortController();
     let made: string | null = null;
     const timer = setTimeout(() => {
-      api
-        .renderSvg(SAMPLE_SOURCES[type], ctl.signal, { preamble })
+      // The samples are PlantUML; so are all themes so far.
+      renderDiagram("plantuml", SAMPLE_SOURCES[type], ctl.signal, { preamble })
         .then((blob) => {
           made = URL.createObjectURL(blob);
           setError(null);

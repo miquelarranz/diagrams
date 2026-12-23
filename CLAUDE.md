@@ -125,6 +125,13 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 - `style-panel.tsx` (`StylePanel`, `SettingRow`: groups, per-type fold-outs) and `style-controls.tsx` (`StyleRow`, `ColorRow` and the font, stepper, slider and switch controls) edit a `Style` and know nothing about themes; reuse them for any other style editor. A picker writes `buildPreamble(style, kept)` from `parsePreamble`, so only the marked block changes, after recognised hand-written lines are adopted into it.
 - Customize's "Save as theme…" (`save-theme-dialog.tsx`, `saveAsTheme` in `diagram-editor.tsx`) creates a theme whose text is `buildPreamble(style, currentThemeText)`, the same preamble the server composes, then saves the diagram with that theme and `{}` style. The unique name (ignoring case) is checked in the browser only; the API allows duplicate theme names.
 
+## Client renderers
+
+- `render-diagram.ts` `renderDiagram(format, source, signal, look)` returns the SVG as a Blob: PlantUML from `POST /render`, Mermaid drawn in the browser by `mermaid-renderer.ts` (`look` is not applied to Mermaid yet). Preview, export and samples go through it. `mermaid` (pinned) is only ever imported dynamically there, so keep it out of static imports.
+- Mermaid runs strict, with SVG labels (no `htmlLabels`), a text and edge limit, per-type size limits checked before drawing (`mermaid-limits.ts`; layout is synchronous, so the timeout cannot stop it), and a `secure` list so a source cannot loosen them. Its output goes through `sanitizeSvg(svg, { keepStyle: true })`, which keeps only style rules scoped to the drawing's id (`sanitize-css.ts`). PlantUML output still loses all style sheets.
+- Mermaid fetches pictures and fonts while drawing, before sanitising: the CSP in `index.html` (images, fonts, styles from the app only) is what stops that. Keep it.
+- Click to style reads PlantUML drawings only; it is off for Mermaid.
+
 ## Click to style
 
 - `inline-diagram.tsx` puts the rendered SVG in the page, always through `sanitize-svg.ts` (DOMPurify: no scripts, handlers, `<style>`, `foreignObject` or outside references; the source may be an agent's). Never insert PlantUML output without it. Components are `g.entity` buttons; `element-popover.tsx` is the popover on the dashed frame.

@@ -7,3 +7,14 @@ globalThis.TransitionEvent ??= class extends Event {
     this.propertyName = init.propertyName ?? "";
   }
 } as unknown as typeof TransitionEvent;
+
+// jsdom's Blob cannot be read back as text.
+if (typeof Blob !== "undefined" && !Blob.prototype.text) {
+  Blob.prototype.text = function (this: Blob) {
+    return new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.readAsText(this);
+    });
+  };
+}
