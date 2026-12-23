@@ -1,3 +1,4 @@
+import { buildMermaidPreamble } from "@diagrams/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,9 @@ import { MOBILE_QUERY } from "./use-mobile";
 const json = (status: number, body?: unknown) =>
   Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }));
 
+const drawMermaid = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<string>>());
+vi.mock("./mermaid-renderer", () => ({ renderMermaid: drawMermaid }));
+
 afterEach(() => {
   vi.unstubAllGlobals();
   window.history.pushState({}, "", "/");
@@ -16,7 +20,7 @@ afterEach(() => {
 describe("public share page", () => {
   it("shows the diagram as an image without asking to sign in", async () => {
     window.history.pushState({}, "", "/s/tok123");
-    const fetchMock = vi.fn(() => json(200, { title: "Flow" }));
+    const fetchMock = vi.fn(() => json(200, { format: "plantuml", title: "Flow" }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     const img = await screen.findByAltText("Flow");
@@ -50,7 +54,7 @@ describe("public share page", () => {
     window.history.pushState({}, "", "/s/tok");
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => json(200, { title: "Flow" })),
+      vi.fn(() => json(200, { format: "plantuml", title: "Flow" })),
     );
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Flow" })).toBeInTheDocument();
@@ -58,8 +62,71 @@ describe("public share page", () => {
   });
 });
 
+describe("public share page with a Mermaid diagram", () => {
+  const shared = {
+    format: "mermaid",
+    title: "Sea",
+    source: "flowchart TD\n  A --> B",
+    theme: '%%{init: {"theme": "forest"}}%%',
+    style: { background: "#FFEEDD" },
+  };
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200"><text>ä</text></svg>';
+
+  const open = () => {
+    drawMermaid.mockReset();
+    window.history.pushState({}, "", "/s/tok");
+    const fetchMock = vi.fn(() => json(200, shared));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+
+  it("draws it here, with its theme and style, as an image that scales to the page", async () => {
+    const fetchMock = open();
+    drawMermaid.mockResolvedValue(svg);
+    const { container } = render(<App />);
+    const img = await screen.findByRole("img", { name: "Sea" });
+    expect(img).toHaveAttribute(
+      "src",
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+    );
+    expect(img).toHaveClass("max-w-full", "h-auto");
+    // Never inline: in an image nothing runs, links nowhere or takes a click.
+    expect(container.querySelector("text")).toBeNull();
+    expect(drawMermaid).toHaveBeenCalledWith(
+      shared.source,
+      expect.any(AbortSignal),
+      buildMermaidPreamble(shared.style, shared.theme),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { name: "Sea" })).toBeInTheDocument();
+    expect(screen.getByText("Shared · read-only")).toBeInTheDocument();
+  });
+
+  it("says so when the source cannot be drawn", async () => {
+    open();
+    drawMermaid.mockRejectedValue(new Error("Parse error"));
+    render(<App />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not draw the diagram");
+    expect(screen.getByRole("heading", { name: "Sea" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Sea" })).toBeNull();
+  });
+});
+
 describe("ShareDialog", () => {
   const link = { token: "tok1", diagramId: "d1", createdAt: "2026-01-01" };
+
+  it.each([
+    ["mermaid", "Mermaid"],
+    ["plantuml", "PlantUML"],
+  ] as const)("shows that the diagram is %s", async (format, label) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => json(200, [])),
+    );
+    render(<ShareDialog diagramId="d1" format={format} onClose={() => {}} />);
+    expect(await screen.findByText(label)).toBeInTheDocument();
+  });
 
   it("creates, copies and revokes a link", async () => {
     const writeText = vi.fn(() => Promise.resolve());
@@ -70,7 +137,7 @@ describe("ShareDialog", () => {
       return json(200, []);
     });
     vi.stubGlobal("fetch", fetchMock);
-    render(<ShareDialog diagramId="d1" onClose={() => {}} />);
+    render(<ShareDialog diagramId="d1" format="plantuml" onClose={() => {}} />);
     await userEvent.click(await screen.findByRole("button", { name: "Create link" }));
     await userEvent.click(await screen.findByRole("button", { name: "Copy link" }));
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/s/tok1`);
@@ -89,7 +156,7 @@ describe("ShareDialog", () => {
       "fetch",
       vi.fn(() => json(200, [link])),
     );
-    render(<ShareDialog diagramId="d1" onClose={() => {}} />);
+    render(<ShareDialog diagramId="d1" format="plantuml" onClose={() => {}} />);
     await userEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     expect(screen.getByLabelText("Link")).toBeInTheDocument();
@@ -102,7 +169,7 @@ describe("ShareDialog", () => {
         init?.method === "POST" ? json(500) : json(200, []),
       ),
     );
-    render(<ShareDialog diagramId="d1" onClose={() => {}} />);
+    render(<ShareDialog diagramId="d1" format="plantuml" onClose={() => {}} />);
     await userEvent.click(await screen.findByRole("button", { name: "Create link" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("could not create");
   });
@@ -126,7 +193,7 @@ describe("ShareDialog on a phone", () => {
       return json(200, links);
     });
     vi.stubGlobal("fetch", fetchMock);
-    render(<ShareDialog diagramId="d1" onClose={onClose} />);
+    render(<ShareDialog diagramId="d1" format="plantuml" onClose={onClose} />);
     return fetchMock;
   };
 

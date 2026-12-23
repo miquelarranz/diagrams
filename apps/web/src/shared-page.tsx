@@ -1,12 +1,15 @@
+import type { SharedDiagram } from "@diagrams/shared";
 import { useEffect, useState } from "react";
 import { fetchSharedDiagram, sharedImageUrl } from "./api";
 import { Logo } from "./logo";
+import { renderDiagram } from "./render-diagram";
+import { buildStylePreamble } from "./style-format";
 
 type State =
   | { status: "loading" }
   | { status: "missing" }
   | { status: "error" }
-  | { status: "ok"; title: string };
+  | { status: "ok"; diagram: SharedDiagram };
 
 function Shell({ children, badge }: { children: React.ReactNode; badge?: boolean }) {
   return (
@@ -24,13 +27,52 @@ function Shell({ children, badge }: { children: React.ReactNode; badge?: boolean
   );
 }
 
+type Mermaid = Extract<SharedDiagram, { format: "mermaid" }>;
+
+/**
+ * Draws a shared Mermaid diagram here (strict mode, sanitised) and shows it as a data: image, like
+ * the server's: in an image no script runs, no link or handler can be used and nothing is loaded,
+ * and a data: URL has no access to the app if opened on its own.
+ */
+function MermaidImage({ diagram }: { diagram: Mermaid }) {
+  const { title, source, theme, style } = diagram;
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    renderDiagram("mermaid", source, ctl.signal, {
+      preamble: buildStylePreamble("mermaid", style, theme),
+    })
+      .then((blob) => blob.text())
+      .then((svg) => {
+        if (!ctl.signal.aborted) {
+          setUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+        }
+      })
+      .catch(() => {
+        if (!ctl.signal.aborted) setFailed(true);
+      });
+    return () => ctl.abort();
+  }, [source, theme, style]);
+
+  if (failed) {
+    return (
+      <p role="alert" className="text-muted">
+        Could not draw the diagram.
+      </p>
+    );
+  }
+  return url && <img src={url} alt={title} className="h-auto max-w-full" />;
+}
+
 /** Public, read-only view at /s/:token. The diagram is an <img>, never inlined markup. */
 export function SharedPage({ token }: { token: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
     fetchSharedDiagram(token)
-      .then((d) => setState(d ? { status: "ok", title: d.title } : { status: "missing" }))
+      .then((d) => setState(d ? { status: "ok", diagram: d } : { status: "missing" }))
       .catch(() => setState({ status: "error" }));
   }, [token]);
 
@@ -53,11 +95,18 @@ export function SharedPage({ token }: { token: string }) {
       </Shell>
     );
   }
+  const { diagram } = state;
   return (
     <Shell badge>
-      <h1 className="mb-[18px] break-words text-2xl font-bold tracking-[-0.02em]">{state.title}</h1>
+      <h1 className="mb-[18px] break-words text-2xl font-bold tracking-[-0.02em]">
+        {diagram.title}
+      </h1>
       <div className="flex min-h-[320px] items-center justify-center rounded-card border border-line bg-paper p-4 shadow-card sm:min-h-[560px]">
-        <img src={sharedImageUrl(token)} alt={state.title} className="h-auto max-w-full" />
+        {diagram.format === "mermaid" ? (
+          <MermaidImage diagram={diagram} />
+        ) : (
+          <img src={sharedImageUrl(token)} alt={diagram.title} className="h-auto max-w-full" />
+        )}
       </div>
     </Shell>
   );

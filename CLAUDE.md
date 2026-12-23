@@ -93,7 +93,7 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 
 ## Share links
 
-- `services/shares.ts` + `store/shares.ts` (`ShareStore`; Postgres `shares-pg.ts`, tests `shares-memory.ts`, both pass `shares-contract.ts`). `handlers/shares.ts`: owner routes sit behind the guard; `/public/shares/*` is registered before it and is the only unauthenticated read of diagram data. `resolve(token)` is the single entry: keep it returning one diagram and never the source or folder.
+- `services/shares.ts` + `store/shares.ts` (`ShareStore`; Postgres `shares-pg.ts`, tests `shares-memory.ts`, both pass `shares-contract.ts`). `handlers/shares.ts`: owner routes sit behind the guard; `/public/shares/*` is registered before it and is the only unauthenticated read of diagram data. `resolve(token)` (what the page gets) and `resolveForRender(token)` (the server-drawn image) are the only entries: keep them to one diagram, never the folder, and the source only for a format the browser draws (Mermaid: source, theme text and style). `shared-page.tsx` draws that with `renderDiagram` and shows it as a `data:` image, never inline markup.
 - Add new owner routes to `isolation.test.ts`.
 ## MCP and tokens
 
