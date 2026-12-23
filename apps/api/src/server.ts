@@ -119,7 +119,9 @@ const renderService = new RenderService(
     maxSourceBytes: config.RENDER_MAX_SOURCE_BYTES,
     timeoutMs: config.RENDER_TIMEOUT_MS,
     cacheSize: config.RENDER_CACHE_SIZE,
-    themes: Object.fromEntries(THEMES.map((t) => [t.id, `!theme ${t.id}`])),
+    themes: Object.fromEntries(
+      THEMES.filter((t) => t.format === "plantuml").map((t) => [t.id, t.preamble]),
+    ),
   },
 );
 

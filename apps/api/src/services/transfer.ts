@@ -50,12 +50,17 @@ export function withDiagramPreamble(
   const lines = source.split("\n");
   const opening = lines[preambleIndex(lines) - 1] ?? "";
   // Only built-in themes are PlantUML names; a custom theme id means nothing outside this app.
-  const builtin = THEMES.some((t) => t.id === themeId);
+  const builtin = isPlantUmlTheme(themeId);
   if (builtin && !/^\s*!theme\b/m.test(source) && (block !== "" || STARTUML.test(opening))) {
     head.push(`!theme ${themeId}`);
   }
   if (block !== "") head.push(...block.split("\n"));
   return head.length === 0 ? source : insertPreamble(source, head);
+}
+
+/** Whether the id is a PlantUML `!theme` name; the Mermaid built-ins are not. */
+function isPlantUmlTheme(id: string | null): boolean {
+  return THEMES.some((t) => t.format === "plantuml" && t.id === id);
 }
 
 /** Pulls the `!theme` line of `withDiagramPreamble` out and returns it as the theme id. */
@@ -66,7 +71,7 @@ export function splitThemePreamble(source: string): { source: string; themeId: s
   const ours = STARTUML.test(lines[at - 1] ?? "") || lines[at + 1]?.trim() === STYLE_BLOCK_START;
   const themeId = ours ? THEME_LINE.exec(lines[at]?.trim() ?? "")?.[1] : undefined;
   // An unknown name stays in the source as the file's own `!theme` line.
-  if (!themeId || !THEMES.some((t) => t.id === themeId)) return { source, themeId: null };
+  if (!themeId || !isPlantUmlTheme(themeId)) return { source, themeId: null };
   lines.splice(at, 1);
   return { source: lines.join("\n"), themeId };
 }

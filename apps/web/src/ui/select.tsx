@@ -10,6 +10,7 @@ export function Select({
   children,
   id,
   compact,
+  disabled,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -20,13 +21,14 @@ export function Select({
   id?: string;
   /** Fits a 34 px row, with the placeholder greyed. */
   compact?: boolean;
+  disabled?: boolean;
 }) {
   return (
-    <SelectPrimitive.Root value={value} onValueChange={onValueChange}>
+    <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <SelectPrimitive.Trigger
         id={id}
         aria-label={label}
-        className={`inline-flex w-full items-center justify-between gap-2 border border-line bg-card text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-md:min-h-11 ${compact ? "h-7 rounded-row px-2.5 data-[placeholder]:text-muted" : "rounded-field px-3 py-2"}`}
+        className={`inline-flex w-full items-center justify-between gap-2 border border-line bg-card text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-md:min-h-11 disabled:opacity-60 ${compact ? "h-7 rounded-row px-2.5 data-[placeholder]:text-muted" : "rounded-field px-3 py-2"}`}
       >
         <SelectPrimitive.Value placeholder={placeholder} />
         <SelectPrimitive.Icon>

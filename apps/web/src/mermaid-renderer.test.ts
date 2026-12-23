@@ -5,6 +5,7 @@ const mermaid = vi.hoisted(() => ({
   initialize: vi.fn(),
   render: vi.fn(),
   detectType: vi.fn(() => "mindmap"),
+  parse: vi.fn(),
 }));
 vi.mock("mermaid", () => ({ default: mermaid }));
 
@@ -12,6 +13,8 @@ const SVG = (id: string, inner = '<g class="node"><text>A</text></g>') =>
   `<svg id="${id}" width="100%" style="max-width: 120px; background-color: white;" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"><style>#${id}{fill:red;}</style>${inner}</svg>`;
 
 beforeEach(() => {
+  mermaid.parse.mockReset();
+  mermaid.parse.mockResolvedValue({ config: {} });
   mermaid.render.mockReset();
   mermaid.render.mockImplementation(async (id: string) => ({ svg: SVG(id) }));
 });
@@ -100,6 +103,65 @@ describe("renderMermaid", () => {
     const ctl = new AbortController();
     ctl.abort();
     await expect(renderMermaid("flowchart TD", ctl.signal)).rejects.toThrow();
+    expect(mermaid.render).not.toHaveBeenCalled();
+  });
+});
+
+describe("renderMermaid with a theme", () => {
+  const theme = '%%{init: {"theme":"base","themeVariables":{"primaryColor":"#111"}}}%%';
+  /** The configuration in force when the diagram is drawn. */
+  const drawnWith = async (source: string, preamble?: string) => {
+    let config: Record<string, unknown> | undefined;
+    mermaid.render.mockImplementation(async (id: string) => {
+      config = mermaid.initialize.mock.calls.at(-1)?.[0];
+      return { svg: SVG(id) };
+    });
+    await renderMermaid(source, undefined, preamble);
+    return config;
+  };
+
+  it("draws with the theme, keeping the strict settings", async () => {
+    expect(await drawnWith("flowchart TD\nA-->B", theme)).toMatchObject({
+      theme: "base",
+      themeVariables: { primaryColor: "#111" },
+      securityLevel: "strict",
+      htmlLabels: false,
+    });
+    expect(mermaid.render.mock.calls[0]?.[1]).toBe("flowchart TD\nA-->B");
+  });
+
+  it("lets a directive or front matter of the source beat the theme", async () => {
+    mermaid.parse.mockResolvedValue({ config: { themeVariables: { primaryColor: "#999" } } });
+    expect(await drawnWith("x", theme)).toMatchObject({
+      themeVariables: { primaryColor: "#999" },
+    });
+  });
+
+  it("leaves no theme behind for the next drawing", async () => {
+    await drawnWith("x", theme);
+    const plain = await drawnWith("x");
+    expect(plain).not.toHaveProperty("theme");
+    expect(plain).not.toHaveProperty("themeVariables");
+  });
+
+  it("does not let another drawing's theme in while one is being drawn", async () => {
+    const seen: unknown[] = [];
+    mermaid.render.mockImplementation(async (id: string) => {
+      await new Promise((r) => setTimeout(r, 5));
+      seen.push(mermaid.initialize.mock.calls.at(-1)?.[0].theme);
+      return { svg: SVG(id) };
+    });
+    await Promise.all([renderMermaid("x", undefined, theme), renderMermaid("x")]);
+    expect(seen).toEqual(["base", undefined]);
+  });
+
+  it("paints the theme's background, which mermaid does not", async () => {
+    const dark = '%%{init: {"themeVariables":{"background":"#003153"}}}%%';
+    expect(await renderMermaid("x", undefined, dark)).toMatch(/background-color: rgb\(0, 49, 83\)/);
+  });
+
+  it("refuses a broken theme with a message, without drawing", async () => {
+    await expect(renderMermaid("x", undefined, "%%{init: {oops}}%%")).rejects.toThrow(/Theme/);
     expect(mermaid.render).not.toHaveBeenCalled();
   });
 });

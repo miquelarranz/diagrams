@@ -264,6 +264,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [customizeCovered, setCustomizeCovered] = useState(0);
   const [fitRequest, setFitRequest] = useState(0);
   const [themes, setThemes] = useState<Theme[]>([]);
+  /** The themes as they load: a Mermaid drawing waits for them, the browser applies its theme. */
+  const themesLoad = useRef<Promise<Theme[]>>(undefined);
   // The diagram's own theme as the editor sees it; `themeDirty` marks a change not saved yet.
   const [themeId, setThemeId] = useState<string | null>(null);
   const theme = useRef<string | null>(null);
@@ -285,31 +287,55 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const renderTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const renderAbort = useRef<AbortController>(undefined);
 
-  const render = useCallback((text: string) => {
-    renderAbort.current?.abort();
-    const ctl = new AbortController();
-    renderAbort.current = ctl;
-    if (!text.trim()) {
-      setRenderError(null);
-      setPreview(null);
-      setPreviewBlob(null);
-      return;
-    }
-    const look = { themeId: theme.current, style: styleRef.current };
-    renderDiagram(format.current, text, ctl.signal, look)
-      .then(async (blob) => {
-        const svg = await blob.text();
-        if (ctl.signal.aborted) return;
-        setRenderError(null);
-        setPreviewBlob(blob);
-        setPreview({ svg, source: text });
+  const loadThemes = useCallback(() => {
+    themesLoad.current ??= listThemes()
+      .then((all) => {
+        setThemes(all);
+        return all;
       })
-      .catch((err) => {
-        if (ctl.signal.aborted) return;
-        // keep the last good preview
-        setRenderError(err instanceof Error ? err.message : "could not render");
+      .catch(() => {
+        themesLoad.current = undefined; // ask again at the next drawing
+        return [];
       });
+    return themesLoad.current;
   }, []);
+
+  const render = useCallback(
+    (text: string) => {
+      renderAbort.current?.abort();
+      const ctl = new AbortController();
+      renderAbort.current = ctl;
+      if (!text.trim()) {
+        setRenderError(null);
+        setPreview(null);
+        setPreviewBlob(null);
+        return;
+      }
+      const look = { themeId: theme.current, style: styleRef.current };
+      const drawn =
+        format.current === "mermaid"
+          ? loadThemes().then((all) =>
+              renderDiagram("mermaid", text, ctl.signal, {
+                preamble: themeOf(all, "mermaid", look.themeId)?.preamble,
+              }),
+            )
+          : renderDiagram(format.current, text, ctl.signal, look);
+      drawn
+        .then(async (blob) => {
+          const svg = await blob.text();
+          if (ctl.signal.aborted) return;
+          setRenderError(null);
+          setPreviewBlob(blob);
+          setPreview({ svg, source: text });
+        })
+        .catch((err) => {
+          if (ctl.signal.aborted) return;
+          // keep the last good preview
+          setRenderError(err instanceof Error ? err.message : "could not render");
+        });
+    },
+    [loadThemes],
+  );
 
   const save = useCallback(async () => {
     if (saving.current || conflict.current) return;
@@ -442,14 +468,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   );
 
   useEffect(() => {
-    let live = true;
-    listThemes()
-      .then((t) => live && setThemes(t))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
+    void loadThemes();
+  }, [loadThemes]);
 
   const onChange = (text: string) => {
     if (text === latest.current) return;
@@ -509,6 +529,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     }
     const created = await createTheme({ name, format, preamble, isDefault: false });
     setThemes([...all, created]);
+    themesLoad.current = Promise.resolve([...all, created]);
     void queryClient.invalidateQueries({ queryKey: ["themes"] });
     styleRef.current = {};
     styleDirty.current = true;
@@ -870,7 +891,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             onChange={onStyleChange}
             blocked={renderError}
             onRetry={() => render(latest.current)}
-            onSaveAsTheme={() => setShowSaveTheme(true)}
+            // A theme made of a style is PlantUML text.
+            onSaveAsTheme={mermaid ? undefined : () => setShowSaveTheme(true)}
             disabled={locked}
             onClose={() => setPanel(null)}
             touch={mobile}

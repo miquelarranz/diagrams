@@ -188,6 +188,49 @@ describe("render with a raw preamble", () => {
   });
 });
 
+describe("mermaid themes", () => {
+  type Listed = { id: string; format: string; isDefault: boolean };
+  const defaults = async (ada: Awaited<ReturnType<typeof setup>>["ada"]) =>
+    ((await ada("GET", "/themes")).body as Listed[]).filter((t) => t.isDefault).map((t) => t.id);
+
+  it("has a default of its own: setting one leaves the PlantUML default, and the reverse", async () => {
+    const { ada } = await setup();
+    const puml = (await ada("POST", "/themes", { name: "p", isDefault: true })).body;
+    const mmd = (await ada("POST", "/themes", { name: "m", format: "mermaid", isDefault: true }))
+      .body;
+    expect((await defaults(ada)).sort()).toEqual([puml.id, mmd.id].sort());
+    const puml2 = (await ada("POST", "/themes", { name: "p2" })).body;
+    await ada("PATCH", `/themes/${puml2.id}`, { isDefault: true });
+    expect((await defaults(ada)).sort()).toEqual([puml2.id, mmd.id].sort());
+    const mmd2 = (await ada("POST", "/themes", { name: "m2", format: "mermaid" })).body;
+    await ada("PATCH", `/themes/${mmd2.id}`, { isDefault: true });
+    expect((await defaults(ada)).sort()).toEqual([puml2.id, mmd2.id].sort());
+  });
+
+  it("refuses to delete one a diagram uses (409 theme_in_use)", async () => {
+    const { ada } = await setup();
+    const theme = (await ada("POST", "/themes", { name: "m", format: "mermaid" })).body;
+    await ada("POST", "/diagrams", {
+      title: "d",
+      source: "flowchart LR",
+      format: "mermaid",
+      themeId: theme.id,
+    });
+    const refused = await ada("DELETE", `/themes/${theme.id}`);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toBe("theme_in_use");
+  });
+
+  it("lets a mermaid diagram use a mermaid built-in, and no PlantUML one", async () => {
+    const { ada } = await setup();
+    const diagram = { title: "d", source: "flowchart LR", format: "mermaid" };
+    const ok = await ada("POST", "/diagrams", { ...diagram, themeId: "mermaid-blueprint" });
+    expect(ok.status).toBe(201);
+    const bad = await ada("POST", "/diagrams", { title: "p", themeId: "mermaid-plain" });
+    expect(bad.status).toBe(422);
+  });
+});
+
 describe("built-in themes", () => {
   it("are listed first, can be set on a diagram, and render as a !theme line", async () => {
     const seen: string[] = [];
@@ -196,8 +239,15 @@ describe("built-in themes", () => {
       return { body: new TextEncoder().encode("{}"), contentType: "application/json" };
     });
     const list = (await ada("GET", "/themes")).body as { id: string; builtin: boolean }[];
-    expect(list.slice(0, 3).map((t) => t.id)).toEqual(["plain", "blueprint", "sketchy-outline"]);
-    expect(list.every((t, i) => i < 3 === t.builtin)).toBe(true);
+    expect(list.slice(0, 6).map((t) => t.id)).toEqual([
+      "plain",
+      "blueprint",
+      "sketchy-outline",
+      "mermaid-plain",
+      "mermaid-blueprint",
+      "mermaid-sketchy-outline",
+    ]);
+    expect(list.every((t, i) => i < 6 === t.builtin)).toBe(true);
     const d = await ada("POST", "/diagrams", { title: "d", source: "x", themeId: "blueprint" });
     expect(d.status).toBe(201);
     await ada("POST", "/render", { source: "@startuml\nA\n@enduml", themeId: "blueprint" });

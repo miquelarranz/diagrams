@@ -1,4 +1,4 @@
-import { MAX_PREAMBLE_LENGTH } from "@diagrams/shared";
+import { type DiagramFormat, MAX_PREAMBLE_LENGTH } from "@diagrams/shared";
 import { useEffect, useState } from "react";
 import { renderDiagram } from "./render-diagram";
 
@@ -44,10 +44,38 @@ stop
 `,
 } as const;
 export type SampleType = keyof typeof SAMPLE_SOURCES;
+
+export const MERMAID_SAMPLE_SOURCES = {
+  component: `flowchart LR
+  UI[Web app] -->|checkout| API[API]
+  API --> WK[Worker]
+  API --> DB[(Orders)]
+`,
+  sequence: `sequenceDiagram
+  actor U as User
+  participant UI as Web app
+  participant A as API
+  U->>UI: checkout
+  UI->>A: POST /orders
+  alt accepted
+    A-->>UI: 201 created
+  else rejected
+    A-->>UI: 422 invalid
+  end
+`,
+} as const;
 export const SAMPLE_DELAY_MS = 400;
 
 /** The sample diagram rendered with the preamble currently typed, after a short pause. */
-export function ThemeSample({ preamble, type }: { preamble: string; type: SampleType }) {
+export function ThemeSample({
+  format,
+  preamble,
+  type,
+}: {
+  format: DiagramFormat;
+  preamble: string;
+  type: SampleType;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -55,8 +83,11 @@ export function ThemeSample({ preamble, type }: { preamble: string; type: Sample
     const ctl = new AbortController();
     let made: string | null = null;
     const timer = setTimeout(() => {
-      // The samples are PlantUML; so are all themes so far.
-      renderDiagram("plantuml", SAMPLE_SOURCES[type], ctl.signal, { preamble })
+      const source =
+        format === "mermaid"
+          ? MERMAID_SAMPLE_SOURCES[type === "sequence" ? "sequence" : "component"]
+          : SAMPLE_SOURCES[type];
+      renderDiagram(format, source, ctl.signal, { preamble })
         .then((blob) => {
           made = URL.createObjectURL(blob);
           setError(null);
@@ -71,7 +102,7 @@ export function ThemeSample({ preamble, type }: { preamble: string; type: Sample
       ctl.abort();
       if (made) URL.revokeObjectURL(made);
     };
-  }, [preamble, type]);
+  }, [format, preamble, type]);
   return (
     <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 overflow-auto bg-paper p-4 max-md:min-h-0 max-md:p-2">
       {error && (

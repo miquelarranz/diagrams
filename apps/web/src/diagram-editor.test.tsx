@@ -837,10 +837,60 @@ describe("DiagramEditor with a Mermaid diagram", () => {
     await flush(0);
     edit("flowchart TD\nA-->B");
     await flush(RENDER_DELAY_MS);
-    expect(drawMermaid).toHaveBeenLastCalledWith("flowchart TD\nA-->B", expect.any(AbortSignal));
+    expect(drawMermaid).toHaveBeenLastCalledWith(
+      "flowchart TD\nA-->B",
+      expect.any(AbortSignal),
+      "",
+    );
     expect(preview().querySelector("style")?.textContent).toContain("#m1 rect");
     expect(fn.mock.calls.some(([u]) => String(u).endsWith("/render"))).toBe(false);
     expect(screen.getByRole("button", { name: "SVG" })).toBeEnabled();
+  });
+
+  const mmd = (id: string, preamble: string, isDefault = false) => ({
+    id,
+    name: id,
+    format: "mermaid",
+    builtin: false,
+    preamble,
+    isDefault,
+  });
+  const drawnPreambles = () => drawMermaid.mock.calls.map((c) => c[2]);
+
+  it("draws with the user's default Mermaid theme, not the PlantUML one", async () => {
+    themes = [
+      { ...mmd("puml", "skinparam x", true), format: "plantuml" },
+      mmd("mine", "%% mine", true),
+    ];
+    serve("flowchart TD");
+    mount();
+    await flush(0);
+    expect(drawnPreambles()).toEqual(["%% mine"]);
+  });
+
+  it("draws with the diagram's own theme, and again with the one picked", async () => {
+    themes = [mmd("a", "%% a", true), mmd("b", "%% b")];
+    mockFetch((m, url) => {
+      if (url.endsWith("/diagrams/d1") && m === "GET")
+        return json(200, { ...diagram(1, "flowchart TD"), format: "mermaid", themeId: "b" });
+      if (m === "PUT") return json(200, { ...diagram(2, "flowchart TD"), format: "mermaid" });
+      return null;
+    });
+    mount();
+    await flush(0);
+    expect(drawnPreambles()).toEqual(["%% b"]);
+    await openThemes();
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Default/ }));
+    await flush(0);
+    expect(drawnPreambles().at(-1)).toBe("%% a");
+  });
+
+  it("does not offer to save a style as a theme, which would write PlantUML", async () => {
+    serve("flowchart TD");
+    mount();
+    await flush(0);
+    fireEvent.click(screen.getByRole("button", { name: /Customize/ }));
+    expect(screen.queryByRole("button", { name: "Save as theme…" })).not.toBeInTheDocument();
   });
 
   it("shows the parser's message and keeps the last good preview", async () => {
