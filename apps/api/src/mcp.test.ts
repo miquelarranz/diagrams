@@ -222,11 +222,22 @@ describe("/mcp", () => {
     const r = await tool(await token("ada"), "create_diagram", {
       title: "t",
       source: "x",
-      format: "mermaid",
+      format: "graphviz",
     });
     expect(r.isError).toBe(true);
     expect(r.text).toContain("plantuml");
     expect(r.text).toContain("mermaid");
+  });
+
+  it("creates a Mermaid diagram without checking it on the server", async () => {
+    const { tool, token } = await setup();
+    const secret = await token("ada");
+    const r = await tool(secret, "create_diagram", {
+      title: "m",
+      source: "flowchart LR",
+      format: "mermaid",
+    });
+    expect(r.isError).toBeFalsy();
   });
 
   it("never shows another user's diagrams", async () => {

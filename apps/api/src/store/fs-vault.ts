@@ -32,7 +32,7 @@ export function insideOf(base: string, rel: string): string {
 
 /**
  * Where a user's data lives. The owner (the local user) owns the data folder itself, so its
- * folders and `.puml` files show up as they are. Any other user id gets a private area under
+ * folders and `.puml` / `.mmd` files show up as they are. Any other user id gets a private area under
  * `.diagrams/users/<id>`; ids that are not plain tokens are refused.
  */
 export function vaultFor(root: string, ownerId: string, userId: string): string {

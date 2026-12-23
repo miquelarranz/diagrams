@@ -47,7 +47,9 @@ describe("templates CRUD", () => {
     const bad = await ada("POST", "/templates", { ...body, name: "  " });
     expect(bad.status).toBe(422);
     expect(bad.body.message).toContain("name");
-    expect((await ada("POST", "/templates", { ...body, format: "mermaid" })).status).toBe(422);
+    expect((await ada("POST", "/templates", { ...body, format: "graphviz" })).status).toBe(422);
+    const mermaid = { ...body, name: "Mermaid", format: "mermaid" };
+    expect((await ada("POST", "/templates", mermaid)).body.format).toBe("mermaid");
     expect((await ada("POST", "/templates", { name: "x" })).status).toBe(422);
     const created = (await ada("POST", "/templates", body)).body;
     const badPatch = await ada("PATCH", `/templates/${created.id}`, { title: "" });

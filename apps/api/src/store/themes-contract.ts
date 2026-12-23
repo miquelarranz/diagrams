@@ -20,7 +20,7 @@ export function themeStoreContract(
 
     const input = (over: Partial<Parameters<ThemeStore["create"]>[1]> = {}) => ({
       name: "Dark",
-      format: "plantuml" as const,
+      format: "plantuml" as "plantuml" | "mermaid",
       preamble: "skinparam backgroundColor #111",
       isDefault: false,
       ...over,
@@ -38,6 +38,18 @@ export function themeStoreContract(
       expect(await store.delete(a, t.id)).toBe(true);
       expect(await store.get(a, t.id)).toBeNull();
       expect(await store.delete(a, t.id)).toBe(false);
+    });
+
+    it("stores Mermaid themes, with a default of their own", async () => {
+      const puml = await store.create(a, input({ name: "p", isDefault: true }));
+      const mmd = await store.create(
+        a,
+        input({ name: "m", format: "mermaid", preamble: "%%{init: {}}%%", isDefault: true }),
+      );
+      expect(mmd.format).toBe("mermaid");
+      expect((await store.get(a, mmd.id))?.format).toBe("mermaid");
+      expect((await store.getDefault(a, "mermaid"))?.id).toBe(mmd.id);
+      expect((await store.getDefault(a, "plantuml"))?.id).toBe(puml.id);
     });
 
     it("lists by name", async () => {

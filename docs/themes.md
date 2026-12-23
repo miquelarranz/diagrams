@@ -8,7 +8,7 @@ A theme is a plain-text PlantUML preamble (skinparams) with a format, a name and
 | `POST /themes`, `GET/PATCH/DELETE /themes/:id` | Session needed. Another user's theme: 404. Deleting a theme a diagram uses: 409 `theme_in_use` |
 | `POST /render` with `themeId` or `preamble` | Own theme, else the default; `preamble` tries raw text |
 
-A theme can only be set on diagrams of its own format (422 otherwise).
+A theme can only be set on diagrams of its own format (422 otherwise); the built-in themes are PlantUML ones.
 
 In the web app, the editor's theme menu picks a diagram's theme. The sidebar's **Themes** section lists built-in and own themes and has **New theme**; each opens `/themes/:id` (`/themes/new` creates one). Built-in themes are read-only there and can be duplicated.
 

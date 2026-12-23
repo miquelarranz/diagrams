@@ -5,7 +5,7 @@ import { MAX_PREAMBLE_LENGTH } from "./themes";
 export const renderOutputSchema = z.enum(["svg", "png"]);
 export type RenderOutput = z.infer<typeof renderOutputSchema>;
 
-/** `format` is the diagram language; PlantUML is the only one with a renderer for now. */
+/** `format` is the diagram language; only PlantUML has a server renderer. */
 export const renderRequestSchema = z.object({
   source: z.string().min(1),
   themeId: z.string().min(1).optional(),

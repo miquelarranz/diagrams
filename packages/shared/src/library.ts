@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { styleSchema } from "./style";
 
-/** Diagram source formats. PlantUML is the only one for now; others will extend this enum. */
-export const diagramFormatSchema = z.enum(["plantuml"]);
+/** Diagram source formats. The API draws PlantUML; Mermaid is drawn in the browser. */
+export const diagramFormatSchema = z.enum(["plantuml", "mermaid"]);
 export type DiagramFormat = z.infer<typeof diagramFormatSchema>;
 export const DEFAULT_DIAGRAM_FORMAT: DiagramFormat = "plantuml";
 
@@ -80,7 +80,10 @@ export const revisionSchema = revisionSummarySchema.extend({
 export type Revision = z.infer<typeof revisionSchema>;
 
 /** File extension (no dot) per format. Import reads the format from it, export writes it. */
-export const FORMAT_EXTENSIONS: Record<DiagramFormat, string> = { plantuml: "puml" };
+export const FORMAT_EXTENSIONS: Record<DiagramFormat, string> = {
+  plantuml: "puml",
+  mermaid: "mmd",
+};
 
 /** The format for a file name, or null when its extension is unknown (such files are ignored). */
 export function formatForFileName(fileName: string): DiagramFormat | null {
@@ -96,7 +99,7 @@ export function formatForFileName(fileName: string): DiagramFormat | null {
 export const importResultSchema = z.object({
   foldersCreated: z.number().int().nonnegative(),
   diagramsCreated: z.number().int().nonnegative(),
-  /** Diagrams already present (same folder and title): not imported again. */
+  /** Diagrams already present (same folder, title and format): not imported again. */
   diagramsSkipped: z.number().int().nonnegative(),
   /** Files ignored because their extension is not a known format. */
   filesIgnored: z.number().int().nonnegative(),

@@ -1,6 +1,6 @@
 # Folders and diagrams API
 
-All routes need a session. Folders form a tree; diagrams have a `format` (only `plantuml` for now, the default).
+All routes need a session. Folders form a tree; diagrams have a `format` (`plantuml`, the default, or `mermaid`, which the browser draws).
 
 | Route | Notes |
 | --- | --- |

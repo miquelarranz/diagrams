@@ -19,7 +19,7 @@ Open <http://localhost:8080>. Or with compose: `docker compose -f docker-compose
 ```text
 ~/diagrams/
   architecture/           a folder in the app is a directory
-    overview.puml         a diagram is <folder>/<title>.puml
+    overview.puml         a diagram is <folder>/<title>.puml (.mmd for Mermaid)
   login-flow.puml
   .diagrams/              the app's own data: index, revisions, themes
 ```

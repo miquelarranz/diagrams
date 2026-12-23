@@ -22,6 +22,9 @@ function findRemoteInclude(source: string): number | undefined {
   return i === -1 ? undefined : i + 1;
 }
 
+/** Formats the web app draws itself, so there is no renderer for them here. */
+export const BROWSER_FORMATS: Record<string, string> = { mermaid: "Mermaid" };
+
 export class RenderService {
   private readonly cache: LruCache<RenderResult>;
 
@@ -32,12 +35,24 @@ export class RenderService {
     this.cache = new LruCache(opts.cacheSize);
   }
 
+  /** Refuses a format the browser draws. */
+  assertServerFormat(format: string): void {
+    const name = BROWSER_FORMATS[format];
+    if (name) {
+      throw new RenderError(
+        "unsupported_format",
+        `${name} is drawn in the browser, not by the server`,
+      );
+    }
+  }
+
   /**
    * `opts.preamble` is the already-resolved theme text (per user, so the service cannot look it up
    * itself). Without it, `req.themeId` is looked up in the static `themes` option.
    * `req.style` goes after that theme text, so it wins over the theme.
    */
   async render(req: RenderRequest, opts: { preamble?: string } = {}): Promise<RenderResult> {
+    this.assertServerFormat(req.format);
     const renderer = this.renderers[req.format];
     if (!renderer) {
       const known = Object.keys(this.renderers).join(", ");

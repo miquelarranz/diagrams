@@ -53,10 +53,10 @@ describe("RenderService", () => {
 
   it("rejects an unknown format", async () => {
     await expect(
-      service(fakeRenderer()).render({ ...req, format: "mermaid" }),
+      service(fakeRenderer()).render({ ...req, format: "graphviz" }),
     ).rejects.toMatchObject({
       kind: "unsupported_format",
-      message: expect.stringContaining("mermaid"),
+      message: expect.stringContaining("graphviz"),
     });
   });
 
