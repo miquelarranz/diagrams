@@ -128,7 +128,7 @@ Never commit secrets or private keys. CI runs gitleaks (`.github/workflows/secre
 ## Client renderers
 
 - `render-diagram.ts` `renderDiagram(format, source, signal, look)` returns the SVG as a Blob: PlantUML from `POST /render`, Mermaid drawn in the browser by `mermaid-renderer.ts` (`look` is not applied to Mermaid yet). Preview, export and samples go through it. `mermaid` (pinned) is only ever imported dynamically there, so keep it out of static imports.
-- Mermaid runs strict, with SVG labels (no `htmlLabels`), a text and edge limit, a timeout, and a `secure` list so a source cannot loosen them. Its output goes through `sanitizeSvg(svg, { keepStyle: true })`, which keeps only style rules scoped to the drawing's id (`sanitize-css.ts`). PlantUML output still loses all style sheets.
+- Mermaid runs strict, with SVG labels (no `htmlLabels`), a text and edge limit, per-type size limits checked before drawing (`mermaid-limits.ts`; layout is synchronous, so the timeout cannot stop it), and a `secure` list so a source cannot loosen them. Its output goes through `sanitizeSvg(svg, { keepStyle: true })`, which keeps only style rules scoped to the drawing's id (`sanitize-css.ts`). PlantUML output still loses all style sheets.
 - Mermaid fetches pictures and fonts while drawing, before sanitising: the CSP in `index.html` (images, fonts, styles from the app only) is what stops that. Keep it.
 - Click to style reads PlantUML drawings only; it is off for Mermaid.
 

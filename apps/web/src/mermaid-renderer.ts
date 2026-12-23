@@ -1,4 +1,5 @@
 import type { Mermaid, MermaidConfig } from "mermaid";
+import { assertDrawable } from "./mermaid-limits";
 import { sanitizeSvg } from "./sanitize-svg";
 
 /** Mermaid's own defaults, checked here so that going over ends in an error, not in a picture. */
@@ -72,6 +73,15 @@ function finish(raw: string): string {
 
 let drawings = 0;
 
+/** Mermaid's name for the diagram's type; undefined when it knows none (drawing will say so). */
+function typeOf(mermaid: Mermaid, source: string): string | undefined {
+  try {
+    return mermaid.detectType(source);
+  } catch {
+    return undefined;
+  }
+}
+
 async function draw(mermaid: Mermaid, source: string): Promise<string> {
   drawings += 1;
   const id = `mermaid-diagram-${drawings}`;
@@ -90,8 +100,8 @@ async function draw(mermaid: Mermaid, source: string): Promise<string> {
 }
 
 /**
- * Draws Mermaid source in the browser. The timeout covers a drawing that never finishes; it cannot
- * interrupt synchronous work, which the size limits keep short.
+ * Draws Mermaid source in the browser. The timeout only ends a drawing that is waiting: it cannot
+ * interrupt layout, which is synchronous. `assertDrawable` refuses what would take long.
  */
 export async function renderMermaid(source: string, signal?: AbortSignal): Promise<string> {
   if (source.length > MAX_TEXT_SIZE) {
@@ -99,6 +109,7 @@ export async function renderMermaid(source: string, signal?: AbortSignal): Promi
   }
   const mermaid = await load();
   signal?.throwIfAborted();
+  assertDrawable(typeOf(mermaid, source), source);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(

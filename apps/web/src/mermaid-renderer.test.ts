@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_EDGES, MAX_TEXT_SIZE, RENDER_TIMEOUT_MS, renderMermaid } from "./mermaid-renderer";
 
-const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
+const mermaid = vi.hoisted(() => ({
+  initialize: vi.fn(),
+  render: vi.fn(),
+  detectType: vi.fn(() => "mindmap"),
+}));
 vi.mock("mermaid", () => ({ default: mermaid }));
 
 const SVG = (id: string, inner = '<g class="node"><text>A</text></g>') =>
@@ -71,6 +75,12 @@ describe("renderMermaid", () => {
 
   it("refuses a source over the size limit without drawing it", async () => {
     await expect(renderMermaid("a".repeat(MAX_TEXT_SIZE + 1))).rejects.toThrow(/too large/);
+    expect(mermaid.render).not.toHaveBeenCalled();
+  });
+
+  it("refuses what would freeze the page without drawing it", async () => {
+    const source = `mindmap\n root\n${"  n\n".repeat(3000)}`;
+    await expect(renderMermaid(source)).rejects.toThrow(/too large/i);
     expect(mermaid.render).not.toHaveBeenCalled();
   });
 
