@@ -1,8 +1,6 @@
 import {
-  buildPreamble,
   type DiagramFormat,
   MAX_PREAMBLE_LENGTH,
-  parsePreamble,
   type Style,
   THEMES,
   type Theme,
@@ -13,6 +11,7 @@ import { useLocation, useSearch } from "wouter";
 import * as api from "./api";
 import { parseMermaidTheme } from "./mermaid-theme";
 import { MobileHeader } from "./mobile-header";
+import { buildStylePreamble, parseStylePreamble, themeStyleOf } from "./style-format";
 import { StylePanel } from "./style-panel";
 import { type SampleType, ThemeSample } from "./theme-sample";
 import {
@@ -83,14 +82,14 @@ function StyleCard({
   onChange: (preamble: string) => void;
   readOnly: boolean;
 }) {
-  // The pickers only write PlantUML.
   const mermaid = format === "mermaid";
-  const [picked, setTab] = useState("visual");
-  const tab = mermaid ? "code" : picked;
+  const [tab, setTab] = useState("visual");
   const mobile = useIsMobile();
-  const { style, kept } = parsePreamble(preamble);
+  const { style, kept } = parseStylePreamble(format, preamble);
+  // Mermaid's pickers leave the theme's own directives alone, so show what those set under them.
+  const under = mermaid ? themeStyleOf(format, kept) : {};
   const keptLines = kept.split("\n").filter((l) => l.trim()).length;
-  const change = (next: Style) => onChange(buildPreamble(next, kept));
+  const change = (next: Style) => onChange(buildStylePreamble(format, next, kept));
   return (
     <Card
       label="Style"
@@ -103,7 +102,7 @@ function StyleCard({
             value={tab}
             onValueChange={setTab}
             options={[
-              ...(mermaid ? [] : [{ value: "visual", label: "Visual" }]),
+              { value: "visual", label: "Visual" },
               { value: "code", label: "Code" },
             ]}
           />
@@ -115,7 +114,13 @@ function StyleCard({
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
           {tab === "visual" ? (
-            <StylePanel style={style} onChange={change} disabled={readOnly} />
+            <StylePanel
+              format={format}
+              style={style}
+              base={Object.keys(under).length > 0 ? under : undefined}
+              onChange={change}
+              disabled={readOnly}
+            />
           ) : readOnly ? (
             <pre className="p-4 font-mono text-[13px] leading-[22px] text-ink">{preamble}</pre>
           ) : (
@@ -128,6 +133,19 @@ function StyleCard({
             />
           )}
         </div>
+        {tab === "code" && mermaid && !readOnly && (
+          <div className="flex min-h-11 shrink-0 items-center gap-2.5 border-t border-line bg-sidebar px-4 text-[12.5px] text-muted">
+            <Icon name="code" size={15} className="shrink-0 text-accent-fg" />
+            <span>Visual edits only what is between the markers</span>
+            <button
+              type="button"
+              className="ml-auto shrink-0 font-semibold text-accent-fg max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-accent"
+              onClick={() => setTab("visual")}
+            >
+              Open Visual
+            </button>
+          </div>
+        )}
         {tab === "visual" && keptLines > 0 && (
           <div className="flex min-h-11 shrink-0 items-center gap-2.5 border-t border-line bg-sidebar px-4 text-[12.5px] text-muted">
             <Icon name="code" size={15} className="shrink-0 text-accent-fg" />

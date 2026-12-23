@@ -1,4 +1,11 @@
-import { PLANTUML_STYLE_SETTINGS, type Style, type StyleSetting } from "@diagrams/shared";
+import {
+  type DiagramFormat,
+  MERMAID_STYLE_SETTINGS,
+  PLANTUML_STYLE_SETTINGS,
+  type Style,
+  type StyleSetting,
+  tint,
+} from "@diagrams/shared";
 import { useState } from "react";
 import {
   ColorRow,
@@ -12,7 +19,10 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger, Icon } from "./ui";
 
 type Key = keyof Style;
-const SETTINGS = PLANTUML_STYLE_SETTINGS as readonly StyleSetting<Key>[];
+const SETTINGS: Record<DiagramFormat, readonly StyleSetting<Key>[]> = {
+  plantuml: PLANTUML_STYLE_SETTINGS as readonly StyleSetting<Key>[],
+  mermaid: MERMAID_STYLE_SETTINGS as readonly StyleSetting<Key>[],
+};
 
 /** The groups of shared settings, in the order shown. */
 const GROUPS: { title: string; keys: Key[] }[] = [
@@ -20,11 +30,19 @@ const GROUPS: { title: string; keys: Key[] }[] = [
   { title: "Typography", keys: ["font", "fontSize"] },
   { title: "Shape", keys: ["cornerRadius", "lineThickness", "shadows"] },
 ];
-const TYPES = [
-  { group: "component", title: "Component diagrams" },
-  { group: "sequence", title: "Sequence diagrams" },
-  { group: "flow", title: "Flow diagrams" },
-] as const;
+type TypeGroup = { group: StyleSetting["group"]; title: string };
+const TYPES: Record<DiagramFormat, TypeGroup[]> = {
+  plantuml: [
+    { group: "component", title: "Component diagrams" },
+    { group: "sequence", title: "Sequence diagrams" },
+    { group: "flow", title: "Flow diagrams" },
+  ],
+  // Mermaid has no component diagrams: its flowcharts take their place.
+  mermaid: [
+    { group: "flow", title: "Flowcharts" },
+    { group: "sequence", title: "Sequence diagrams" },
+  ],
+};
 
 interface Props {
   style: Style;
@@ -35,6 +53,8 @@ interface Props {
    * tagged "Theme", or "Default" where there is none.
    */
   base?: Style;
+  /** Whose settings and groups are shown; PlantUML's unless said. */
+  format?: DiagramFormat;
 }
 
 /** The row for any setting, with the control its type calls for. */
@@ -44,10 +64,16 @@ export function SettingRow({
   onChange,
   disabled,
   base,
-}: Props & { setting: StyleSetting<Key> }) {
+  accented,
+}: Props & {
+  setting: StyleSetting<Key>;
+  /** What the accent gives this setting when nothing else sets it. */
+  accented?: string;
+}) {
   const { key } = own;
   // An unset control shows its setting's default, so the value underneath is passed as that.
-  const below = base?.[key];
+  const inherited = base?.[key];
+  const below = inherited ?? accented;
   const setting = below === undefined ? own : ({ ...own, default: below } as StyleSetting<Key>);
   const value = style[key];
   const set = (next: unknown) => onChange({ ...style, [key]: next } as Style);
@@ -57,7 +83,7 @@ export function SettingRow({
   };
   const layer: Layer | undefined = base && {
     changed: value !== undefined,
-    tag: below === undefined ? "Default" : "Theme",
+    tag: inherited !== undefined ? "Theme" : accented !== undefined ? "Accent" : "Default",
   };
   const greyed = layer && !layer.changed ? "opacity-60 grayscale" : "";
   if (setting.type === "color") {
@@ -107,9 +133,18 @@ export function SettingRow({
   );
 }
 
-function TypeFoldOut({ title, group, ...props }: Props & (typeof TYPES)[number]) {
+/** In Mermaid the accent colours the nodes and participants: their rows show what it gives. */
+function fromAccent(key: Key, { format, style }: Props): string | undefined {
+  // A theme's accent says nothing sure about its fills: only one set here does.
+  const { accent } = style;
+  if (format !== "mermaid" || !accent) return undefined;
+  if (key.endsWith("Fill")) return tint(accent);
+  return key.endsWith("Border") ? accent : undefined;
+}
+
+function TypeFoldOut({ title, group, ...props }: Props & TypeGroup) {
   const [open, setOpen] = useState(false);
-  const settings = SETTINGS.filter((s) => s.group === group);
+  const settings = SETTINGS[props.format ?? "plantuml"].filter((s) => s.group === group);
   const count = settings.filter((s) => props.style[s.key] !== undefined).length;
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
@@ -130,7 +165,7 @@ function TypeFoldOut({ title, group, ...props }: Props & (typeof TYPES)[number])
       </CollapsibleTrigger>
       <CollapsibleContent className={`pb-1.5 ${props.base ? "" : "pl-5"}`}>
         {settings.map((s) => (
-          <SettingRow key={s.key} setting={s} {...props} />
+          <SettingRow key={s.key} setting={s} accented={fromAccent(s.key, props)} {...props} />
         ))}
       </CollapsibleContent>
     </Collapsible>
@@ -139,6 +174,7 @@ function TypeFoldOut({ title, group, ...props }: Props & (typeof TYPES)[number])
 
 /** Pickers for every style setting: the shared groups, then a fold-out per diagram type. */
 export function StylePanel(props: Props) {
+  const format = props.format ?? "plantuml";
   return (
     <div>
       {GROUPS.map(({ title, keys }) => (
@@ -149,14 +185,14 @@ export function StylePanel(props: Props) {
           {keys.map((key) => (
             <SettingRow
               key={key}
-              setting={SETTINGS.find((s) => s.key === key) as StyleSetting<Key>}
+              setting={SETTINGS[format].find((s) => s.key === key) as StyleSetting<Key>}
               {...props}
             />
           ))}
         </section>
       ))}
       <div className="pt-2">
-        {TYPES.map((type) => (
+        {TYPES[format].map((type) => (
           <TypeFoldOut key={type.group} {...type} {...props} />
         ))}
       </div>

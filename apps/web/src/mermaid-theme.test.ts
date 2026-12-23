@@ -1,4 +1,4 @@
-import { THEMES } from "@diagrams/shared";
+import { buildMermaidPreamble, type Style, THEMES } from "@diagrams/shared";
 import { describe, expect, it } from "vitest";
 import { composeMermaidConfig, parseMermaidTheme } from "./mermaid-theme";
 
@@ -77,5 +77,35 @@ describe("composeMermaidConfig", () => {
       theme: "forest",
       look: "handDrawn",
     });
+  });
+});
+
+describe("the visual style in a Mermaid theme", () => {
+  const theme = (style: Style, kept = "") =>
+    parseMermaidTheme(buildMermaidPreamble(style, kept)) as Record<string, never>;
+  const under = `%%{init: {"themeCSS": ".a { fill: red; }"}}%%`;
+
+  it("adds its CSS to the theme's instead of replacing it", () => {
+    expect(theme({ cornerRadius: 4 }, under).themeCSS).toMatch(/^\.a \{ fill: red; \}\n.*rx: 4px/s);
+  });
+
+  it("gives way to the variables a source sets itself, and to their colour rules", () => {
+    const styled = theme({ accent: "#2563EB", flowFill: "#000007", flowBorder: "#000008" });
+    const config = composeMermaidConfig(styled, {
+      themeVariables: { primaryColor: "#FF0000" },
+    }) as { themeVariables: Record<string, unknown>; themeCSS: string };
+    expect(config.themeVariables.primaryColor).toBe("#FF0000");
+    expect(config.themeVariables).not.toHaveProperty("mainBkg");
+    expect(config.themeVariables.primaryBorderColor).toBe("#2563EB");
+    expect(config.themeCSS).not.toContain("#000007");
+    expect(config.themeCSS).toContain("#000008");
+  });
+
+  it("gives way to a source's own font and size", () => {
+    const styled = theme({ font: "DejaVu Serif", fontSize: 20 });
+    const config = composeMermaidConfig(styled, { fontSize: 11 }) as Record<string, never>;
+    expect(config.fontSize).toBe(11);
+    expect(config.themeVariables).not.toHaveProperty("fontSize");
+    expect(config.themeVariables).toHaveProperty("fontFamily");
   });
 });

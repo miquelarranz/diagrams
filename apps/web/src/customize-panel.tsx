@@ -1,4 +1,4 @@
-import type { Style } from "@diagrams/shared";
+import type { DiagramFormat, Style } from "@diagrams/shared";
 import { StylePanel } from "./style-panel";
 import { BottomSheet, Button, Card, Icon, IconButton, SHEET_HEIGHT, SheetHeader } from "./ui";
 
@@ -6,6 +6,7 @@ import { BottomSheet, Button, Card, Icon, IconButton, SHEET_HEIGHT, SheetHeader 
 const SNAP_POINTS = [0.4, SHEET_HEIGHT];
 
 interface Props {
+  format: DiagramFormat;
   /** The theme that styles the diagram; undefined when there is none. */
   themeName: string | undefined;
   /** The theme's values, shown under the diagram's own. */
@@ -15,8 +16,7 @@ interface Props {
   /** Why the preview cannot render; no change is applied meanwhile. */
   blocked: string | null;
   onRetry: () => void;
-  /** Absent where a style cannot be made into a theme (Mermaid). */
-  onSaveAsTheme?: () => void;
+  onSaveAsTheme: () => void;
   disabled?: boolean;
   onClose: () => void;
   /** A phone: rows and buttons of touch size. */
@@ -27,6 +27,7 @@ interface Props {
 
 /** This diagram's own look, on top of its theme. */
 export function CustomizePanel({
+  format,
   themeName,
   base,
   style,
@@ -60,7 +61,9 @@ export function CustomizePanel({
       </Button>
     </div>
   );
-  const rows = <StylePanel style={style} base={base} onChange={onChange} disabled={off} />;
+  const rows = (
+    <StylePanel format={format} style={style} base={base} onChange={onChange} disabled={off} />
+  );
   const footer = (
     <div
       className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-t border-line bg-sidebar px-3 text-muted ${
@@ -79,15 +82,13 @@ export function CustomizePanel({
         <Icon name="reset" size={14} />
         Reset all
       </button>
-      {onSaveAsTheme && (
-        <Button
-          className="ml-auto px-2 py-1 in-data-touch:h-11 in-data-touch:px-3"
-          disabled={off || count === 0}
-          onClick={onSaveAsTheme}
-        >
-          Save as theme…
-        </Button>
-      )}
+      <Button
+        className="ml-auto px-2 py-1 in-data-touch:h-11 in-data-touch:px-3"
+        disabled={off || count === 0}
+        onClick={onSaveAsTheme}
+      >
+        Save as theme…
+      </Button>
     </div>
   );
 

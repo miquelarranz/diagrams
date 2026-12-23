@@ -1,3 +1,4 @@
+import { buildMermaidPreamble } from "@diagrams/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -468,8 +469,9 @@ describe("Mermaid theme page", () => {
 
   it("edits the directive and draws a Mermaid sample with it as you type", async () => {
     const calls = setup("/themes/m", { themes: [mermaidTheme] });
-    const code = await screen.findByLabelText("Theme preamble");
-    expect(screen.queryByRole("radio", { name: "Visual" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("radio", { name: "Code" }));
+    const code = screen.getByLabelText("Theme preamble");
+    expect(screen.getByText(/only what is between the markers/)).toBeInTheDocument();
     expect(screen.getByText("Everything here becomes a Mermaid init block")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Format" })).toHaveTextContent("Mermaid");
     expect(screen.getByRole("combobox", { name: "Format" })).toBeDisabled();
@@ -490,7 +492,8 @@ describe("Mermaid theme page", () => {
 
   it("shows an invalid directive's error, keeps the sample and does not save it", async () => {
     const calls = setup("/themes/m", { themes: [mermaidTheme] });
-    const code = await screen.findByLabelText("Theme preamble");
+    await userEvent.click(await screen.findByRole("radio", { name: "Code" }));
+    const code = screen.getByLabelText("Theme preamble");
     expect(await screen.findByAltText("Theme sample")).toBeInTheDocument();
     drawMermaid.mockRejectedValue(new Error("Theme: the init directive is not valid JSON"));
     await userEvent.type(code, "oops");
@@ -498,6 +501,19 @@ describe("Mermaid theme page", () => {
     expect(screen.getByAltText("Theme sample")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+
+  it("edits the marked block in the Visual tab and keeps the text outside it", async () => {
+    const calls = setup("/themes/m", { themes: [mermaidTheme] });
+    const field = await screen.findByRole("textbox", { name: "Lines and arrows" });
+    fireEvent.change(field, { target: { value: "#0F766E" } });
+    const expected = buildMermaidPreamble({ lineColor: "#0F766E" }, preambleText);
+    await waitFor(() => expect(drawMermaid.mock.calls.at(-1)?.[2]).toBe(expected));
+    await userEvent.click(screen.getByRole("radio", { name: "Code" }));
+    expect(screen.getByLabelText("Theme preamble")).toHaveValue(expected);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ preamble: expected });
   });
 
   it("creates a Mermaid theme from /themes/new?format=mermaid", async () => {

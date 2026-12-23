@@ -1,11 +1,4 @@
-import {
-  buildPreamble,
-  type Diagram,
-  MAX_PREAMBLE_LENGTH,
-  parsePreamble,
-  type Style,
-  type Theme,
-} from "@diagrams/shared";
+import { type Diagram, MAX_PREAMBLE_LENGTH, type Style, type Theme } from "@diagrams/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -32,6 +25,7 @@ import { renderDiagram } from "./render-diagram";
 import { SaveThemeDialog } from "./save-theme-dialog";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
+import { buildStylePreamble, themeStyleOf } from "./style-format";
 import { Button, Card, Icon, IconButton, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
 import { useIsShortTouch, useSheetEditor } from "./use-mobile";
 
@@ -314,11 +308,12 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       const look = { themeId: theme.current, style: styleRef.current };
       const drawn =
         format.current === "mermaid"
-          ? loadThemes().then((all) =>
-              renderDiagram("mermaid", text, ctl.signal, {
-                preamble: themeOf(all, "mermaid", look.themeId)?.preamble,
-              }),
-            )
+          ? loadThemes().then((all) => {
+              const under = themeOf(all, "mermaid", look.themeId)?.preamble ?? "";
+              return renderDiagram("mermaid", text, ctl.signal, {
+                preamble: buildStylePreamble("mermaid", look.style ?? {}, under),
+              });
+            })
           : renderDiagram(format.current, text, ctl.signal, look);
       drawn
         .then(async (blob) => {
@@ -521,7 +516,8 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       throw new Error("A theme with this name already exists");
     }
     const current = themeOf(all, format, theme.current);
-    const preamble = buildPreamble(styleRef.current ?? {}, current?.preamble ?? "");
+    const own = styleRef.current ?? {};
+    const preamble = buildStylePreamble(format, own, current?.preamble ?? "");
     if (preamble.length > MAX_PREAMBLE_LENGTH) {
       throw new Error(
         `The theme would be too long (max ${MAX_PREAMBLE_LENGTH.toLocaleString("en-US")} characters)`,
@@ -589,7 +585,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const applied = themeOf(themes, diagram.format, themeId);
   const changes = Object.keys(style).length;
   const toggle = (name: "customize" | "history") => setPanel((p) => (p === name ? null : name));
-  const themeStyle = () => (applied ? parsePreamble(applied.preamble).style : {});
+  const themeStyle = () => (applied ? themeStyleOf(diagram.format, applied.preamble) : {});
   const locked = removed || status === "conflict";
   // Looked up in the text as it is now, so an edit never drops what was typed since the render.
   const located =
@@ -885,14 +881,14 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         )}
         {panel === "customize" && (
           <CustomizePanel
+            format={diagram.format}
             themeName={applied?.name}
             base={themeStyle()}
             style={style}
             onChange={onStyleChange}
             blocked={renderError}
             onRetry={() => render(latest.current)}
-            // A theme made of a style is PlantUML text.
-            onSaveAsTheme={mermaid ? undefined : () => setShowSaveTheme(true)}
+            onSaveAsTheme={() => setShowSaveTheme(true)}
             disabled={locked}
             onClose={() => setPanel(null)}
             touch={mobile}

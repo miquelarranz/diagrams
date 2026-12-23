@@ -22,7 +22,7 @@ interface ControlProps<S, V> {
  */
 export interface Layer {
   changed: boolean;
-  tag: "Theme" | "Default";
+  tag: "Theme" | "Accent" | "Default";
 }
 
 /** One setting: its name, its control and, when it is set, a way to unset it. */
