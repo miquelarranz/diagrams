@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { listTemplates, listThemes } from "./api";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger, Icon } from "./ui";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger, Icon, Menu, MenuItem } from "./ui";
 
 function useRemembered(key: string): [boolean, (open: boolean) => void] {
   const storageKey = `diagrams:dock:${key}`;
@@ -43,11 +43,14 @@ function Item({
   label,
   icon,
   marker,
+  tag,
   onClick,
 }: {
   label: string;
   icon: "drop" | "tpl";
   marker?: string;
+  /** What sets it apart from another of the same name. */
+  tag?: string;
   onClick: () => void;
 }) {
   return (
@@ -55,6 +58,7 @@ function Item({
       <span className="w-4 shrink-0" />
       <Icon name={icon} className="shrink-0 text-muted" />
       <span className="truncate">{label}</span>
+      {tag ? <span className="shrink-0 text-[11px] font-medium text-muted">{tag}</span> : null}
       {marker ? (
         <span className="ml-auto rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent-fg">
           {marker}
@@ -64,9 +68,9 @@ function Item({
   );
 }
 
-function NewLink({ label, onClick }: { label: string; onClick: () => void }) {
+function NewLink({ label, ...rest }: { label: string } & ComponentProps<"button">) {
   return (
-    <button type="button" className={`${rowClass} text-accent-fg`} onClick={onClick}>
+    <button type="button" className={`${rowClass} text-accent-fg`} {...rest}>
       <span className="w-4 shrink-0" />
       <Icon name="plus" className="shrink-0" />
       {label}
@@ -138,6 +142,7 @@ export function Docks({ onNavigate }: { onNavigate: (path: string) => void }) {
                   icon="drop"
                   label={t.name}
                   marker={t.isDefault ? "default" : undefined}
+                  tag={t.format === "mermaid" ? "Mermaid" : undefined}
                   onClick={() => onNavigate(`/themes/${encodeURIComponent(t.id)}`)}
                 />
               ))}
@@ -149,10 +154,16 @@ export function Docks({ onNavigate }: { onNavigate: (path: string) => void }) {
                   icon="drop"
                   label={t.name}
                   marker={t.isDefault ? "default" : undefined}
+                  tag={t.format === "mermaid" ? "Mermaid" : undefined}
                   onClick={() => onNavigate(`/themes/${encodeURIComponent(t.id)}`)}
                 />
               ))}
-              <NewLink label="New theme" onClick={() => onNavigate("/themes/new")} />
+              <Menu align="start" trigger={<NewLink label="New theme" />}>
+                <MenuItem onSelect={() => onNavigate("/themes/new")}>PlantUML theme</MenuItem>
+                <MenuItem onSelect={() => onNavigate("/themes/new?format=mermaid")}>
+                  Mermaid theme
+                </MenuItem>
+              </Menu>
             </Group>
           </>
         )}

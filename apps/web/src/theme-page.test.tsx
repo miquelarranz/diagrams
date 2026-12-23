@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { MOBILE_QUERY } from "./use-mobile";
 
+const drawMermaid = vi.hoisted(() => vi.fn());
+vi.mock("./mermaid-renderer", () => ({ renderMermaid: drawMermaid }));
+
 const ts = { createdAt: "", updatedAt: "" };
 const own = (id: string, name: string, isDefault = false) => ({
   id,
@@ -452,5 +455,57 @@ describe("theme page on a phone", () => {
     await screen.findByRole("heading", { name: "Plain" });
     expect(within(banner()).getByRole("button", { name: "Duplicate" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Mermaid theme page", () => {
+  const preambleText = '%%{init: {"theme":"base"}}%%';
+  const mermaidTheme = { ...own("m", "Brand blue"), format: "mermaid", preamble: preambleText };
+  beforeEach(() => {
+    drawMermaid.mockReset();
+    drawMermaid.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg"/>');
+  });
+
+  it("edits the directive and draws a Mermaid sample with it as you type", async () => {
+    const calls = setup("/themes/m", { themes: [mermaidTheme] });
+    const code = await screen.findByLabelText("Theme preamble");
+    expect(screen.queryByRole("radio", { name: "Visual" })).not.toBeInTheDocument();
+    expect(screen.getByText("Everything here becomes a Mermaid init block")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Format" })).toHaveTextContent("Mermaid");
+    expect(screen.getByRole("combobox", { name: "Format" })).toBeDisabled();
+    await waitFor(() =>
+      expect(drawMermaid).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^flowchart/),
+        expect.any(AbortSignal),
+        preambleText,
+      ),
+    );
+    await userEvent.clear(code);
+    await userEvent.type(code, "%% new");
+    await waitFor(() => expect(drawMermaid.mock.calls.at(-1)?.[2]).toBe("%% new"));
+    await userEvent.click(screen.getByRole("radio", { name: "Sequence" }));
+    await waitFor(() => expect(drawMermaid.mock.calls.at(-1)?.[0]).toMatch(/^sequenceDiagram/));
+    expect(calls.some((c) => c.url.endsWith("/render"))).toBe(false);
+  });
+
+  it("shows an invalid directive's error, keeps the sample and does not save it", async () => {
+    const calls = setup("/themes/m", { themes: [mermaidTheme] });
+    const code = await screen.findByLabelText("Theme preamble");
+    expect(await screen.findByAltText("Theme sample")).toBeInTheDocument();
+    drawMermaid.mockRejectedValue(new Error("Theme: the init directive is not valid JSON"));
+    await userEvent.type(code, "oops");
+    expect(await screen.findByText(/not valid JSON/)).toBeInTheDocument();
+    expect(screen.getByAltText("Theme sample")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+
+  it("creates a Mermaid theme from /themes/new?format=mermaid", async () => {
+    const calls = setup("/themes/new?format=mermaid");
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
+      format: "mermaid",
+      preamble: expect.stringContaining("%%{init"),
+    });
   });
 });

@@ -1,18 +1,22 @@
 # Themes and templates
 
-A theme is a plain-text PlantUML preamble (skinparams) with a format, a name and a default flag. A diagram is styled by its own theme, else your default theme, else nothing; rendering is theme plus source, so changing the default restyles every diagram without an override.
+A theme is a plain-text preamble (PlantUML skinparams, or a Mermaid `init` directive) with a format, a name and a default flag. A diagram is styled by its own theme, else your default theme, else nothing; rendering is theme plus source, so changing the default restyles every diagram without an override.
 
 | Route | Notes |
 | --- | --- |
-| `GET /themes` | Built-in themes (`plain`, `blueprint`, `sketchy-outline`; `builtin: true`), then yours |
+| `GET /themes` | Built-in themes (`plain`, `blueprint`, `sketchy-outline` and their `mermaid-` versions; `builtin: true`), then yours |
 | `POST /themes`, `GET/PATCH/DELETE /themes/:id` | Session needed. Another user's theme: 404. Deleting a theme a diagram uses: 409 `theme_in_use` |
 | `POST /render` with `themeId` or `preamble` | Own theme, else the default; `preamble` tries raw text |
 
-A theme can only be set on diagrams of its own format (422 otherwise); the built-in themes are PlantUML ones.
+A theme can only be set on diagrams of its own format (422 otherwise), and each format has its own default.
 
-In the web app, the editor's theme menu picks a diagram's theme. The sidebar's **Themes** section lists built-in and own themes and has **New theme**; each opens `/themes/:id` (`/themes/new` creates one). Built-in themes are read-only there and can be duplicated.
+In the web app, the editor's theme menu picks a diagram's theme. The sidebar's **Themes** section lists built-in and own themes and has **New theme**; each opens `/themes/:id` (`/themes/new` creates a PlantUML one, `/themes/new?format=mermaid` a Mermaid one; the format cannot change afterwards). Built-in themes are read-only there and can be duplicated.
 
 In a diagram's Customize panel, **Save as theme…** turns the diagram's changes into a new theme (the current theme's text plus the changes), sets the diagram to it and clears the changes, so it looks the same. The name must be new (ignoring case; the web app checks this, the API does not).
+
+## Mermaid themes
+
+A Mermaid theme is one or more `%%{init: {...}}%%` directives (JSON, usually `theme` and `themeVariables`) and `%%` comments; anything else is an error. The browser applies it, and the diagram's own directives and front matter beat it. A source that names a Mermaid `theme` keeps none of the app theme's colors. `themeVariables.background` is also painted behind the drawing. Settings that would loosen the renderer (`securityLevel`, `maxEdges`, `htmlLabels`, …) and values with `url(` are ignored. The theme page's Code tab edits the text (there is no Visual tab yet), and an invalid theme cannot be saved there. Visual styles below are PlantUML only.
 
 ## Visual styles
 

@@ -82,7 +82,19 @@ describe("Docks", () => {
     await userEvent.click(screen.getByRole("button", { name: /Mine/ }));
     expect(nav).toHaveBeenCalledWith("/themes/a");
     await userEvent.click(screen.getByRole("button", { name: "New theme" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "PlantUML theme" }));
     expect(nav).toHaveBeenCalledWith("/themes/new");
+    await userEvent.click(screen.getByRole("button", { name: "New theme" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Mermaid theme" }));
+    expect(nav).toHaveBeenCalledWith("/themes/new?format=mermaid");
+  });
+
+  it("tells Mermaid themes apart from PlantUML ones of the same name", async () => {
+    setup(ok([theme("plain", "Plain", true), { ...theme("m", "Plain", true), format: "mermaid" }]));
+    await userEvent.click(screen.getByRole("button", { name: /Themes/ }));
+    const [puml, mermaid] = await screen.findAllByRole("button", { name: /^Plain/ });
+    expect(puml).not.toHaveTextContent("Mermaid");
+    expect(mermaid).toHaveTextContent("Mermaid");
   });
 
   it("shows only the New link under Yours when there are no custom themes", async () => {

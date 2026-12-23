@@ -15,7 +15,8 @@ interface Props {
   /** Why the preview cannot render; no change is applied meanwhile. */
   blocked: string | null;
   onRetry: () => void;
-  onSaveAsTheme: () => void;
+  /** Absent where a style cannot be made into a theme (Mermaid). */
+  onSaveAsTheme?: () => void;
   disabled?: boolean;
   onClose: () => void;
   /** A phone: rows and buttons of touch size. */
@@ -78,13 +79,15 @@ export function CustomizePanel({
         <Icon name="reset" size={14} />
         Reset all
       </button>
-      <Button
-        className="ml-auto px-2 py-1 in-data-touch:h-11 in-data-touch:px-3"
-        disabled={off || count === 0}
-        onClick={onSaveAsTheme}
-      >
-        Save as theme…
-      </Button>
+      {onSaveAsTheme && (
+        <Button
+          className="ml-auto px-2 py-1 in-data-touch:h-11 in-data-touch:px-3"
+          disabled={off || count === 0}
+          onClick={onSaveAsTheme}
+        >
+          Save as theme…
+        </Button>
+      )}
     </div>
   );
 

@@ -1,5 +1,6 @@
 import type { Mermaid, MermaidConfig } from "mermaid";
 import { assertDrawable } from "./mermaid-limits";
+import { composeMermaidConfig, parseMermaidTheme } from "./mermaid-theme";
 import { sanitizeSvg } from "./sanitize-svg";
 
 /** Mermaid's own defaults, checked here so that going over ends in an error, not in a picture. */
@@ -56,12 +57,17 @@ function parseError(err: unknown): Error {
   return new Error(line && !/\bline \d/i.test(message) ? `Line ${line}: ${message}` : message);
 }
 
-/** Sanitised, with the drawing's size in pixels (Mermaid gives "as wide as the parent"). */
-function finish(raw: string): string {
+/**
+ * Sanitised, with the drawing's size in pixels (Mermaid gives "as wide as the parent") and the
+ * theme's background, which Mermaid only uses to derive colours and never paints.
+ */
+function finish(raw: string, background?: string): string {
   const host = document.createElement("div");
   host.append(sanitizeSvg(raw, { keepStyle: true }));
   const svg = host.querySelector("svg");
   if (!svg) throw new Error("Mermaid drew nothing");
+  // The property takes a colour and nothing else.
+  if (background) svg.style.backgroundColor = background;
   const [, , width, height] = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/);
   if (Number(width) > 0 && Number(height) > 0) {
     svg.setAttribute("width", String(Number(width)));
@@ -69,6 +75,42 @@ function finish(raw: string): string {
     svg.style.removeProperty("max-width");
   }
   return new XMLSerializer().serializeToString(svg);
+}
+
+/**
+ * Sets the configuration this drawing is made with: the strict settings, over what the source says
+ * of itself, over the theme. Mermaid applies the source's own settings again while drawing; merging
+ * them here as well is what makes colours derived from them follow the source, not the theme.
+ */
+async function configure(
+  mermaid: Mermaid,
+  source: string,
+  theme: MermaidConfig,
+): Promise<string | undefined> {
+  mermaid.initialize(structuredClone(CONFIG));
+  if (Object.keys(theme).length === 0) return;
+  let own: MermaidConfig;
+  try {
+    const parsed = await mermaid.parse(source);
+    own = parsed.config ?? {};
+  } catch (err) {
+    throw parseError(err);
+  }
+  const config = composeMermaidConfig(theme, own);
+  mermaid.initialize({
+    ...config,
+    ...structuredClone(CONFIG),
+    flowchart: { ...config.flowchart, ...CONFIG.flowchart },
+  });
+  return config.themeVariables?.background;
+}
+
+/** Mermaid's configuration is global: one drawing at a time, so none takes another's theme. */
+let queue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task);
+  queue = result.catch(() => {});
+  return result;
 }
 
 let drawings = 0;
@@ -82,7 +124,7 @@ function typeOf(mermaid: Mermaid, source: string): string | undefined {
   }
 }
 
-async function draw(mermaid: Mermaid, source: string): Promise<string> {
+async function draw(mermaid: Mermaid, source: string, background?: string): Promise<string> {
   drawings += 1;
   const id = `mermaid-diagram-${drawings}`;
   // Mermaid measures text while drawing: it needs a place that is laid out but not seen.
@@ -91,7 +133,7 @@ async function draw(mermaid: Mermaid, source: string): Promise<string> {
   stage.setAttribute("aria-hidden", "true");
   document.body.append(stage);
   try {
-    return finish((await mermaid.render(id, source, stage)).svg);
+    return finish((await mermaid.render(id, source, stage)).svg, background);
   } catch (err) {
     throw parseError(err);
   } finally {
@@ -99,17 +141,7 @@ async function draw(mermaid: Mermaid, source: string): Promise<string> {
   }
 }
 
-/**
- * Draws Mermaid source in the browser. The timeout only ends a drawing that is waiting: it cannot
- * interrupt layout, which is synchronous. `assertDrawable` refuses what would take long.
- */
-export async function renderMermaid(source: string, signal?: AbortSignal): Promise<string> {
-  if (source.length > MAX_TEXT_SIZE) {
-    throw new Error(`Diagram too large: more than ${MAX_TEXT_SIZE} characters`);
-  }
-  const mermaid = await load();
-  signal?.throwIfAborted();
-  assertDrawable(typeOf(mermaid, source), source);
+function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -117,9 +149,30 @@ export async function renderMermaid(source: string, signal?: AbortSignal): Promi
       RENDER_TIMEOUT_MS,
     );
   });
-  try {
-    return await Promise.race([draw(mermaid, source), timeout]);
-  } finally {
-    clearTimeout(timer);
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Draws Mermaid source in the browser, styled by the theme text `preamble` (the source's own
+ * directives and front matter beat it). The timeout only ends a drawing that is waiting: it cannot
+ * interrupt layout, which is synchronous. `assertDrawable` refuses what would take long.
+ */
+export async function renderMermaid(
+  source: string,
+  signal?: AbortSignal,
+  preamble = "",
+): Promise<string> {
+  if (source.length > MAX_TEXT_SIZE) {
+    throw new Error(`Diagram too large: more than ${MAX_TEXT_SIZE} characters`);
   }
+  const theme = parseMermaidTheme(preamble);
+  const mermaid = await load();
+  signal?.throwIfAborted();
+  assertDrawable(typeOf(mermaid, source), source);
+  return inTurn(() => {
+    signal?.throwIfAborted();
+    return withTimeout(
+      configure(mermaid, source, theme).then((background) => draw(mermaid, source, background)),
+    );
+  });
 }

@@ -1,14 +1,17 @@
 import {
   buildPreamble,
+  type DiagramFormat,
   MAX_PREAMBLE_LENGTH,
   parsePreamble,
   type Style,
+  THEMES,
   type Theme,
 } from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import * as api from "./api";
+import { parseMermaidTheme } from "./mermaid-theme";
 import { MobileHeader } from "./mobile-header";
 import { StylePanel } from "./style-panel";
 import { type SampleType, ThemeSample } from "./theme-sample";
@@ -31,6 +34,18 @@ import {
 } from "./ui";
 import { useUnsavedGuard } from "./unsaved";
 import { useIsMobile } from "./use-mobile";
+
+const FORMAT_NAMES: Record<DiagramFormat, string> = { plantuml: "PlantUML", mermaid: "Mermaid" };
+
+/** What a broken Mermaid theme says; undefined for a good one. */
+function directiveError(format: DiagramFormat, preamble: string): string | undefined {
+  if (format !== "mermaid") return undefined;
+  try {
+    parseMermaidTheme(preamble);
+  } catch (err) {
+    return (err as Error).message;
+  }
+}
 
 const countLabel = (n: number) => `Used by ${n} diagram${n === 1 ? "" : "s"}`;
 
@@ -58,15 +73,20 @@ function keptNote(n: number, readOnly: boolean) {
  * nothing; a picker rewrites it with its recognised lines gathered in the marked block.
  */
 function StyleCard({
+  format,
   preamble,
   onChange,
   readOnly,
 }: {
+  format: DiagramFormat;
   preamble: string;
   onChange: (preamble: string) => void;
   readOnly: boolean;
 }) {
-  const [tab, setTab] = useState("visual");
+  // The pickers only write PlantUML.
+  const mermaid = format === "mermaid";
+  const [picked, setTab] = useState("visual");
+  const tab = mermaid ? "code" : picked;
   const mobile = useIsMobile();
   const { style, kept } = parsePreamble(preamble);
   const keptLines = kept.split("\n").filter((l) => l.trim()).length;
@@ -83,11 +103,15 @@ function StyleCard({
             value={tab}
             onValueChange={setTab}
             options={[
-              { value: "visual", label: "Visual" },
+              ...(mermaid ? [] : [{ value: "visual", label: "Visual" }]),
               { value: "code", label: "Code" },
             ]}
           />
-          <span className="text-xs text-muted max-md:hidden">Everything here becomes PlantUML</span>
+          <span className="text-xs text-muted max-md:hidden">
+            {mermaid
+              ? "Everything here becomes a Mermaid init block"
+              : "Everything here becomes PlantUML"}
+          </span>
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
           {tab === "visual" ? (
@@ -122,7 +146,7 @@ function StyleCard({
   );
 }
 
-function SampleCard({ preamble }: { preamble: string }) {
+function SampleCard({ format, preamble }: { format: DiagramFormat; preamble: string }) {
   const [type, setType] = useState<SampleType>("component");
   return (
     <Card
@@ -133,15 +157,22 @@ function SampleCard({ preamble }: { preamble: string }) {
           label="Sample diagram type"
           value={type}
           onValueChange={(v) => setType(v as SampleType)}
-          options={[
-            { value: "component", label: "Component" },
-            { value: "sequence", label: "Sequence" },
-            { value: "flow", label: "Flow" },
-          ]}
+          options={
+            format === "mermaid"
+              ? [
+                  { value: "component", label: "Flowchart" },
+                  { value: "sequence", label: "Sequence" },
+                ]
+              : [
+                  { value: "component", label: "Component" },
+                  { value: "sequence", label: "Sequence" },
+                  { value: "flow", label: "Flow" },
+                ]
+          }
         />
       }
     >
-      <ThemeSample preamble={preamble} type={type} />
+      <ThemeSample format={format} preamble={preamble} type={type} />
     </Card>
   );
 }
@@ -158,6 +189,9 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
   // On a phone the details are one row until asked for.
   const [detailsOpen, setDetailsOpen] = useState(!mobile);
   const readOnly = theme.builtin;
+  // Each format has a default of its own.
+  const defaultLabel =
+    theme.format === "mermaid" ? "Default for new Mermaid diagrams" : "Default for new diagrams";
 
   const dirty = !readOnly && (name !== theme.name || preamble !== theme.preamble);
   useUnsavedGuard(dirty);
@@ -211,7 +245,9 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
   const onSave = () => {
     setTried(true);
     if (errors.name) setDetailsOpen(true);
-    if (invalid) return;
+    // A broken directive would stop every diagram of the theme from being drawn. The sample
+    // says what is wrong with it.
+    if (invalid || directiveError(theme.format, preamble)) return;
     save.mutate();
   };
 
@@ -266,6 +302,7 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
         <div className="flex shrink-0 items-center gap-3.5">
           <h2 className="truncate text-lg font-semibold text-ink">{theme.name}</h2>
           <Badge tone="accent">Theme</Badge>
+          {theme.format === "mermaid" && <Badge>Mermaid</Badge>}
           {!readOnly && (
             <span
               role="status"
@@ -324,20 +361,25 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
             <div className="w-40 max-md:w-full max-md:shrink-0">
               <Field label="Format">
                 {(id) => (
-                  <Select id={id} value={theme.format} onValueChange={() => {}}>
-                    <SelectItem value="plantuml">PlantUML</SelectItem>
+                  // Fixed once created: diagrams of the format may already use the theme.
+                  <Select id={id} value={theme.format} onValueChange={() => {}} disabled>
+                    {Object.entries(FORMAT_NAMES).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
                   </Select>
                 )}
               </Field>
             </div>
             <div className="flex h-[34px] items-center gap-2.5 text-[13.5px] text-ink max-md:h-11 max-md:shrink-0">
               <Toggle
-                label="Default for new diagrams"
+                label={defaultLabel}
                 checked={theme.isDefault}
                 disabled={setDefault.isPending}
                 onCheckedChange={(v) => setDefault.mutate(v)}
               />
-              Default for new diagrams
+              {defaultLabel}
             </div>
             <span className="ml-auto flex h-[34px] items-center text-[12.5px] text-muted">
               {usedBy === null ? "" : countLabel(usedBy)}
@@ -365,11 +407,12 @@ function ThemeEditor({ theme, usedBy }: { theme: Theme; usedBy: number | null })
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,470px)_minmax(300px,1fr)] gap-4 max-md:contents">
         <StyleCard
+          format={theme.format}
           preamble={readOnly ? theme.preamble : preamble}
           onChange={setPreamble}
           readOnly={readOnly}
         />
-        <SampleCard preamble={readOnly ? theme.preamble : preamble} />
+        <SampleCard format={theme.format} preamble={readOnly ? theme.preamble : preamble} />
       </div>
 
       <ConfirmDialog
@@ -396,20 +439,28 @@ export function ThemePage({ id }: { id: string }) {
   return <ThemeEditor key={theme.id} theme={theme} usedBy={usedBy} />;
 }
 
-/** `/themes/new`: creates a theme, then opens it. */
+/** What a new theme starts with. A Mermaid one shows the shape of the directive to edit. */
+const NEW_PREAMBLE: Record<DiagramFormat, string> = {
+  plantuml: "skinparam shadowing false",
+  mermaid: THEMES.find((t) => t.id === "mermaid-plain")?.preamble ?? "",
+};
+
+/** `/themes/new` (`?format=mermaid` for a Mermaid one): creates a theme, then opens it. */
 export function NewThemePage() {
   const qc = useQueryClient();
   const [, navigate] = useLocation();
   const [problem, setProblem] = useState<string | null>(null);
   const started = useRef(false);
+  const format =
+    new URLSearchParams(useSearch()).get("format") === "mermaid" ? "mermaid" : "plantuml";
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     api
       .createTheme({
         name: "New theme",
-        format: "plantuml",
-        preamble: "skinparam shadowing false",
+        format,
+        preamble: NEW_PREAMBLE[format],
         isDefault: false,
       })
       .then(async (t) => {
@@ -417,6 +468,6 @@ export function NewThemePage() {
         navigate(`/themes/${encodeURIComponent(t.id)}`, { replace: true });
       })
       .catch((e: Error) => setProblem(e.message));
-  }, [qc, navigate]);
+  }, [qc, navigate, format]);
   return problem ? <p role="alert">{problem}</p> : <p className="text-muted">Creating theme…</p>;
 }
