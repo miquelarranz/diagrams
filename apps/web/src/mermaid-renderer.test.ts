@@ -206,6 +206,8 @@ describe("renderMermaid with a theme", () => {
       "80",
     ]);
     expect(back.getAttribute("style")).toContain("fill: rgb(0, 49, 83)");
+    // A click on empty space must not count as a click on a shape.
+    expect(back.getAttribute("style")).toContain("pointer-events: none");
   });
 
   it("adds no background shape without a theme background", async () => {

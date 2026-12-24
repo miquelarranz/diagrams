@@ -72,6 +72,8 @@ function paintBackground(svg: SVGElement): void {
   // Inline, so that a theme's rules for `rect` do not repaint it.
   rect.style.fill = svg.style.backgroundColor;
   rect.style.stroke = "none";
+  // In the preview, a click on empty space is not a click on a shape.
+  rect.style.pointerEvents = "none";
   svg.prepend(rect);
 }
 
