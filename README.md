@@ -1,11 +1,12 @@
 # Diagrams
 
-Diagram builder: React web app, Hono API and PlantUML rendering. Licence: MIT (`LICENSE`). Your diagrams are plain `.puml` files in a folder you choose, edited with a live preview, or hosted with accounts and share links.
+Diagram builder: React web app and Hono API for PlantUML and Mermaid diagrams. PlantUML is drawn by a PlantUML server, Mermaid in your browser ([Rendering](docs/rendering.md#where-a-diagram-is-drawn)). Licence: MIT (`LICENSE`). Your diagrams are plain `.puml` and `.mmd` files in a folder you choose, edited with a live preview, or hosted with accounts and share links.
 
 ![The editor in light mode: library sidebar, source and rendered preview](docs/screenshots/editor.png)
 
 ## Features
 
+- Two formats, PlantUML and Mermaid; themes, Customize, click to style, export and share links work for both.
 - Live editor with an SVG preview, per-diagram history and conflict-safe saves.
 - A Customize panel to restyle one diagram with pickers, on top of its theme, and save the result as a new theme.
 - Library of folders and diagrams, search (Ctrl/Cmd+K), starter templates and themes.

@@ -1,6 +1,6 @@
 # Share links
 
-Read-only links to one diagram, openable without signing in. The token is 256 random bits, URL-safe.
+Read-only links to one diagram, PlantUML or Mermaid, openable without signing in. The picture uses the diagram's theme and style. The token is 256 random bits, URL-safe.
 
 | Route | Notes |
 | --- | --- |

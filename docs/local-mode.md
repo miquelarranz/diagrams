@@ -2,7 +2,7 @@
 
 ## Run with Docker
 
-One image holds the web app, the API in local mode and a PlantUML renderer. No database, no account, no login: your diagrams are plain `.puml` files in a folder you choose.
+One image holds the web app, the API in local mode and a PlantUML renderer. No database, no account, no login: your diagrams are plain `.puml` and `.mmd` files in a folder you choose.
 
 ```sh
 mkdir -p ~/diagrams
@@ -32,7 +32,7 @@ The hosted install (Postgres, `AUTH_MODE=required`) has what the local one does 
 
 | | Local (Docker, folder) | Hosted |
 | --- | --- | --- |
-| Storage | `.puml` files in a folder | Postgres |
+| Storage | `.puml` and `.mmd` files in a folder | Postgres |
 | Accounts, sign-in | none (single user, localhost only) | yes, accounts made by command |
 | Share links | no | yes, read-only public links |
 | MCP auth | none | personal access tokens, claude.ai OAuth connector |

@@ -22,7 +22,7 @@ const SHOTS = [
 const CAPABILITIES: { icon: IconName; text: string }[] = [
   {
     icon: "diagram",
-    text: "Component, sequence and flow diagrams written as PlantUML, with a live preview",
+    text: "Component, sequence and flow diagrams written as PlantUML or Mermaid, with a live preview",
   },
   { icon: "folder", text: "Folders, search, revision history and themes" },
   { icon: "drop", text: "Read-only share links and zip import and export" },

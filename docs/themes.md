@@ -1,5 +1,7 @@
 # Themes and templates
 
+Themes, the Customize panel, click to style and templates work for both formats, PlantUML and Mermaid. A theme, a template and a diagram each have one format.
+
 A theme is a plain-text preamble (PlantUML skinparams, or a Mermaid `init` directive) with a format, a name and a default flag. A diagram is styled by its own theme, else your default theme, else nothing; rendering is theme plus source, so changing the default restyles every diagram without an override.
 
 | Route | Notes |
@@ -71,10 +73,24 @@ The source still wins: a variable it sets in its own directive or front matter k
 
 ### Styling one element
 
-Click a component or interface in the preview to style it:
+Click an element in the preview to style it. What can be clicked depends on the format; a click on anything else opens Customize.
+
+#### PlantUML
+
+Components and interfaces:
 
 - **This element** colors are written into the diagram **source**, on the element's line (`[API] #DCE8FF;line:2563EB;text:1E3A8A`). They are part of the diagram, so they are in its history and exports, they beat both layers, and **Reset all** in Customize does not remove them. An element that is only mentioned in a link gets a declaration line added.
 - **All components** changes go to the diagram's own style, as in Customize. **All corners** rounds every shape, not only components.
+
+#### Mermaid
+
+| Click | This element | All of them |
+| --- | --- | --- |
+| Flowchart node | Fill, border, text and corners, written to the source as a `style` line | **All nodes**: a `classDef default` line in the source |
+| Flowchart edge | Line color, written as a `linkStyle` line | |
+| Sequence participant | Not possible: Mermaid has no colors for one participant | **All participants**: the diagram's own style |
+
+Mermaid refuses a `linkStyle` number past the last edge, so after deleting edges you may have to remove such a line by hand.
 
 ## Templates
 
