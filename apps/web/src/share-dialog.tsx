@@ -1,7 +1,9 @@
-import type { ShareLink } from "@diagrams/shared";
+import type { DiagramFormat, ShareLink } from "@diagrams/shared";
 import { useEffect, useState } from "react";
 import { createShareLink, listShareLinks, revokeShareLink, shareUrl } from "./api";
+import { LANGUAGES } from "./source-languages";
 import {
+  Badge,
   BottomSheet,
   Button,
   ConfirmDialog,
@@ -18,7 +20,15 @@ const DESCRIPTION = "Anyone with a link can view this diagram, read-only.";
  * A diagram's read-only links: create, copy and revoke (with confirmation). A dialog, or on a
  * phone a bottom sheet.
  */
-export function ShareDialog({ diagramId, onClose }: { diagramId: string; onClose: () => void }) {
+export function ShareDialog({
+  diagramId,
+  format,
+  onClose,
+}: {
+  diagramId: string;
+  format: DiagramFormat;
+  onClose: () => void;
+}) {
   const [links, setLinks] = useState<ShareLink[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -54,6 +64,7 @@ export function ShareDialog({ diagramId, onClose }: { diagramId: string; onClose
 
   const content = (
     <>
+      <Badge className="mb-3">{LANGUAGES[format].label}</Badge>
       {error && (
         <p role="alert" className="mb-2 text-sm text-danger">
           {error}

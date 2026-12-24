@@ -833,7 +833,9 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       ) : (
         <div className="flex h-[60px] shrink-0 items-center">{header}</div>
       )}
-      {showShare && <ShareDialog diagramId={id} onClose={() => setShowShare(false)} />}
+      {showShare && (
+        <ShareDialog diagramId={id} format={diagram.format} onClose={() => setShowShare(false)} />
+      )}
       {showSaveTheme && (
         <SaveThemeDialog
           onClose={() => setShowSaveTheme(false)}

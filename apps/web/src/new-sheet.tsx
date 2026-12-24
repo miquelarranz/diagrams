@@ -38,10 +38,22 @@ type NewSheetProps = {
 export function NewSheet({
   open,
   onOpenChange,
+  onClosed,
   ...actions
-}: NewSheetProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+}: NewSheetProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The sheet has gone and handed focus back. */
+  onClosed: () => void;
+}) {
   return (
-    <BottomSheet open={open} title="New" snapPoints={SHEET_SNAP_POINTS} onOpenChange={onOpenChange}>
+    <BottomSheet
+      open={open}
+      title="New"
+      snapPoints={SHEET_SNAP_POINTS}
+      onOpenChange={onOpenChange}
+      onClosed={onClosed}
+    >
       <SheetHeader title="New" onClose={() => onOpenChange(false)} />
       <SheetBody {...actions} />
     </BottomSheet>

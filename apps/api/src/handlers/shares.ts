@@ -44,8 +44,9 @@ export function shareRoutes(shares: ShareService) {
 }
 
 /**
- * Public routes, no session. A token reaches one diagram: its title and its rendered image. The
- * source is never returned. Every miss (unknown, revoked, malformed) is the same 404.
+ * Public routes, no session. A token reaches one diagram: its title and its rendered image, or for
+ * a format the browser draws (Mermaid) what the page needs to draw it. A PlantUML source is never
+ * returned. Every miss (unknown, revoked, malformed) is the same 404.
  */
 export function publicShareRoutes(shares: ShareService, render?: RenderService) {
   const app = new Hono();
@@ -53,7 +54,7 @@ export function publicShareRoutes(shares: ShareService, render?: RenderService) 
   app.get("/public/shares/:token", async (c) => {
     const diagram = await shares.resolve(c.req.param("token"));
     if (!diagram) return c.json(notFound, 404);
-    return c.json({ title: diagram.title }, 200, { "cache-control": "no-store" });
+    return c.json(diagram, 200, { "cache-control": "no-store" });
   });
 
   if (render) {

@@ -159,13 +159,18 @@ function Shell({
     if (!mobile) setNewSheetOpen(false);
   }, [mobile]);
   /** From the sheet: the name is typed in the tree, which on a phone is in the drawer. */
+  const toName = useRef<Creating | null>(null);
   const nameInDrawer = (what: Creating) => {
+    toName.current = what;
     setNewSheetOpen(false);
-    // After the sheet has gone, so closing it cannot take focus from the field.
-    setTimeout(() => {
-      setCreating(what);
-      setDrawerOpen(true);
-    }, 0);
+  };
+  // Only once the sheet has handed focus back: done later, that would blur the field away.
+  const onNewSheetClosed = () => {
+    const what = toName.current;
+    if (!what) return;
+    toName.current = null;
+    setCreating(what);
+    setDrawerOpen(true);
   };
   const emptyState = (
     <EmptyState
@@ -262,6 +267,7 @@ function Shell({
         <NewSheet
           open={newSheetOpen}
           onOpenChange={setNewSheetOpen}
+          onClosed={onNewSheetClosed}
           onDiagram={(format) => nameInDrawer({ what: "diagram", format })}
           onFolder={() => nameInDrawer({ what: "folder" })}
           onTemplate={(t) => {

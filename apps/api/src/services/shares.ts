@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Diagram, ShareLink } from "@diagrams/shared";
+import type { Diagram, SharedDiagram, ShareLink } from "@diagrams/shared";
 import { assertBelowCap, type Limits } from "../limits";
 import type { LibraryStore } from "../store/library";
 import type { ShareStore } from "../store/shares";
@@ -9,7 +9,7 @@ import type { ThemeService } from "./themes";
 export const newShareToken = () => randomBytes(32).toString("base64url");
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{16,128}$/;
 
-/** Rules for read-only share links. Owner calls are scoped to one user; `resolve` is public. */
+/** Rules for read-only share links. Owner calls are scoped to one user; the `resolve*` calls are public. */
 export function createShareService(deps: {
   shares: ShareStore;
   library: LibraryStore;
@@ -28,6 +28,11 @@ export function createShareService(deps: {
     const diagram = await deps.library.getDiagram(link.userId, link.diagramId);
     return diagram ? { diagram, userId: link.userId } : null;
   };
+
+  /** The owner's theme text: the diagram's own theme, else the default. */
+  const themeText = async (userId: string, diagram: Diagram) =>
+    // A missing theme falls back to no styling rather than failing a public diagram.
+    (await deps.themes?.preambleFor(userId, diagram.format, diagram.themeId)) ?? "";
 
   return {
     /** Null when the diagram is missing or not the user's. */
@@ -51,21 +56,24 @@ export function createShareService(deps: {
 
     /**
      * The shared diagram as it is now (later edits show), or null for an unknown or revoked token
-     * or a deleted diagram. This is the only data a token ever gives access to.
+     * or a deleted diagram. This and `resolveForRender` are all a token ever gives access to.
      */
-    async resolve(token: string): Promise<Diagram | null> {
-      return (await lookup(token))?.diagram ?? null;
+    async resolve(token: string): Promise<SharedDiagram | null> {
+      const found = await lookup(token);
+      if (!found) return null;
+      const { diagram, userId } = found;
+      const { format, title, source, style = {} } = diagram;
+      if (format !== "mermaid") return { format, title };
+      return { format, title, source, theme: await themeText(userId, diagram), style };
     },
 
-    /** Like `resolve`, plus the owner's theme preamble for rendering (its own, else the default). */
+    /** The diagram, plus the theme preamble for the server to render it with. */
     async resolveForRender(token: string): Promise<{ diagram: Diagram; preamble?: string } | null> {
       const found = await lookup(token);
       if (!found) return null;
       const { diagram, userId } = found;
       if (!deps.themes) return { diagram };
-      // A missing theme falls back to no styling rather than failing a public image.
-      const preamble = await deps.themes.preambleFor(userId, diagram.format, diagram.themeId);
-      return { diagram, preamble: preamble ?? "" };
+      return { diagram, preamble: await themeText(userId, diagram) };
     },
   };
 }
