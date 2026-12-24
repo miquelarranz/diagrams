@@ -62,13 +62,20 @@ function parseError(err: unknown): Error {
  * Sanitised, with the drawing's size in pixels (Mermaid gives "as wide as the parent") and the
  * theme's background, which Mermaid only uses to derive colours and never paints.
  */
-function finish(raw: string, background?: string): string {
+function finish(raw: string, background: string | undefined, links: Links): string {
   const host = document.createElement("div");
   host.append(sanitizeSvg(raw, { keepStyle: true }));
   const svg = host.querySelector("svg");
   if (!svg) throw new Error("Mermaid drew nothing");
   // The property takes a colour and nothing else.
   if (background) svg.style.backgroundColor = background;
+  // Edge paths and their labels carry Mermaid's edge id.
+  for (const el of svg.querySelectorAll("path[data-edge][data-id], g.label[data-id]")) {
+    const link = links.get(el.getAttribute("data-id") as string);
+    if (!link) continue;
+    el.setAttribute("data-link-index", String(link.index));
+    el.setAttribute("data-link-label", link.label);
+  }
   const [, , width, height] = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/);
   if (Number(width) > 0 && Number(height) > 0) {
     svg.setAttribute("width", String(Number(width)));
@@ -129,6 +136,32 @@ function typeOf(mermaid: Mermaid, source: string): string | undefined {
   }
 }
 
+type Links = Map<string, { index: number; label: string }>;
+
+/**
+ * A flowchart's edges by the id they are drawn with: their place in the source, which is how
+ * `linkStyle` names them, and the nodes they join. Empty for other diagrams.
+ */
+async function linksOf(mermaid: Mermaid, source: string): Promise<Links> {
+  if (!typeOf(mermaid, source)?.startsWith("flowchart")) return new Map();
+  try {
+    const { db } = await mermaid.mermaidAPI.getDiagramFromText(source);
+    const flow = db as unknown as {
+      getEdges(): { id: string; start: string; end: string }[];
+      getVertices(): Map<string, { text?: string }>;
+    };
+    const vertices = flow.getVertices();
+    const nameOf = (id: string) => vertices.get(id)?.text?.replace(/\s+/g, " ") || id;
+    return new Map(
+      flow
+        .getEdges()
+        .map((e, index) => [e.id, { index, label: `${nameOf(e.start)} → ${nameOf(e.end)}` }]),
+    );
+  } catch {
+    return new Map(); // drawn all the same, only its edges cannot be clicked
+  }
+}
+
 async function draw(mermaid: Mermaid, source: string, background?: string): Promise<string> {
   drawings += 1;
   const id = `mermaid-diagram-${drawings}`;
@@ -138,7 +171,8 @@ async function draw(mermaid: Mermaid, source: string, background?: string): Prom
   stage.setAttribute("aria-hidden", "true");
   document.body.append(stage);
   try {
-    return finish((await mermaid.render(id, source, stage)).svg, background);
+    const { svg } = await mermaid.render(id, source, stage);
+    return finish(svg, background, await linksOf(mermaid, source));
   } catch (err) {
     throw parseError(err);
   } finally {

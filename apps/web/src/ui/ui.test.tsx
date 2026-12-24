@@ -340,6 +340,16 @@ describe("BottomSheet", () => {
     fireEvent.pointerUp(handle, { pointerId: 1, clientY: to });
   };
 
+  it("leaves focus in a text field that took it while the sheet was closing", async () => {
+    await openSheet();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    // Before the sheet has handed focus back, which it does a tick later.
+    const field = screen.getByRole("textbox", { name: "Page input" });
+    act(() => field.focus());
+    await act(() => new Promise((done) => setTimeout(done, 10)));
+    expect(field).toHaveFocus();
+  });
+
   it("opens at the default snap point", async () => {
     const { sheet } = await openSheet();
     expect(sheet.style.height).toBe("400px");

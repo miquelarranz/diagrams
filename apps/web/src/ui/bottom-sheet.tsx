@@ -212,9 +212,12 @@ function Sheet({
       }}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        // Non-modal: if focus has already moved on to the page, leave it there.
+        // Non-modal: if focus has already moved on to the page, leave it there. A text field that
+        // took it keeps it either way: this runs a tick after closing, and blurring a name field
+        // that has just appeared would cancel it.
         const focused = document.activeElement;
-        if (modal || !focused || focused === document.body) returnFocus.restore();
+        const free = !focused || focused === document.body;
+        if (free || (modal && !isTextField(focused))) returnFocus.restore();
       }}
       onInteractOutside={modal ? undefined : (event) => event.preventDefault()}
       onEscapeKeyDown={(event) => {

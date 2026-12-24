@@ -1016,16 +1016,13 @@ describe("DiagramEditor with a Mermaid diagram", () => {
     expect(drawMermaid).not.toHaveBeenCalled();
   });
 
-  it("offers no click to style, which only knows PlantUML drawings", async () => {
+  it("opens Customize on a click in a drawing whose elements cannot be styled one by one", async () => {
     serve("flowchart TD");
     mount();
     await flush(RENDER_DELAY_MS);
-    expect(screen.queryByText("Click an element to style it")).not.toBeInTheDocument();
+    expect(screen.getByText("Click an element to style it")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("shape"));
     await flush(0);
-    expect(screen.getByRole("button", { name: /Customize/ })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(screen.getByRole("button", { name: "Close Customize" })).toBeInTheDocument();
   });
 });

@@ -13,12 +13,15 @@ import { createPortal } from "react-dom";
 import { ApiError, createTheme, getDiagram, listThemes, restoreRevision, saveDiagram } from "./api";
 import { CodeSheet, FULL, PEEK } from "./code-sheet";
 import { CustomizePanel } from "./customize-panel";
+import { type DiagramElement, keyOf } from "./diagram-elements";
 import { clearDraft, readDraft, writeDraft } from "./draft";
-import { ElementPopover } from "./element-popover";
+import { ElementPopover, type PopoverScope } from "./element-popover";
+import { componentScopes, edgeScopes, nodeScopes, participantScopes } from "./element-scopes";
 import { locateElement, readColors, writeColors } from "./element-source";
 import { HistoryPanel, HistorySheet } from "./history-panel";
-import { type DiagramElement, InlineDiagram } from "./inline-diagram";
+import { InlineDiagram } from "./inline-diagram";
 import { onLiveChange } from "./live";
+import { sameDrawing } from "./mermaid-source";
 import { PanZoom } from "./pan-zoom";
 import { PreviewToolbar, useExport } from "./preview-toolbar";
 import { renderDiagram } from "./render-diagram";
@@ -235,7 +238,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const [status, setStatus] = useState<Status>("saved");
   /** The last good SVG and the source it was rendered from. */
   const [preview, setPreview] = useState<{ svg: string; source: string } | null>(null);
-  /** The component clicked in the preview. */
+  /** The element clicked in the preview. */
   const [selected, setSelected] = useState<DiagramElement | null>(null);
   /** The same SVG as a file; what the download buttons save. */
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
@@ -589,7 +592,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
   const locked = removed || status === "conflict";
   // Looked up in the text as it is now, so an edit never drops what was typed since the render.
   const located =
-    selected && preview
+    selected?.kind === "component" && preview
       ? locateElement(source, {
           name: selected.name,
           sourceLine: selected.sourceLine,
@@ -598,13 +601,45 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       : null;
   const onElement = (element: DiagramElement | null) => {
     setSelected(element);
-    if (!element || !preview) return;
-    const found = locateElement(latest.current, { ...element, rendered: preview.source });
+    if (element?.kind !== "component" || !preview) return;
+    const found = locateElement(latest.current, {
+      name: element.name,
+      sourceLine: element.sourceLine,
+      rendered: preview.source,
+    });
     if (found.kind === "unsupported") {
       setSelected(null);
       setPanel("customize");
     }
   };
+
+  const scopesOf = (element: DiagramElement): PopoverScope[] => {
+    if (element.kind === "component") {
+      const found = located?.kind === "component" ? located : null;
+      return componentScopes(
+        found && readColors(source, found),
+        (colors) => found && onChange(writeColors(latest.current, found, colors)),
+        style,
+        themeStyle(),
+        onStyleChange,
+      );
+    }
+    const look = { ...themeStyle(), ...style };
+    if (element.kind === "node") return nodeScopes(source, element.name, look, onChange);
+    if (element.kind === "edge") {
+      return edgeScopes(source, element.linkIndex as number, look, onChange);
+    }
+    return participantScopes(style, themeStyle(), onStyleChange);
+  };
+  const badgeOf = (element: DiagramElement) =>
+    ({
+      component: located?.kind === "component" && located.interface ? "Interface" : "Component",
+      node: "Flowchart node",
+      edge: "Flowchart edge",
+      participant: "Participant",
+    })[element.kind];
+  // Edges are numbered as drawn: until the drawing has caught up, a number could name another.
+  const outdated = selected?.kind === "edge" && !!preview && !sameDrawing(source, preview.source);
 
   const themeChoice: ThemeChoice = {
     themes,
@@ -745,29 +780,20 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
       keepStyle={mermaid}
       // On a phone PanZoom does the fitting.
       fit={!mobile && fit}
-      selected={selected?.name ?? null}
-      // Click to style reads PlantUML drawings only.
-      onSelect={mermaid ? () => {} : onElement}
-      onUnsupported={() => !mermaid && setPanel("customize")}
+      selected={selected ? keyOf(selected) : null}
+      onSelect={onElement}
+      onUnsupported={() => setPanel("customize")}
     >
       {(frame) =>
         selected &&
-        located &&
-        located.kind !== "unsupported" && (
+        (selected.kind !== "component" || (located && located.kind !== "unsupported")) && (
           <ElementPopover
-            key={selected.name}
+            key={keyOf(selected)}
             frame={frame}
             label={selected.label}
-            isInterface={located.kind === "component" && located.interface}
-            colors={located.kind === "component" ? readColors(source, located) : null}
-            onColors={(colors) => {
-              if (located.kind !== "component") return;
-              onChange(writeColors(latest.current, located, colors));
-            }}
-            style={style}
-            base={themeStyle()}
-            onStyle={onStyleChange}
-            disabled={locked || renderError !== null}
+            badge={badgeOf(selected)}
+            scopes={scopesOf(selected)}
+            disabled={locked || renderError !== null || outdated}
             onClose={() => setSelected(null)}
             bottomInset={sheetCovers}
           />
@@ -844,7 +870,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
               className="min-w-0 flex-[1.05] max-md:h-[55dvh] max-md:flex-none"
               actions={
                 <div className="ml-auto flex items-center gap-3">
-                  {preview && panel === null && !mermaid && (
+                  {preview && panel === null && (
                     <span className="text-[12px] text-muted">Click an element to style it</span>
                   )}
                   <PreviewToolbar

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_EDGES, MAX_TEXT_SIZE, RENDER_TIMEOUT_MS, renderMermaid } from "./mermaid-renderer";
 
 const mermaid = vi.hoisted(() => ({
@@ -6,6 +6,7 @@ const mermaid = vi.hoisted(() => ({
   render: vi.fn(),
   detectType: vi.fn(() => "mindmap"),
   parse: vi.fn(),
+  mermaidAPI: { getDiagramFromText: vi.fn() },
 }));
 vi.mock("mermaid", () => ({ default: mermaid }));
 
@@ -175,5 +176,43 @@ describe("renderMermaid with a theme", () => {
   it("refuses a broken theme with a message, without drawing", async () => {
     await expect(renderMermaid("x", undefined, "%%{init: {oops}}%%")).rejects.toThrow(/Theme/);
     expect(mermaid.render).not.toHaveBeenCalled();
+  });
+});
+
+describe("edge numbers", () => {
+  const edges =
+    '<path data-edge="true" data-id="e1"/><path data-edge="true" data-id="L_A_B_0"/><g class="label" data-id="L_A_B_0"><text>x</text></g>';
+  const db = {
+    getEdges: () => [
+      { id: "L_A_B_0", start: "A", end: "B" },
+      { id: "e1", start: "B", end: "C" },
+    ],
+    getVertices: () => new Map([["A", { text: "Web app" }]]),
+  };
+
+  beforeEach(() => mermaid.detectType.mockReturnValue("flowchart-v2"));
+  afterEach(() => mermaid.detectType.mockReturnValue("mindmap"));
+
+  it("marks a flowchart's edges and labels with their place in the source", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({ svg: SVG(id, edges) }));
+    mermaid.mermaidAPI.getDiagramFromText.mockResolvedValue({ type: "flowchart-v2", db });
+    const svg = await renderMermaid("flowchart TD\nA-->B");
+    const host = document.createElement("div");
+    host.innerHTML = svg;
+    const marked = [...host.querySelectorAll("[data-link-index]")].map((e) => [
+      e.getAttribute("data-link-index"),
+      e.getAttribute("data-link-label"),
+    ]);
+    expect(marked).toEqual([
+      ["1", "B → C"],
+      ["0", "Web app → B"],
+      ["0", "Web app → B"],
+    ]);
+  });
+
+  it("draws without numbers when the diagram cannot be read back", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({ svg: SVG(id, edges) }));
+    mermaid.mermaidAPI.getDiagramFromText.mockRejectedValue(new Error("no"));
+    expect(await renderMermaid("flowchart TD\nA-->B")).not.toContain("data-link-index");
   });
 });
