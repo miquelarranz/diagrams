@@ -12,7 +12,7 @@ export interface RenderLook {
  * Draws a source as SVG, by whoever draws its format: the API for PlantUML, this browser for
  * Mermaid. Rejects with the renderer's message on invalid source or theme. Of `look`, Mermaid
  * takes only `preamble`, the theme's text (the API resolves `themeId` for PlantUML; for Mermaid
- * the caller does). Styles are not applied to Mermaid yet.
+ * the caller does, and adds the diagram's style to it).
  */
 export async function renderDiagram(
   format: DiagramFormat,

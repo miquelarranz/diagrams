@@ -6,7 +6,7 @@ export const STYLE_BLOCK_END = "' visual style end";
 /** How much white goes into the accent to make the fill. */
 const TINT = 0.88;
 
-const tint = (hex: string) =>
+export const tint = (hex: string) =>
   `#${[1, 3, 5]
     .map((i) => {
       const c = Number.parseInt(hex.slice(i, i + 2), 16);

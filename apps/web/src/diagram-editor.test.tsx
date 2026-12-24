@@ -1,4 +1,4 @@
-import { buildPreamble, MAX_PREAMBLE_LENGTH } from "@diagrams/shared";
+import { buildMermaidPreamble, buildPreamble, MAX_PREAMBLE_LENGTH } from "@diagrams/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -923,12 +923,77 @@ describe("DiagramEditor with a Mermaid diagram", () => {
     expect(drawnPreambles().at(-1)).toBe("%% a");
   });
 
-  it("does not offer to save a style as a theme, which would write PlantUML", async () => {
+  const openCustomize = async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Customize/ }));
+    await flush(0);
+  };
+  const setColor = (label: string, value: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
+
+  it("draws a changed style over the theme and saves it with the diagram", async () => {
+    themes = [mmd("mine", "%% mine", true)];
+    const fn = serve("flowchart TD");
+    mount();
+    await flush(0);
+    await openCustomize();
+    setColor("Lines and arrows", "#0F766E");
+    await flush(RENDER_DELAY_MS);
+    expect(drawnPreambles().at(-1)).toBe(buildMermaidPreamble({ lineColor: "#0F766E" }, "%% mine"));
+    await flush(SAVE_DELAY_MS);
+    const put = fn.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({
+      source: "flowchart TD",
+      style: { lineColor: "#0F766E" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+    await flush(RENDER_DELAY_MS);
+    expect(drawnPreambles().at(-1)).toBe("%% mine");
+  });
+
+  it("shows flowchart and sequence groups, and no component diagrams", async () => {
     serve("flowchart TD");
     mount();
     await flush(0);
-    fireEvent.click(screen.getByRole("button", { name: /Customize/ }));
-    expect(screen.queryByRole("button", { name: "Save as theme…" })).not.toBeInTheDocument();
+    await openCustomize();
+    expect(screen.getByRole("button", { name: /Flowcharts/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Sequence diagrams/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Component diagrams/ })).not.toBeInTheDocument();
+    setColor("Accent", "#0F766E");
+    fireEvent.click(screen.getByRole("button", { name: /Flowcharts/ }));
+    expect(screen.getByText("Node fill")).toBeInTheDocument();
+    expect(screen.getAllByText("Accent", { selector: "span" }).length).toBeGreaterThan(1);
+  });
+
+  it("saves the style as a Mermaid theme that draws the same", async () => {
+    themes = [mmd("mine", "%% mine", true)];
+    const created: Record<string, unknown>[] = [];
+    serve("flowchart TD");
+    const inner = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (!url.endsWith("/themes") || init?.method !== "POST") return inner(url, init);
+        const made = { ...JSON.parse(String(init.body)), id: "new", builtin: false };
+        created.push(made);
+        themes = [...themes, made];
+        return json(201, made);
+      }),
+    );
+    mount();
+    await flush(0);
+    await openCustomize();
+    setColor("Accent", "#0F766E");
+    await flush(RENDER_DELAY_MS);
+    const before = drawnPreambles().at(-1);
+    fireEvent.click(screen.getByRole("button", { name: "Save as theme…" }));
+    await flush(0);
+    fireEvent.change(screen.getByRole("textbox", { name: "Theme name" }), {
+      target: { value: "Teal" },
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save theme" })));
+    await flush(RENDER_DELAY_MS);
+    expect(created).toMatchObject([{ name: "Teal", format: "mermaid", preamble: before }]);
+    expect(drawnPreambles().at(-1)).toBe(before);
   });
 
   it("shows the parser's message and keeps the last good preview", async () => {

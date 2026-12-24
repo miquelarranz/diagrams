@@ -298,14 +298,16 @@ describe("/mcp", () => {
   it("list_themes shows each theme's format and filters by it", async () => {
     const { tool, token, as } = await setup();
     const secret = await token("ada");
-    expect((await tool(secret, "list_themes", { format: "mermaid" })).text).toBe("No themes.");
+    const builtin = (await tool(secret, "list_themes", { format: "mermaid" })).text;
+    expect(builtin).toMatch(/- mermaid-plain: Plain \(format: mermaid\)/);
+    expect(builtin).not.toContain("format: plantuml");
     await as("ada")("POST", "/themes", { name: "Dusk", preamble: "x", format: "mermaid" });
     const all = (await tool(secret, "list_themes")).text;
     expect(all).toMatch(/: Dusk \(format: mermaid\)/);
     expect(all).toMatch(/- plain: .*\(format: plantuml\)/);
     const mermaid = (await tool(secret, "list_themes", { format: "mermaid" })).text;
     expect(mermaid).toContain("Dusk");
-    expect(mermaid).not.toContain("plain");
+    expect(mermaid).not.toContain("format: plantuml");
     expect((await tool(secret, "list_themes", { format: "plantuml" })).text).not.toContain("Dusk");
     expect((await tool(secret, "list_themes", { format: "graphviz" })).isError).toBe(true);
   });

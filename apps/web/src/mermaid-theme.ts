@@ -1,3 +1,4 @@
+import { yieldToSource } from "@diagrams/shared";
 import type { MermaidConfig } from "mermaid";
 
 /**
@@ -29,7 +30,10 @@ function merge(base: Json, over: Json): Json {
   const out: Json = { ...base };
   for (const [key, value] of Object.entries(over)) {
     const under = out[key];
-    out[key] = isObject(under) && isObject(value) ? merge(under, value) : value;
+    // Style sheets add up: a later rule wins, an earlier one still styles what it alone names.
+    if (key === "themeCSS" && typeof under === "string" && typeof value === "string") {
+      out[key] = `${under}\n${value}`;
+    } else out[key] = isObject(under) && isObject(value) ? merge(under, value) : value;
   }
   return out;
 }
@@ -82,5 +86,5 @@ export function composeMermaidConfig(theme: MermaidConfig, own: MermaidConfig): 
     delete base.themeVariables;
     delete base.themeCSS;
   }
-  return merge(base, own as Json);
+  return merge(yieldToSource(base, own as Json), own as Json);
 }

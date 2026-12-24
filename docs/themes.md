@@ -16,7 +16,7 @@ In a diagram's Customize panel, **Save as theme…** turns the diagram's changes
 
 ## Mermaid themes
 
-A Mermaid theme is one or more `%%{init: {...}}%%` directives (JSON, usually `theme` and `themeVariables`) and `%%` comments; anything else is an error. The browser applies it, and the diagram's own directives and front matter beat it. A source that names a Mermaid `theme` keeps none of the app theme's colors. `themeVariables.background` is also painted behind the drawing. Settings that would loosen the renderer (`securityLevel`, `maxEdges`, `htmlLabels`, …) and values with `url(` are ignored. The theme page's Code tab edits the text (there is no Visual tab yet), and an invalid theme cannot be saved there. Visual styles below are PlantUML only.
+A Mermaid theme is one or more `%%{init: {...}}%%` directives (JSON, usually `theme` and `themeVariables`) and `%%` comments; anything else is an error. The browser applies it, and the diagram's own directives and front matter beat it. A source that names a Mermaid `theme` keeps none of the app theme's colors. `themeVariables.background` is also painted behind the drawing. Settings that would loosen the renderer (`securityLevel`, `maxEdges`, `htmlLabels`, …) and values with `url(` are ignored. `themeCSS` adds up over directives. The theme page has the same Visual and Code tabs as for PlantUML, and an invalid theme cannot be saved there.
 
 ## Visual styles
 
@@ -56,6 +56,18 @@ Left as they are (as lines; the block is written after them):
 - `!theme`, `!include` and other directives, comments, `<style>` blocks, `skinparam ... { }` blocks, and anything inside a conditional, procedure, note, title or legend.
 
 Opening a theme, or editing it in the Code tab, rewrites nothing. Recognised lines move into the block only when you use a picker. The footer of the Visual tab counts the lines the pickers do not show.
+
+### Mermaid styles
+
+The same two layers and settings apply to Mermaid. The pickers write one `init` directive between `%% visual style start` and `%% visual style end`, after the theme text:
+
+- Colors, font and size are `themeVariables` (the accent gives its color to borders and a light tint of it to fills).
+- Corners, line weight, shadows and the per-type colors are `themeCSS`, one rule per line, each ending in a comment such as `/*cornerRadius=8*/`. The pickers read that comment, not the rule.
+- Anything else found in the block moves to a directive above it. Text outside the markers is left as it is (unlike PlantUML, nothing outside is moved into the block).
+
+Customize has **Flowcharts** and **Sequence diagrams** groups. The component colors (no control of their own) also style flowchart nodes, under the flowchart ones.
+
+The source still wins: a variable it sets in its own directive or front matter keeps the style's variable and color rules out, its `theme` drops the app's styling altogether, and its `style` / `classDef` lines beat the pickers' colors (except on hand-drawn flowchart boxes, where the node colors of the pickers win over `style` lines). A source's own `themeCSS` applies after the style's, so on equal terms its rules win; a rule less specific than the style's does not, and `!important` is needed to beat one. Corners do not change hand-drawn flowchart boxes (the Sketchy outline theme), setting only the accent leaves flowchart edge labels, when there is no theme, on a background Mermaid derives from it, and the DejaVu fonts fall back to a similar one on a machine without them.
 
 ### Styling one element
 
