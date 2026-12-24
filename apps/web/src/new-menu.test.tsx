@@ -21,6 +21,7 @@ const tpl = STARTER_TEMPLATES[0];
 
 type Call = { method: string; url: string; body: unknown };
 const builtins = STARTER_TEMPLATES.map((t) => ({ ...t, builtin: true }));
+const plantumlBuiltins = builtins.filter((t) => t.format === "plantuml");
 
 function mockApi(diagrams: unknown[] = [], templates: unknown[] = builtins) {
   const calls: Call[] = [];
@@ -100,15 +101,31 @@ describe("New menu", () => {
       expect(calls).toContainEqual({
         method: "POST",
         url: "/api/diagrams",
-        body: {
-          title: tpl?.title,
-          folderId: null,
-          source: tpl?.source,
-          format: "plantuml",
-        },
+        body: { title: tpl?.title, folderId: null, format: "plantuml", source: tpl?.source },
       }),
     );
     await waitFor(() => expect(window.location.pathname).toBe(`/d/${D1}`));
+  });
+
+  it("creates a Mermaid diagram from a Mermaid template", async () => {
+    const calls = mockApi();
+    render(<App />);
+    await openNew();
+    const mermaid = STARTER_TEMPLATES.find((t) => t.id === "mermaid-flow");
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Mermaid" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Flow" }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "POST",
+        url: "/api/diagrams",
+        body: {
+          title: mermaid?.title,
+          folderId: null,
+          format: "mermaid",
+          source: mermaid?.source,
+        },
+      }),
+    );
   });
 
   it("opens the Templates section from Manage templates…", async () => {
@@ -204,7 +221,7 @@ describe("diagram format", () => {
   });
 
   it("offers only the chosen format's templates, keeping the menu open on a switch", async () => {
-    const calls = mockApi([], [...builtins, mermaidTemplate]);
+    const calls = mockApi([], [...plantumlBuiltins, mermaidTemplate]);
     render(<App />);
     await openNew();
     expect(await screen.findByRole("menuitem", { name: "Component" })).toBeInTheDocument();
@@ -229,7 +246,7 @@ describe("diagram format", () => {
   });
 
   it("says so when the chosen format has no template", async () => {
-    mockApi();
+    mockApi([], plantumlBuiltins);
     render(<App />);
     await openNew();
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "Mermaid" }));

@@ -77,4 +77,54 @@ stop
 @enduml
 `,
   },
+  {
+    id: "mermaid-component",
+    name: "Component",
+    format: "mermaid",
+    title: "New component diagram",
+    source: `flowchart LR
+  UI["Web app"]
+  API["API"]:::api
+  WK["Worker"]:::worker
+
+  UI -->|requests| API
+  API -.->|jobs| WK
+
+  classDef api fill:#E8F1FB
+  classDef worker fill:#FDF1E3
+`,
+  },
+  {
+    id: "mermaid-sequence",
+    name: "Sequence",
+    format: "mermaid",
+    title: "New sequence diagram",
+    source: `sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant DB as table (what it holds)
+
+  C->>A: POST /things
+  A->>DB: insert
+  DB-->>A: id
+  A-->>C: 201 created
+`,
+  },
+  {
+    id: "mermaid-flow",
+    name: "Flow",
+    format: "mermaid",
+    title: "New flow diagram",
+    source: `---
+title: Flow name
+---
+flowchart TD
+  S((Start)) --> A["1. First step"]
+  A --> C{Check}
+  C -->|ok| B["2. Next step"]
+  C -->|failed| F["2b. Fix"]
+  B --> E((End))
+  F --> E
+`,
+  },
 ];

@@ -45,10 +45,11 @@ stop
 } as const;
 export type SampleType = keyof typeof SAMPLE_SOURCES;
 
-export const MERMAID_SAMPLE_SOURCES = {
+/** The same three for Mermaid, with no `classDef`, `style` or init of their own. */
+export const MERMAID_SAMPLE_SOURCES: Record<SampleType, string> = {
   component: `flowchart LR
-  UI[Web app] -->|checkout| API[API]
-  API --> WK[Worker]
+  UI[Web app] -->|requests| API[API]
+  API -->|jobs| WK[Worker]
   API --> DB[(Orders)]
 `,
   sequence: `sequenceDiagram
@@ -63,7 +64,15 @@ export const MERMAID_SAMPLE_SOURCES = {
     A-->>UI: 422 invalid
   end
 `,
-} as const;
+  flow: `flowchart TD
+  S((Start)) --> R[Receive order]
+  R --> C{In stock?}
+  C -->|yes| SH[Ship it]
+  C -->|no| BO[Back order]
+  SH --> E((End))
+  BO --> E
+`,
+};
 export const SAMPLE_DELAY_MS = 400;
 
 /** The sample diagram rendered with the preamble currently typed, after a short pause. */
@@ -83,10 +92,7 @@ export function ThemeSample({
     const ctl = new AbortController();
     let made: string | null = null;
     const timer = setTimeout(() => {
-      const source =
-        format === "mermaid"
-          ? MERMAID_SAMPLE_SOURCES[type === "sequence" ? "sequence" : "component"]
-          : SAMPLE_SOURCES[type];
+      const source = (format === "mermaid" ? MERMAID_SAMPLE_SOURCES : SAMPLE_SOURCES)[type];
       renderDiagram(format, source, ctl.signal, { preamble })
         .then((blob) => {
           made = URL.createObjectURL(blob);

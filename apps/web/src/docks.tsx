@@ -185,14 +185,32 @@ export function Docks({ onNavigate }: { onNavigate: (path: string) => void }) {
           <>
             <Group label="Built-in">
               {builtinTemplates.map((t) => (
-                <Item key={t.id} icon="tpl" label={t.name} onClick={() => openTemplate(t.id)} />
+                <Item
+                  key={t.id}
+                  icon="tpl"
+                  label={t.name}
+                  tag={t.format === "mermaid" ? "Mermaid" : undefined}
+                  onClick={() => openTemplate(t.id)}
+                />
               ))}
             </Group>
             <Group label="Yours">
               {ownTemplates.map((t) => (
-                <Item key={t.id} icon="tpl" label={t.name} onClick={() => openTemplate(t.id)} />
+                <Item
+                  key={t.id}
+                  icon="tpl"
+                  label={t.name}
+                  marker={t.isDefault ? "default" : undefined}
+                  tag={t.format === "mermaid" ? "Mermaid" : undefined}
+                  onClick={() => openTemplate(t.id)}
+                />
               ))}
-              <NewLink label="New template" onClick={() => onNavigate("/templates/new")} />
+              <Menu align="start" trigger={<NewLink label="New template" />}>
+                <MenuItem onSelect={() => onNavigate("/templates/new")}>PlantUML template</MenuItem>
+                <MenuItem onSelect={() => onNavigate("/templates/new?format=mermaid")}>
+                  Mermaid template
+                </MenuItem>
+              </Menu>
             </Group>
           </>
         )}

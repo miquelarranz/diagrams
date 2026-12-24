@@ -20,6 +20,7 @@ describe("filesystem template store", () => {
       format: "plantuml",
       title: "T",
       source: "s",
+      isDefault: false,
     });
     const dir = path.join(root, ".diagrams/templates");
     expect(JSON.parse(await readFile(path.join(dir, `${t.id}.json`), "utf8"))).toMatchObject({

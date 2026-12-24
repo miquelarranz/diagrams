@@ -78,16 +78,18 @@ Click a component or interface in the preview to style it:
 
 ## Templates
 
-A template is a starter diagram: a name, a format, the title a new diagram gets, and its source. Built-in starters (`component`, `sequence`, `flow`; `builtin: true`) are always listed first and cannot be changed. To customise one, create your own template with the same content.
+A template is a starter diagram: a name, a format, the title a new diagram gets, and its source. Built-in starters (component, sequence and flow, in PlantUML as `component`, `sequence`, `flow` and in Mermaid as `mermaid-component`, `mermaid-sequence`, `mermaid-flow`; `builtin: true`) are always listed first and cannot be changed. The format of a template is fixed once it is created. To customise one, create your own template with the same content.
 
-In the web app, **New → From template** in the sidebar creates a diagram from a template. The sidebar's **Templates** section and `/templates` list them; `/templates/:id` edits one (built-ins are read-only, with **Duplicate**) and `/templates/new` creates one.
+In the web app, **New → From template** in the sidebar creates a diagram from a template. The sidebar's **Templates** section and `/templates` list them; `/templates/:id` edits one (built-ins are read-only, with **Duplicate**) and `/templates/new` (`?format=mermaid`) creates one.
+
+One of your own templates per format can be the default (**Default for new … diagrams** on its page). A new blank diagram of that format (`POST /diagrams` with no `source`; `"source": ""` asks for an empty one) starts from the default's source. Built-ins cannot be the default.
 
 | Route | Notes |
 | --- | --- |
-| `GET /templates` | The three built-ins, then yours |
-| `POST /templates` | Body `name`, `title`, `source`, optional `format` (default `plantuml`). 201 |
+| `GET /templates` | The built-ins, then yours |
+| `POST /templates` | Body `name`, `title`, `source`, optional `format` (default `plantuml`) and `isDefault`. 201 |
 | `GET /templates/:id` | A built-in or your own |
-| `PATCH /templates/:id` | Any of `name`, `format`, `title`, `source` |
+| `PATCH /templates/:id` | Any of `name`, `title`, `source`, `isDefault` (a `format` is ignored) |
 | `DELETE /templates/:id` | 204 |
 
 Needs a session (401 without). Another user's template, and any `PATCH`/`DELETE` on a built-in (same as for built-in themes), is 404. An invalid body is 422 naming the field. A name you already use (ignoring case and surrounding spaces), on create or rename, is 409 `duplicate_template_name`. In local mode templates are JSON files in `.diagrams/templates/`. Bearer (MCP) tokens cannot call these routes.

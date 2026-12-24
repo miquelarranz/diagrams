@@ -1,0 +1,2 @@
+ALTER TABLE "templates" ADD COLUMN "is_default" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "templates_one_default_idx" ON "templates" USING btree ("user_id","format") WHERE "templates"."is_default";

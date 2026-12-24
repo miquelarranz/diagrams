@@ -175,18 +175,11 @@ function SampleCard({ format, preamble }: { format: DiagramFormat; preamble: str
           label="Sample diagram type"
           value={type}
           onValueChange={(v) => setType(v as SampleType)}
-          options={
-            format === "mermaid"
-              ? [
-                  { value: "component", label: "Flowchart" },
-                  { value: "sequence", label: "Sequence" },
-                ]
-              : [
-                  { value: "component", label: "Component" },
-                  { value: "sequence", label: "Sequence" },
-                  { value: "flow", label: "Flow" },
-                ]
-          }
+          options={[
+            { value: "component", label: "Component" },
+            { value: "sequence", label: "Sequence" },
+            { value: "flow", label: "Flow" },
+          ]}
         />
       }
     >

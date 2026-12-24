@@ -1,11 +1,13 @@
-import type { Template } from "@diagrams/shared";
+import type { DiagramFormat, Template } from "@diagrams/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import * as api from "./api";
 import { rememberFormat } from "./format";
 import { MobileHeader } from "./mobile-header";
+import { renderDiagram } from "./render-diagram";
 import { SourceEditor } from "./source-editor";
+import { LANGUAGES } from "./source-languages";
 import {
   Badge,
   Button,
@@ -18,6 +20,9 @@ import {
   Icon,
   inputClass,
   MenuItem,
+  Select,
+  SelectItem,
+  Toggle,
 } from "./ui";
 import { useUnsavedGuard } from "./unsaved";
 import { useIsMobile } from "./use-mobile";
@@ -25,12 +30,17 @@ import { useIsMobile } from "./use-mobile";
 export const TEMPLATE_RENDER_DELAY_MS = 400;
 export const DUPLICATE_NAME_MESSAGE = "A template with this name already exists";
 
-const NEW_SOURCE = `@startuml
+const NEW_SOURCE: Record<DiagramFormat, string> = {
+  plantuml: `@startuml
 component "Web app" as UI
 component "API" as API
 UI --> API : requests
 @enduml
-`;
+`,
+  mermaid: `flowchart LR
+  UI[Web app] -->|requests| API[API]
+`,
+};
 
 /** "<base>", then "<base> 2", "<base> 3"… until the name is free (compared as the API does). */
 export function freeName(base: string, taken: string[], numbered = false): string {
@@ -49,13 +59,13 @@ const isDuplicate = (e: unknown) =>
 async function createWithFreeName(
   base: string,
   taken: string[],
-  rest: { title: string; source: string; format: Template["format"] },
+  rest: { title: string; source: string; format: DiagramFormat },
 ): Promise<Template> {
   let names = taken;
   for (let attempt = 0; ; attempt++) {
     const name = freeName(base, names);
     try {
-      return await api.createTemplate({ name, ...rest });
+      return await api.createTemplate({ name, ...rest, isDefault: false });
     } catch (e) {
       if (!isDuplicate(e) || attempt >= 5) throw e;
       names = [...names, name];
@@ -63,12 +73,14 @@ async function createWithFreeName(
   }
 }
 
-/** `/templates/new`: makes a template and replaces itself with its page. */
+/** `/templates/new[?format=mermaid]`: makes a template and replaces itself with its page. */
 export function NewTemplate() {
   const [, navigate] = useLocation();
   const client = useQueryClient();
   const [failed, setFailed] = useState(false);
   const started = useRef(false);
+  const format =
+    new URLSearchParams(useSearch()).get("format") === "mermaid" ? "mermaid" : "plantuml";
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -78,7 +90,7 @@ export function NewTemplate() {
         createWithFreeName(
           "New template",
           all.map((t) => t.name),
-          { title: "New diagram", source: NEW_SOURCE, format: "plantuml" },
+          { title: "New diagram", source: NEW_SOURCE[format], format },
         ),
       )
       .then((t) => {
@@ -86,7 +98,7 @@ export function NewTemplate() {
         navigate(`/templates/${encodeURIComponent(t.id)}`, { replace: true });
       })
       .catch(() => setFailed(true));
-  }, [client, navigate]);
+  }, [client, navigate, format]);
   return failed ? <p role="alert">Could not create the template.</p> : null;
 }
 
@@ -107,15 +119,23 @@ export function TemplatePage({ id }: { id: string }) {
   );
 }
 
-function Preview({ source }: { source: string }) {
+/** `preamble` is the theme text for Mermaid; the API applies PlantUML themes itself. */
+function Preview({
+  format,
+  source,
+  preamble,
+}: {
+  format: DiagramFormat;
+  source: string;
+  preamble?: string;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const ctl = new AbortController();
     let made: string | null = null;
     const timer = setTimeout(() => {
-      api
-        .renderSvg(source, ctl.signal)
+      renderDiagram(format, source, ctl.signal, { preamble })
         .then((blob) => {
           made = URL.createObjectURL(blob);
           setError(null);
@@ -129,7 +149,7 @@ function Preview({ source }: { source: string }) {
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [source]);
+  }, [format, source, preamble]);
   useEffect(() => {
     return () => {
       if (url) URL.revokeObjectURL(url);
@@ -232,6 +252,16 @@ function TemplateEditor({
     onError: () => setProblem("Could not delete the template."),
   });
 
+  // Saved at once, like a theme's: it is not part of the template's text.
+  const setDefault = useMutation({
+    mutationFn: (isDefault: boolean) => api.updateTemplate(template.id, { isDefault }),
+    onSuccess: () => {
+      setProblem(null);
+      return refresh();
+    },
+    onError: () => setProblem("Could not change the default."),
+  });
+
   const duplicate = useMutation({
     mutationFn: () =>
       createWithFreeName(`${template.name} copy`, allNames, {
@@ -260,6 +290,8 @@ function TemplateEditor({
   const createFromTemplate = () => (dirty ? setConfirmCreate(true) : createDiagram());
 
   const state = readOnly ? null : save.isPending ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
+
+  const defaultLabel = `Default for new ${LANGUAGES[template.format].label} diagrams`;
 
   const fields = (
     <>
@@ -290,7 +322,16 @@ function TemplateEditor({
       </div>
       <div className="w-36 max-md:w-full max-md:shrink-0">
         <Field label="Format">
-          {(fid) => <input id={fid} className={inputClass} value="PlantUML" readOnly />}
+          {(fid) => (
+            // Fixed once created: its source is written in this format.
+            <Select id={fid} value={template.format} onValueChange={() => {}} disabled>
+              {Object.entries(LANGUAGES).map(([value, { label }]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </Select>
+          )}
         </Field>
       </div>
       <div className="w-64 max-md:w-full max-md:shrink-0">
@@ -306,6 +347,17 @@ function TemplateEditor({
           )}
         </Field>
       </div>
+      {!readOnly && (
+        <div className="flex h-[34px] items-center gap-2.5 self-end text-[13.5px] text-ink max-md:h-11 max-md:shrink-0 max-md:self-start">
+          <Toggle
+            label={defaultLabel}
+            checked={template.isDefault}
+            disabled={setDefault.isPending}
+            onCheckedChange={(v) => setDefault.mutate(v)}
+          />
+          {defaultLabel}
+        </div>
+      )}
       {readOnly && (
         <p className="self-end pb-2 text-[12.5px] text-muted">
           Built-in templates are read-only. Use Duplicate to make your own copy.
@@ -445,7 +497,11 @@ function TemplateEditor({
             ) : undefined
           }
         >
-          <Preview source={source} />
+          <Preview
+            format={template.format}
+            source={source}
+            preamble={template.format === "mermaid" ? defaultTheme?.preamble : undefined}
+          />
         </Card>
       </div>
       <ConfirmDialog

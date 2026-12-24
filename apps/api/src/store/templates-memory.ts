@@ -13,7 +13,18 @@ export function createMemoryTemplateStore(): TemplateStore {
     [...rows.values()].some(
       (t) => t.userId === u && t.id !== except && templateNameKey(t.name) === templateNameKey(name),
     );
+  const onlyDefault = (u: string, keep: Template) => {
+    for (const t of rows.values()) {
+      if (t.userId === u && t.id !== keep.id && t.format === keep.format) t.isDefault = false;
+    }
+  };
   return {
+    async getDefault(u, format) {
+      const t = [...rows.values()].find(
+        (r) => r.userId === u && r.format === format && r.isDefault,
+      );
+      return t ? strip(t) : null;
+    },
     async list(u) {
       return [...rows.values()]
         .filter((t) => t.userId === u)
@@ -37,6 +48,7 @@ export function createMemoryTemplateStore(): TemplateStore {
         updatedAt: at,
       };
       rows.set(row.id, row);
+      if (row.isDefault) onlyDefault(u, row);
       return strip(row);
     },
     async update(u, id, input) {
@@ -46,9 +58,10 @@ export function createMemoryTemplateStore(): TemplateStore {
         throw new DuplicateTemplateNameError(input.name);
       }
       if (input.name !== undefined) t.name = input.name.trim();
-      if (input.format !== undefined) t.format = input.format;
       if (input.title !== undefined) t.title = input.title;
       if (input.source !== undefined) t.source = input.source;
+      if (input.isDefault !== undefined) t.isDefault = input.isDefault;
+      if (input.isDefault) onlyDefault(u, t);
       t.updatedAt = new Date().toISOString();
       return strip(t);
     },

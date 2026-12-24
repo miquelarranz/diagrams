@@ -12,6 +12,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { LimitError } from "../limits";
 import { LibraryError, type LibraryService } from "../services/library";
+import type { TemplateService } from "../services/templates";
 import { error, limitError } from "./errors";
 import type { AuthEnv } from "./require-auth";
 
@@ -36,7 +37,7 @@ const uuid = z.uuid();
 const NOT_FOUND = { error: "not_found", message: "not found" };
 
 /** Folder and diagram routes. Mounted behind the auth guard: every call is scoped to `c.get("user")`. */
-export function libraryRoutes(library: LibraryService) {
+export function libraryRoutes(library: LibraryService, templates?: TemplateService) {
   const app = new Hono<AuthEnv>();
 
   /** Runs a service call, mapping `LibraryError` to its HTTP status. */
@@ -139,7 +140,16 @@ export function libraryRoutes(library: LibraryService) {
     const b = await parse(c, createDiagramSchema);
     if (!b.data) return b.response;
     const input = b.data;
-    return run(c, async () => c.json(await library.createDiagram(c.get("user").id, input), 201));
+    // A diagram sent without a source is a blank one; `""` asks for an empty one.
+    const raw = (await c.req.json()) as { source?: unknown };
+    return run(c, async () => {
+      const userId = c.get("user").id;
+      const source =
+        raw.source === undefined && templates
+          ? await templates.blankSource(userId, input.format)
+          : input.source;
+      return c.json(await library.createDiagram(userId, { ...input, source }), 201);
+    });
   });
 
   app.get("/diagrams/:id", async (c) => {

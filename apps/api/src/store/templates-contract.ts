@@ -23,17 +23,51 @@ export function templateStoreContract(
       name: "Service",
       format: "plantuml" as "plantuml" | "mermaid",
       title: "New service",
+      isDefault: false,
       source: "@startuml\nA -> B\n@enduml\n",
       ...over,
     });
 
-    it("stores the Mermaid format and can change it", async () => {
+    it("stores the Mermaid format", async () => {
       const t = await store.create(a, input({ format: "mermaid", source: "flowchart LR" }));
       expect(t.format).toBe("mermaid");
       expect((await store.get(a, t.id))?.format).toBe("mermaid");
       expect((await store.list(a))[0]?.format).toBe("mermaid");
-      expect((await store.update(a, t.id, { format: "plantuml" }))?.format).toBe("plantuml");
-      expect((await store.update(a, t.id, { format: "mermaid" }))?.format).toBe("mermaid");
+    });
+
+    it("keeps one default per format", async () => {
+      const p = await store.create(a, input({ name: "p", isDefault: true }));
+      const m = await store.create(a, input({ name: "m", format: "mermaid", isDefault: true }));
+      const m2 = await store.create(a, input({ name: "m2", format: "mermaid" }));
+      expect(m2.isDefault).toBe(false);
+      expect((await store.getDefault(a, "plantuml"))?.id).toBe(p.id);
+      expect((await store.getDefault(a, "mermaid"))?.id).toBe(m.id);
+
+      await store.update(a, m2.id, { isDefault: true });
+      expect((await store.get(a, m.id))?.isDefault).toBe(false);
+      expect((await store.get(a, p.id))?.isDefault).toBe(true);
+      expect((await store.getDefault(a, "mermaid"))?.id).toBe(m2.id);
+
+      const m3 = await store.create(a, input({ name: "m3", format: "mermaid", isDefault: true }));
+      expect((await store.getDefault(a, "mermaid"))?.id).toBe(m3.id);
+      await store.update(a, m3.id, { isDefault: false });
+      expect(await store.getDefault(a, "mermaid")).toBeNull();
+    });
+
+    it("keeps the default when a rename clashes", async () => {
+      const t = await store.create(a, input({ name: "one", isDefault: true }));
+      const u = await store.create(a, input({ name: "two" }));
+      await expect(store.update(a, u.id, { name: "one", isDefault: true })).rejects.toBeInstanceOf(
+        DuplicateTemplateNameError,
+      );
+      expect((await store.getDefault(a, "plantuml"))?.id).toBe(t.id);
+    });
+
+    it("keeps defaults per user", async () => {
+      const t = await store.create(a, input({ isDefault: true }));
+      expect(await store.getDefault(b, "plantuml")).toBeNull();
+      await store.create(b, input({ isDefault: true }));
+      expect((await store.getDefault(a, "plantuml"))?.id).toBe(t.id);
     });
 
     it("creates, reads, updates and deletes", async () => {
@@ -100,6 +134,9 @@ describe("template schemas", () => {
   const ok = { name: "n", title: "t", source: "s" };
   it("accepts a valid template and defaults the format", () => {
     expect(createTemplateSchema.parse(ok).format).toBe("plantuml");
+  });
+  it("does not let an update change the format", () => {
+    expect(updateTemplateSchema.parse({ format: "mermaid" })).toEqual({});
   });
   it("bounds name and title to 1-100 characters after trimming", () => {
     for (const key of ["name", "title"] as const) {
