@@ -94,6 +94,11 @@ describe("App", () => {
     expect(screen.getAllByRole("link", { name: "Request access" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("img")).toHaveLength(3);
     expect(screen.getByText("Works with Claude over MCP")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Component, sequence and flow diagrams written as PlantUML or Mermaid, with a live preview",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("skips the login page when the API already has a user (AUTH_MODE=none)", async () => {

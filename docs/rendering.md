@@ -1,5 +1,22 @@
 # Rendering
 
+A diagram is written in **PlantUML** (the default) or **Mermaid**. The format is chosen when the diagram is created and cannot change. Themes, Customize, click to style, export and share links work for both (what differs: [Themes](themes.md), [Zip import and export](import-export.md), [Share links](share-links.md)).
+
+## Where a diagram is drawn
+
+| | PlantUML | Mermaid |
+| --- | --- | --- |
+| Editor preview, theme and template samples | server (`POST /render` to a PlantUML server) | browser |
+| SVG and PNG download | the server's SVG; the browser makes the PNG | browser (also **Copy image**) |
+| Share link page | server draws the image | the visitor's browser |
+| Source check for MCP | server (renders it) | server (Mermaid's parser, draws nothing) |
+
+PlantUML is a Java program, so it runs as a server next to the API. Mermaid is a JavaScript library that draws in a browser page, where it can measure text, so the web app draws it itself: there is no second renderer to run and the preview needs no request. The server never draws Mermaid, which is why `POST /render` refuses it and a share link to a Mermaid diagram sends its source to the visitor ([Share links](share-links.md)).
+
+The browser runs Mermaid in strict mode, with limits on source size and diagram size, and sanitises its output. A content security policy stops a source loading pictures or fonts from other sites.
+
+## The render API
+
 `POST /render` (authenticated) takes `{ source, themeId?, style?, preamble?, format?, output? }` (`format` defaults to `plantuml`, `output` to `svg`; `png` is also supported) and returns the image. The preamble is the theme text (`themeId`, else the user's default theme) followed by the lines for `style` (the diagram's own style, so it wins); a given `preamble` replaces both. Marked style lines (from `style` or saved in a theme) also apply to a source that does not open with `@startuml`; other theme text does not. An invalid `style` is 400. Errors: 422 invalid source (`{ error, line? }`), unknown format, `unsupported_format` for `mermaid` (drawn in the browser) or remote `!include`; 413 source over `RENDER_MAX_SOURCE_BYTES`; 504 after `RENDER_TIMEOUT_MS`; 502 PlantUML server unavailable. Results are cached in an in-memory LRU (`RENDER_CACHE_SIZE`) keyed by preamble, source and output. The PlantUML server runs with `PLANTUML_SECURITY_PROFILE=SANDBOX` (no file or URL access). Renderers implement the `Renderer` interface in `apps/api/src/render/renderer.ts`.
 
 `/render` sits behind the sign-in guard (401 without a session).
@@ -8,7 +25,7 @@
 
 ## Preamble order
 
-The server builds the preamble from, in this order:
+For PlantUML the server builds the preamble from, in this order:
 
 1. The theme text: `themeId`, else the user's default theme for the format, else nothing.
 2. The marked style block for `style` (`' visual style start` ... `' visual style end`, see [Visual styles](themes.md#visual-styles)).
