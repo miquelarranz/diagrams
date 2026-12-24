@@ -66,6 +66,12 @@ const PATHS = {
   ),
   fit: <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />,
   expand: <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" />,
+  copy: (
+    <>
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+      <path d="M10.5 3.5v-.5a1 1 0 00-1-1H3.5a1 1 0 00-1 1v6a1 1 0 001 1H4" />
+    </>
+  ),
   code: <path d="M5 4L2 8l3 4M11 4l3 4-3 4M9.3 3.5l-2.6 9" />,
 } as const;
 

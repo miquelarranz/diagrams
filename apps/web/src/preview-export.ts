@@ -22,9 +22,28 @@ export function svgSize(text: string): { width: number; height: number } {
   return { width, height };
 }
 
+/** Loads the fonts the drawing names, so that none is still on its way when it is rasterised. */
+export async function loadFonts(text: string): Promise<void> {
+  if (!document.fonts) return;
+  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+  const families = new Set<string>();
+  for (const el of doc.querySelectorAll("style, [style], [font-family]")) {
+    const css = el.localName === "style" ? el.textContent : el.getAttribute("style");
+    for (const m of (css ?? "").matchAll(/font-family\s*:\s*([^;{}!]+)/g)) {
+      families.add((m[1] as string).trim());
+    }
+    const attribute = el.getAttribute("font-family");
+    if (attribute) families.add(attribute.trim());
+  }
+  // A font that cannot be loaded falls back, as it does on screen.
+  await Promise.allSettled([...families].map(async (f) => document.fonts.load(`16px ${f}`)));
+}
+
 /** Rasterises an SVG at `scale` times its size onto a white background. */
 export async function svgToPng(svg: Blob, scale = 2): Promise<Blob> {
-  const { width, height } = svgSize(await svg.text());
+  const text = await svg.text();
+  const { width, height } = svgSize(text);
+  await loadFonts(text);
   const url = URL.createObjectURL(svg);
   try {
     const img = new Image();
@@ -47,6 +66,18 @@ export async function svgToPng(svg: Blob, scale = 2): Promise<Blob> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/**
+ * Puts a PNG on the clipboard. It takes the promise: Safari only lets a click write if nothing is
+ * awaited before.
+ */
+export async function copyImage(png: Promise<Blob>): Promise<void> {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+    png.catch(() => {});
+    throw new Error("this browser cannot copy images");
+  }
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
 /** Saves a blob under `name` through a temporary link. */

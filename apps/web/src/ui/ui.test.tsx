@@ -35,8 +35,8 @@ import {
 afterEach(() => vi.useRealTimers());
 
 describe("Icon", () => {
-  it("has the 19 icons of the spec, plus code, reset, menu and the phone editor tools", () => {
-    expect(ICON_NAMES).toHaveLength(25);
+  it("has the 19 icons of the spec, plus code, copy, reset, menu and the phone editor tools", () => {
+    expect(ICON_NAMES).toHaveLength(26);
   });
 
   it("is hidden from screen readers by default and takes size and stroke width", () => {

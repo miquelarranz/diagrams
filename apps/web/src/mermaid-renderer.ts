@@ -59,6 +59,25 @@ function parseError(err: unknown): Error {
 }
 
 /**
+ * The background as a shape under everything else: the CSS one on the root is ignored by most
+ * apps that open a downloaded SVG.
+ */
+function paintBackground(svg: SVGElement): void {
+  const [x, y, width, height] = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/);
+  if (!(Number(width) > 0 && Number(height) > 0)) return;
+  const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  for (const [name, value] of Object.entries({ x, y, width, height })) {
+    rect.setAttribute(name, value ?? "0");
+  }
+  // Inline, so that a theme's rules for `rect` do not repaint it.
+  rect.style.fill = svg.style.backgroundColor;
+  rect.style.stroke = "none";
+  // In the preview, a click on empty space is not a click on a shape.
+  rect.style.pointerEvents = "none";
+  svg.prepend(rect);
+}
+
+/**
  * Sanitised, with the drawing's size in pixels (Mermaid gives "as wide as the parent") and the
  * theme's background, which Mermaid only uses to derive colours and never paints.
  */
@@ -69,12 +88,19 @@ function finish(raw: string, background: string | undefined, links: Links): stri
   if (!svg) throw new Error("Mermaid drew nothing");
   // The property takes a colour and nothing else.
   if (background) svg.style.backgroundColor = background;
+  if (svg.style.backgroundColor) paintBackground(svg);
   // Edge paths and their labels carry Mermaid's edge id.
   for (const el of svg.querySelectorAll("path[data-edge][data-id], g.label[data-id]")) {
     const link = links.get(el.getAttribute("data-id") as string);
     if (!link) continue;
     el.setAttribute("data-link-index", String(link.index));
     el.setAttribute("data-link-label", link.label);
+  }
+  // Mermaid writes each word in a `tspan` with a leading space, which librsvg drops without this.
+  // Only such text: elsewhere a stray trailing space would start to count and move things.
+  for (const text of svg.querySelectorAll("text")) {
+    if (![...text.querySelectorAll("tspan")].some((t) => t.textContent?.startsWith(" "))) continue;
+    text.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
   }
   const [, , width, height] = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/);
   if (Number(width) > 0 && Number(height) > 0) {

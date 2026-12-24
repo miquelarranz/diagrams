@@ -29,7 +29,17 @@ import { SaveThemeDialog } from "./save-theme-dialog";
 import { ShareDialog } from "./share-dialog";
 import { SourceEditor } from "./source-editor";
 import { buildStylePreamble, themeStyleOf } from "./style-format";
-import { Button, Card, Icon, IconButton, Menu, MenuCheckItem, MenuItem, MenuSeparator } from "./ui";
+import {
+  Button,
+  Card,
+  Icon,
+  IconButton,
+  Menu,
+  MenuCheckItem,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+} from "./ui";
 import { useIsShortTouch, useSheetEditor } from "./use-mobile";
 
 export const RENDER_DELAY_MS = 400;
@@ -576,8 +586,10 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
     }
   };
 
-  // After a render error the shown image is out of date: never offer it.
-  const exportable = renderError ? null : previewBlob;
+  // After a render error the shown image is out of date: a PlantUML one is not offered. A Mermaid
+  // diagram exports the last good drawing.
+  const exportable = renderError && diagram?.format !== "mermaid" ? null : previewBlob;
+  const nothingToExport = diagram?.format === "mermaid" && !!renderError && !previewBlob;
   const exporter = useExport(diagram?.title ?? "", exportable);
 
   if (missing) return <>{fallback ?? null}</>;
@@ -680,6 +692,16 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
         <MenuItem icon={<Icon name="hist" size={14} />} onSelect={() => toggle("history")}>
           {panel === "history" ? "Close History" : "History"}
         </MenuItem>
+        {nothingToExport && <MenuLabel>Nothing to export</MenuLabel>}
+        {mermaid && (
+          <MenuItem
+            icon={<Icon name="copy" size={14} />}
+            disabled={!exportable}
+            onSelect={exporter.copyPng}
+          >
+            Copy image
+          </MenuItem>
+        )}
         <MenuItem
           icon={<Icon name="down" size={14} />}
           disabled={!exportable}
@@ -835,7 +857,7 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
             )}
             {exporter.error && (
               <p role="alert" className="border-b border-line px-4 py-2 text-[13px] text-danger">
-                Could not export PNG
+                {exporter.error}
               </p>
             )}
             <div className="relative flex min-h-0 flex-1 flex-col">
@@ -875,8 +897,9 @@ export function DiagramEditor({ id, fallback }: { id: string; fallback?: ReactNo
                   )}
                   <PreviewToolbar
                     title={diagram.title}
-                    // After a render error the shown image is out of date: never offer it.
-                    svg={renderError ? null : previewBlob}
+                    svg={exportable}
+                    copy={mermaid}
+                    empty={nothingToExport}
                     fit={fit}
                     onFit={() => setFit((f) => !f)}
                   />

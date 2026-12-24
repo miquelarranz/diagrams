@@ -5,6 +5,8 @@ import { DiagramEditor, RENDER_DELAY_MS, SAVE_DELAY_MS } from "./diagram-editor"
 import { emit } from "./live";
 import { MOBILE_QUERY, SHORT_TOUCH_QUERY } from "./use-mobile";
 
+const drawMermaid = vi.hoisted(() => vi.fn());
+vi.mock("./mermaid-renderer", () => ({ renderMermaid: drawMermaid }));
 vi.mock("./source-editor", async () => (await import("./test-source-editor")).mock);
 
 const SOURCE = "@startuml\n[Web app] --> [API] : checkout\n@enduml\n";
@@ -280,6 +282,23 @@ describe("mobile editor", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     expect(screen.getByRole("menuitem", { name: "Download SVG" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Download PNG" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Copy image" })).not.toBeInTheDocument();
+  });
+
+  it("offers Copy image for a Mermaid diagram, and says when there is nothing to export", async () => {
+    drawMermaid.mockRejectedValueOnce(new Error("Parse error on line 1"));
+    const plantuml = fetchMock.getMockImplementation() as typeof fetchMock;
+    fetchMock.mockImplementation((url, init) =>
+      url.endsWith("/diagrams/d1")
+        ? json(200, { ...diagram(1, "flowchart"), format: "mermaid" })
+        : plantuml(url, init),
+    );
+    await mount();
+    await flush();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    expect(screen.getByRole("menuitem", { name: "Copy image" })).toHaveAttribute("data-disabled");
+    expect(screen.getByText("Nothing to export")).toBeInTheDocument();
+    fetchMock.mockImplementation(plantuml);
   });
 
   it("keeps the open sheet and the text when the phone is rotated", async () => {

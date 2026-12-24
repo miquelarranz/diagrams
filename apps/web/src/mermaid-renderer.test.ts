@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_EDGES, MAX_TEXT_SIZE, RENDER_TIMEOUT_MS, renderMermaid } from "./mermaid-renderer";
+import { sanitizeSvg } from "./sanitize-svg";
 
 const mermaid = vi.hoisted(() => ({
   initialize: vi.fn(),
@@ -50,6 +51,22 @@ describe("renderMermaid", () => {
     expect(new DOMParser().parseFromString(svg, "image/svg+xml").querySelector("parsererror")).toBe(
       null,
     );
+  });
+
+  it("keeps the spaces between words for apps that would drop them, through sanitising", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({
+      svg: SVG(
+        id,
+        "<text><tspan><tspan>Start</tspan><tspan> here</tspan></tspan></text><text>Do it </text>",
+      ),
+    }));
+    const svg = await renderMermaid("flowchart TD\nA-->B");
+    expect(svg).toContain('<text xml:space="preserve">');
+    // Plain text keeps its spaces anyway; preserving its trailing one would move it.
+    expect(svg).toContain("<text>Do it </text>");
+    // The preview puts it through the sanitiser again.
+    const shown = sanitizeSvg(svg, { keepStyle: true }) as DocumentFragment;
+    expect(shown.querySelector("text")?.getAttribute("xml:space")).toBe("preserve");
   });
 
   it("draws each diagram under its own id and leaves nothing behind in the page", async () => {
@@ -171,6 +188,33 @@ describe("renderMermaid with a theme", () => {
   it("paints the theme's background, which mermaid does not", async () => {
     const dark = '%%{init: {"themeVariables":{"background":"#003153"}}}%%';
     expect(await renderMermaid("x", undefined, dark)).toMatch(/background-color: rgb\(0, 49, 83\)/);
+  });
+
+  it("draws the background as a shape too, for apps that ignore the root's CSS", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({
+      svg: SVG(id).replace('viewBox="0 0 120 80"', 'viewBox="-8 -4 120 80"'),
+    }));
+    const dark = '%%{init: {"themeVariables":{"background":"#003153"}}}%%';
+    const out = await renderMermaid("x", undefined, dark);
+    const svg = new DOMParser().parseFromString(out, "image/svg+xml").documentElement;
+    const back = svg.firstElementChild as SVGElement;
+    expect(back.tagName).toBe("rect");
+    expect(["x", "y", "width", "height"].map((a) => back.getAttribute(a))).toEqual([
+      "-8",
+      "-4",
+      "120",
+      "80",
+    ]);
+    expect(back.getAttribute("style")).toContain("fill: rgb(0, 49, 83)");
+    // A click on empty space must not count as a click on a shape.
+    expect(back.getAttribute("style")).toContain("pointer-events: none");
+  });
+
+  it("adds no background shape without a theme background", async () => {
+    mermaid.render.mockImplementation(async (id: string) => ({
+      svg: SVG(id).replace(" background-color: white;", ""),
+    }));
+    expect(await renderMermaid("x")).not.toContain("<rect");
   });
 
   it("refuses a broken theme with a message, without drawing", async () => {
