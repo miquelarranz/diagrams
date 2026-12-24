@@ -37,6 +37,8 @@ export type BottomSheetProps = {
    * leaves the page usable and only closes on Escape outside a text field (or by the caller).
    */
   modal?: boolean;
+  /** The sheet has gone and handed focus back: safe to move focus elsewhere. */
+  onClosed?: () => void;
   children: ReactNode;
 };
 
@@ -104,6 +106,7 @@ function Sheet({
   onHeightChange,
   modal,
   onClose,
+  onClosed,
   returnFocus,
   children,
 }: Omit<BottomSheetProps, "open" | "onOpenChange" | "modal"> & {
@@ -218,6 +221,7 @@ function Sheet({
         const focused = document.activeElement;
         const free = !focused || focused === document.body;
         if (free || (modal && !isTextField(focused))) returnFocus.restore();
+        onClosed?.();
       }}
       onInteractOutside={modal ? undefined : (event) => event.preventDefault()}
       onEscapeKeyDown={(event) => {

@@ -237,6 +237,21 @@ describe("mobile shell", () => {
     );
   });
 
+  // On a slow machine the closing sheet's focus hand-back can run after the drawer has drawn.
+  it("keeps the name field when the sheet hands focus back late", async () => {
+    render(<App />);
+    const sheet = await openSheet();
+    const real = window.setTimeout;
+    const late = vi.spyOn(window, "setTimeout").mockImplementation(((fn: () => void, ms = 0) =>
+      // Radix FocusScope's deferred hand-back.
+      real(fn, String(fn).includes("AUTOFOCUS_ON_UNMOUNT") ? 50 : ms)) as typeof setTimeout);
+    await userEvent.click(within(sheet).getByRole("button", { name: /^Blank .* diagram$/ }));
+    await new Promise((r) => real(r, 200));
+    late.mockRestore();
+    const drawer = screen.getByRole("dialog", { name: "Library" });
+    expect(within(drawer).getByRole("textbox", { name: "New diagram name" })).toHaveFocus();
+  });
+
   it("goes to the templates from the sheet", async () => {
     render(<App />);
     const sheet = await openSheet();
